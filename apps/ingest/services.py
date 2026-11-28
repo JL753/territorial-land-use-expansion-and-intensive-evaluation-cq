@@ -6,15 +6,14 @@ import pandas as pd
 
 from apps.ingest.detectors import detect_upload_type
 from apps.ingest.mappers import (
-    ALIASES,
+    GARBAGE,
     MAGNITUDE,
-    UNIT_SCALE_SORTED,
     find_year,
     map_columns,
     normalize_header,
     parse_number,
 )
-from apps.ingest.validators import validate_code
+from apps.ingest.validators import validate_code, validate_year
 
 
 def sha256_of(path: Path) -> str:
@@ -26,65 +25,168 @@ def sha256_of(path: Path) -> str:
 
 
 def _read_rows(path: Path):
-    if path.suffix.lower() == ".xlsx":
-        return pd.read_excel(path, header=None).fillna("").values.tolist()
-    if path.suffix.lower() == ".xls":
-        return pd.read_excel(path, header=None, engine="calamine").fillna("").values.tolist()
-    return pd.read_csv(path, header=None, encoding="utf-8").fillna("").values.tolist()
-
-
-def _find_header_row(rows):
-    known = set()
-    for aliases in ALIASES.values():
-        known.update(normalize_header(a) for a in aliases)
-    for i, row in enumerate(rows[:20]):
-        hits = 0
-        for cell in row:
-            h = normalize_header(cell)
-            if not h:
-                continue
-            # 表头可能带单位后缀（如「地区生产总值（亿元）」），按别名前缀识别
-            if h in known or any(len(a) >= 2 and h.startswith(a) for a in known):
-                hits += 1
-        if hits >= 2:
-            return i
+    """读取表格行；失败返回 None，空文件返回 []。CSV 依次尝试 utf-8 / utf-8-sig / gb18030。"""
+    if path.suffix.lower() in (".xlsx", ".xls"):
+        engine = "calamine" if path.suffix.lower() == ".xls" else None
+        try:
+            return pd.read_excel(path, header=None, engine=engine).fillna("").values.tolist()
+        except Exception:
+            return None
+    try:
+        return pd.read_csv(path, header=None, encoding="utf-8").fillna("").values.tolist()
+    except pd.errors.EmptyDataError:
+        return []
+    except UnicodeDecodeError:
+        pass
+    except Exception:
+        return None
+    for enc in ("utf-8-sig", "gb18030"):
+        try:
+            return pd.read_csv(path, header=None, encoding=enc).fillna("").values.tolist()
+        except pd.errors.EmptyDataError:
+            return []
+        except Exception:
+            continue
     return None
 
 
-# 表头单位复用 mappers 的换算表：金额列统一为「万元」口径，人口列统一为「人」口径。
-def _header_unit_scale(header) -> float:
-    """从表头识别单位并返回换算系数；无单位时返回 1.0。"""
+# —— 分字段规范单位与表头单位换算 ——
+# 规范单位：金额(万元)、人口(人)、人均(元)、面积(km²)
+MONEY_10K_FIELDS = {"gdp", "primary", "secondary", "tertiary", "fiscal_revenue"}
+POPULATION_FIELDS = {"population_resident", "population_household"}
+PER_CAPITA_FIELDS = {"gdp_per_capita"}
+AREA_FIELDS = {"urban_area"}
+
+FIELD_HEADER_UNITS = {
+    "money_10k": {"亿元": 1e4, "万元": 1.0, "千元": 0.1, "元": 1e-4},
+    "population": {"万人": 1e4, "人": 1.0},
+    "per_capita": {"亿元": 1e8, "万元": 1e4, "千元": 1e3, "元": 1.0},
+    "area": {"公顷": 0.01, "平方公里": 1.0, "平方千米": 1.0, "km²": 1.0},
+}
+
+MONEY_UNITS = {"亿元", "万元", "千元", "元"}
+POP_UNITS = {"万人", "人"}
+
+
+def _field_kind(key) -> str | None:
+    if key in MONEY_10K_FIELDS:
+        return "money_10k"
+    if key in POPULATION_FIELDS:
+        return "population"
+    if key in PER_CAPITA_FIELDS:
+        return "per_capita"
+    if key in AREA_FIELDS:
+        return "area"
+    return None
+
+
+def header_unit_scale(key, header) -> float:
+    """表头单位 → 换算系数（值 × 系数 = 规范单位值）；单位不可识别返回 1.0。"""
+    kind = _field_kind(key)
+    if kind is None:
+        return 1.0
     h = normalize_header(header)
-    for unit, scale in UNIT_SCALE_SORTED:
-        if h.endswith(unit):
+    for unit, scale in sorted(FIELD_HEADER_UNITS[kind].items(), key=lambda kv: -len(kv[0])):
+        if unit in h:
             return scale
     return 1.0
 
 
-def _cell_has_inline_unit(cell) -> bool:
-    """单元格自带单位/量级词时，parse_number 已完成换算，不再叠加表头单位。"""
-    if not isinstance(cell, str):
-        return False
-    s = normalize_header(cell)
-    return any(s.endswith(unit) for unit, _ in UNIT_SCALE_SORTED) or any(
-        s.endswith(mag) for mag, _ in MAGNITUDE
-    )
+def _cell_suffix_kind(cell) -> str:
+    """单元格后缀形态：pop / money / magnitude / plain。"""
+    s = normalize_header(str(cell))
+    for unit in sorted(POP_UNITS | MONEY_UNITS, key=len, reverse=True):
+        if s.endswith(unit):
+            return "pop" if unit in POP_UNITS else "money"
+    for mag, _ in MAGNITUDE:
+        if s.endswith(mag):
+            return "magnitude"
+    return "plain"
+
+
+def convert_cell(cell, key, header) -> float | None:
+    """单元格 → 规范单位数值；不可解析返回 None。
+
+    规则：
+    - 金额字段：显式金额单位（亿元/万元/千元/元）→ parse_number 已归一为万元；
+      裸量级（万/亿/万亿）→ parse_number 按元计算，再 ÷1e4 转万元；纯数字 → 乘表头单位。
+    - 人口字段：显式「万人」或裸量级 → parse_number 已是人；纯数字 → 乘表头单位。
+    - 人均字段：显式金额单位 → parse_number 的万元口径 ×1e4 转元；裸量级 → 已是元；纯数字 → 乘表头单位。
+    - 面积字段：纯数字 → 乘表头单位（公顷 → km²）；显式中文单位（公顷）parse_number 拒识返回 None。
+    """
+    kind = _field_kind(key)
+    raw = parse_number(cell)
+    if raw is None:
+        return None
+    if kind is None:
+        return raw
+    form = _cell_suffix_kind(cell)
+    if form == "plain":
+        return raw * header_unit_scale(key, header)
+    if kind == "money_10k":
+        if form == "magnitude":
+            return raw / 1e4
+        return raw
+    if kind == "per_capita":
+        if form == "money":
+            return raw * 1e4
+        return raw
+    return raw
+
+
+# —— 表头行定位 ——
+
+def _score_header_row(headers) -> int:
+    m = map_columns(headers)
+    score = len(m)
+    if "region_code" in m or "region_name" in m:
+        score += 10  # 代码/名称列强烈指示真实表头行
+    return score
+
+
+def _find_header_row(rows) -> int | None:
+    """前 20 行中选映射得分最高的行（兼容多级表头：分组行得分低，真实表头得分高）。"""
+    best = None
+    best_score = -1
+    for i, row in enumerate(rows[:20]):
+        score = _score_header_row([str(c) for c in row])
+        if score > best_score:
+            best, best_score = i, score
+    return best if best_score >= 2 else None
+
+
+def _error_preview(ftype: str, message: str) -> dict:
+    return {
+        "type": ftype,
+        "error": message,
+        "headers": [],
+        "mapping": {},
+        "sample_rows": [],
+        "total_rows": 0,
+        "year_hint": None,
+        "issues": [],
+        "sha256": "",
+    }
 
 
 def build_panel_preview(path: Path, filename: str) -> dict:
     """探测统计面板并生成映射预览（不落库）。"""
     ftype = detect_upload_type(path)
     if ftype != "panel":
-        return {"type": ftype, "error": "不是可识别的统计面板文件"}
+        return _error_preview(ftype, "不是可识别的统计面板文件")
 
     rows = _read_rows(path)
+    if rows is None:
+        return _error_preview("panel", "文件读取失败（格式损坏或编码无法识别）")
+    if not rows:
+        return _error_preview("panel", "文件为空")
+
     header_idx = _find_header_row(rows)
     if header_idx is None:
-        return {"type": "panel", "error": "未找到表头行（前 20 行内没有可识别字段）"}
+        return _error_preview("panel", "未找到表头行（前 20 行内没有可识别字段）")
 
     headers = [str(c) for c in rows[header_idx]]
     mapping = map_columns(headers)
-    unit_scales = [_header_unit_scale(h) for h in headers]
     data_rows = rows[header_idx + 1:]
 
     sample = []
@@ -106,17 +208,20 @@ def build_panel_preview(path: Path, filename: str) -> dict:
                 rec[key] = str(cell).strip()
             elif key == "year":
                 try:
-                    rec[key] = int(float(str(cell).strip()))
-                except ValueError:
-                    issues.append({"row": r, "message": f"年份无法解析: {cell!r}"})
+                    rec[key] = validate_year(cell)
+                except ValueError as e:
+                    issues.append({"row": r, "message": str(e)})
             else:
                 if str(cell).strip():
-                    parsed = parse_number(cell)
+                    parsed = convert_cell(cell, key, headers[col])
                     if parsed is None:
-                        issues.append({"row": r, "message": f"数值无法解析（列 {key}）: {cell!r}"})
-                    elif not _cell_has_inline_unit(cell):
-                        parsed *= unit_scales[col]
-                    rec[key] = parsed
+                        if str(cell).strip() in GARBAGE:
+                            rec[key] = None  # 缺失标记（— 等）静默处理
+                        else:
+                            issues.append({"row": r, "message": f"数值无法解析（列 {key}）: {cell!r}"})
+                            rec[key] = None
+                    else:
+                        rec[key] = parsed
                 else:
                     rec[key] = None
         sample.append(rec)

@@ -26,6 +26,21 @@ class ValidatorTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             validate_year("1800")
 
+    def test_validate_fullwidth_code_rejected(self):
+        from apps.ingest.validators import validate_code
+
+        with self.assertRaises(ValueError):
+            validate_code("５００１０１")
+
+    def test_validate_year_range_and_float(self):
+        from apps.ingest.validators import validate_year
+
+        self.assertEqual(validate_year(2020.0), 2020)
+        with self.assertRaises(ValueError):
+            validate_year("9999")
+        with self.assertRaises(ValueError):
+            validate_year("2020.5")
+
 
 class PanelPreviewTests(SimpleTestCase):
     def setUp(self):
@@ -87,3 +102,67 @@ class PanelPreviewTests(SimpleTestCase):
         )
         preview = build_panel_preview(p, "面板.xlsx")
         self.assertTrue(any("无法解析" in i["message"] for i in preview["issues"]))
+
+    def test_map_no_rebind_source_column(self):
+        from apps.ingest.mappers import map_columns
+
+        self.assertEqual(map_columns(["地区生产总值（万元）", "GDP来源表"]), {"gdp": 0})
+        self.assertEqual(map_columns(["第二产业增加值（万元）", "二产核验"]), {"secondary": 0})
+
+    def test_preview_explicit_unit_no_double_scale(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [
+                ["行政区划代码", "地区生产总值（亿元）", "常住人口（万人）"],
+                ["500101", "1560.91亿元", "57.77万人"],
+            ],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertAlmostEqual(preview["sample_rows"][0]["gdp"], 15609100.0)
+        self.assertAlmostEqual(preview["sample_rows"][0]["population_resident"], 577700.0)
+
+    def test_preview_bare_magnitude_money(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "地区生产总值（万元）"], ["500101", "1560.91万"]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertAlmostEqual(preview["sample_rows"][0]["gdp"], 1560.91)
+
+    def test_preview_header_unit_with_qualifier(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "地区生产总值（亿元，当年价）"], ["500101", "1560.91"]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertAlmostEqual(preview["sample_rows"][0]["gdp"], 15609100.0)
+
+    def test_preview_garbage_silent(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "地区生产总值（万元）"], ["500101", "—"]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertIsNone(preview["sample_rows"][0]["gdp"])
+        self.assertEqual(preview["issues"], [])
+
+    def test_preview_per_capita_yuan(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "人均GDP（元）"], ["500101", "147423"]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertAlmostEqual(preview["sample_rows"][0]["gdp_per_capita"], 147423.0)
+
+    def test_preview_multilevel_header(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [
+                ["", "地区生产总值（亿元）", "", "常住人口（万人）"],
+                ["行政区划代码", "第二产业增加值", "名称", "年末总人口"],
+                ["500101", "126.71", "万州区", "57.77"],
+            ],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertIn("region_code", preview["mapping"])
+        self.assertEqual(preview["mapping"]["secondary"], 1)

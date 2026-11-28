@@ -7,8 +7,8 @@ import math
 import re
 
 FULLWIDTH = str.maketrans(
-    "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ－",
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-",
+    "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ－−",
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz--",
 )
 
 ALIASES = {
@@ -75,6 +75,8 @@ def map_columns(headers) -> dict:
                     result[key] = i
                     claimed.add(i)
                     break
+            if key in result:
+                break
 
     for key, aliases in ALIASES.items():
         if key in result:
@@ -84,12 +86,14 @@ def map_columns(headers) -> dict:
             if a in EXACT_ONLY or len(a) < 2:
                 continue
             for i, h in enumerate(norm):
-                if i in claimed:
+                if i in claimed or key in result:
                     continue
                 if h.startswith(a):
                     result[key] = i
                     claimed.add(i)
                     break
+            if key in result:
+                break
 
     return result
 
