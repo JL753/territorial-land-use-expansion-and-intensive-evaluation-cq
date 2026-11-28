@@ -3,7 +3,7 @@
 ## 项目结构
 
 - Django 后端：config/（设置）、apps/api（DRF 路由）、apps/ingest（数据接入）、apps/analysis（计算分析，Plan 2，尚未创建）、apps/agent（AI 调度，Plan 3，尚未创建）
-- 前端：frontend/（Vue 3 + TypeScript + Vite + Pinia + Element Plus，Task 11 创建，尚未创建）
+- 前端：frontend/（已建立（Vue 3 + TS + Vite + Pinia + Element Plus））
 - 旧重庆系统归档于 legacy/，只读参考，不要修改或依赖
 - docs/ 下旧重庆系统文档与论文仅供参考，不代表当前系统
 - 设计文档：docs/superpowers/specs/2026-11-28-national-county-land-system-design.md
@@ -25,7 +25,7 @@
 python manage.py check
 python manage.py test
 
-# 前端（frontend/ 目录内，Task 11 之后）
+# 前端（frontend/ 目录内；本机 Git Bash 请用 npm.cmd）
 npm run type-check
 npm run build
 npm run test

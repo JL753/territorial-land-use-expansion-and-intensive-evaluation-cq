@@ -3,6 +3,7 @@
     <h2>数据接入中心</h2>
 
     <el-upload
+      ref="uploadRef"
       drag
       :auto-upload="false"
       :on-change="onFileChange"
@@ -28,7 +29,7 @@
       <el-input-number v-if="preview.type === 'raster'" v-model="classCode" :min="1" :max="30" />
       <el-switch v-if="preview.type === 'boundary'" v-model="gcj02" active-text="GCJ-02 坐标" />
 
-      <div style="margin-top: 12px; display: flex; gap: 8px">
+      <div v-if="!preview.error" style="margin-top: 12px; display: flex; gap: 8px">
         <el-button type="primary" @click="confirmImport">确认入库</el-button>
         <el-button @click="reset">重新选择</el-button>
       </div>
@@ -37,9 +38,13 @@
     <h3 v-if="versions.length">数据版本</h3>
     <el-table :data="versions" size="small" v-if="versions.length">
       <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column prop="kind" label="类型" width="90" />
+      <el-table-column label="类型" width="90">
+        <template #default="{ row }">{{ typeLabels[row.kind] ?? row.kind }}</template>
+      </el-table-column>
       <el-table-column prop="label" label="标签" />
-      <el-table-column prop="status" label="状态" width="100" />
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">{{ statusLabels[row.status] ?? row.status }}</template>
+      </el-table-column>
       <el-table-column label="操作" width="140">
         <template #default="{ row }">
           <el-button v-if="row.status !== 'active'" size="small" @click="activate(row.id)">激活</el-button>
@@ -64,21 +69,40 @@ interface Preview {
   counts?: Record<string, number>
 }
 
+interface DataVersion {
+  id: number
+  kind: string
+  label: string
+  status: string
+  created_at: string
+  activated_at: string | null
+}
+
+interface UploadResponse {
+  upload_id: string
+  filename: string
+  type: string
+  preview: Preview | null
+}
+
+const typeLabels: Record<string, string> = { panel: '统计面板', boundary: '行政边界', raster: '分类栅格' }
+const statusLabels: Record<string, string> = { active: '当前', superseded: '已被取代' }
+
 const preview = ref<Preview | null>(null)
 const detectError = ref('')
-const versions = ref<Array<Record<string, unknown>>>([])
+const versions = ref<DataVersion[]>([])
 const classCode = ref(8)
 const gcj02 = ref(false)
 const uploadId = ref('')
+const uploadRef = ref<{ clearFiles?: () => void } | null>(null)
 
-const typeLabels: Record<string, string> = { panel: '统计面板', boundary: '行政边界', raster: '分类栅格' }
 const typeLabel = computed(() => typeLabels[preview.value?.type ?? ''] ?? preview.value?.type ?? '')
 
 const mappingLabels = computed(() => {
   const m = preview.value?.mapping ?? {}
   const labels: Record<string, string> = {}
   for (const [key, col] of Object.entries(m)) {
-    labels[key] = `${key}（列${(col as number) + 1}）`
+    labels[key] = `${key}（列${col + 1}）`
   }
   return labels
 })
@@ -92,11 +116,14 @@ async function onFileChange(uploadFile: { raw?: File }) {
   const form = new FormData()
   form.append('file', uploadFile.raw)
   try {
-    const { data } = await axios.post('/api/v1/ingest/upload', form)
+    const { data } = await axios.post<UploadResponse>('/api/v1/ingest/upload', form)
     uploadId.value = data.upload_id
-    if (data.preview?.error) {
+    if (!data.preview || data.type === 'unknown') {
+      detectError.value = '无法识别文件类型，请上传面板/边界/栅格文件'
+      return
+    }
+    if (data.preview.error) {
       detectError.value = data.preview.error
-      preview.value = data.preview
       return
     }
     preview.value = data.preview
@@ -122,18 +149,27 @@ async function confirmImport() {
 }
 
 async function activate(id: number) {
-  await axios.post(`/api/v1/ingest/versions/${id}/activate`)
-  loadVersions()
+  try {
+    await axios.post(`/api/v1/ingest/versions/${id}/activate`)
+    loadVersions()
+  } catch (e) {
+    alert('激活失败：' + String(e))
+  }
 }
 
 async function loadVersions() {
-  const { data } = await axios.get('/api/v1/ingest/versions')
-  versions.value = data
+  try {
+    const { data } = await axios.get<DataVersion[]>('/api/v1/ingest/versions')
+    versions.value = data
+  } catch (e) {
+    detectError.value = '版本列表加载失败：' + String(e)
+  }
 }
 
 function reset() {
   preview.value = null
   uploadId.value = ''
+  uploadRef.value?.clearFiles?.()
 }
 
 onMounted(loadVersions)
