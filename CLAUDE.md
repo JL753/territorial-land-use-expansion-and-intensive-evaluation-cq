@@ -31,7 +31,7 @@ npm run build
 npm run test
 
 # 数据审计
-python manage.py audit --output outputs/data-audit
+python manage.py audit --output outputs/data-audit  # 需先导入并激活面板版本
 ```
 
 ## 关键约定

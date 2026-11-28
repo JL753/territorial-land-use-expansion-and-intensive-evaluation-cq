@@ -26,10 +26,10 @@ def build_audit_report() -> dict:
             rec.primary is not None or rec.secondary is not None or rec.tertiary is not None
         ):
             comp = sum(v or 0 for v in (rec.primary, rec.secondary, rec.tertiary))
-            if comp and abs(comp - rec.gdp) / rec.gdp > 0.05:
+            if abs(comp - rec.gdp) / rec.gdp > 0.05:
                 issues.append({"record": str(rec), "type": "构成和偏差", "gdp": rec.gdp, "comp": comp})
-        elif rec.gdp is not None and rec.gdp <= 0:
-            issues.append({"record": str(rec), "type": "构成和偏差", "gdp": rec.gdp, "comp": None, "reason": "gdp 非正"})
+        if rec.gdp is not None and rec.gdp <= 0:
+            issues.append({"record": str(rec), "type": "GDP非正", "gdp": rec.gdp})
 
     type_counts = {}
     for i in issues:
@@ -44,6 +44,7 @@ def build_audit_report() -> dict:
         "missing_records": type_counts.get("缺值", 0),
         "composition_issues": type_counts.get("构成和偏差", 0),
         "negative_records": type_counts.get("负值", 0),
+        "nonpositive_gdp": type_counts.get("GDP非正", 0),
         "total_issues": len(issues),
         "truncated": len(issues) > 100,
         "issues": issues[:100],
@@ -68,11 +69,11 @@ class Command(BaseCommand):
             f"- 缺值记录: {report.get('missing_records')}",
             f"- 构成和偏差: {report.get('composition_issues')}",
             f"- 负值记录: {report.get('negative_records')}",
+            f"- GDP 非正记录: {report.get('nonpositive_gdp')}",
         ]
         for i in report.get("issues", [])[:20]:
-            lines.append(
-                f"- {i['type']}: {i['record']} {i.get('gdp', '')} {i.get('comp', '')} {i.get('reason', '')}"
-            )
+            extra = f" {i.get('gdp', '')} {i.get('comp') or ''}".rstrip()
+            lines.append(f"- {i['type']}: {i['record']}{extra}")
         if report.get("truncated"):
             lines.append("- （问题列表已截断，完整内容见 JSON 报告）")
         text = "\n".join(lines)

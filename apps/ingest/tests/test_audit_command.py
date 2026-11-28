@@ -48,7 +48,7 @@ class AuditCommandTests(TestCase):
         call_command("audit", stdout=out)
         self.assertIn("负值", out.getvalue())
         self.assertIn("2022", out.getvalue())
-        self.assertIn("gdp 非正", out.getvalue())
+        self.assertIn("GDP非正", out.getvalue())
 
     def test_audit_no_active_version_error(self):
         DataVersion.objects.update(status="superseded")
@@ -56,3 +56,13 @@ class AuditCommandTests(TestCase):
 
         with self.assertRaises(CommandError):
             call_command("audit", stdout=StringIO())
+
+    def test_audit_zero_constituents_deviation(self):
+        PanelRecord.objects.create(
+            version=self.version, region=self.region, year=2022,
+            gdp=100, primary=0, secondary=0, tertiary=0,
+        )
+        out = StringIO()
+        call_command("audit", stdout=out)
+        self.assertIn("构成和偏差", out.getvalue())
+        self.assertIn("2022", out.getvalue())

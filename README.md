@@ -27,4 +27,4 @@ python manage.py runserver
 
 - 设计文档: docs/superpowers/specs/2026-11-28-national-county-land-system-design.md
 - 实施计划: docs/superpowers/plans/2026-11-28-national-county-system-plan-1-foundation-ingest.md
-- 数据审计: python manage.py audit --output outputs/data-audit
+- 数据审计: python manage.py audit --output outputs/data-audit（需先导入并激活面板版本）

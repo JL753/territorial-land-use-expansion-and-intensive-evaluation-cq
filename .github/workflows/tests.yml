@@ -5,7 +5,25 @@ on:
   pull_request:
 
 jobs:
+  detect:
+    runs-on: ubuntu-latest
+    outputs:
+      has_frontend: ${{ steps.check.outputs.has_frontend }}
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "has_frontend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_frontend=false" >> "$GITHUB_OUTPUT"
+          fi
+
   django:
+    needs: detect
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,7 +38,8 @@ jobs:
       - run: python manage.py test
 
   frontend:
-    if: ${{ hashFiles('frontend/package.json') != '' }}
+    needs: detect
+    if: ${{ needs.detect.outputs.has_frontend == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
