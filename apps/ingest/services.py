@@ -353,6 +353,9 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
             version=version, region=region, year=rec_year, defaults=defaults,
         )
 
+    if PanelRecord.objects.filter(version=version).count() == 0:
+        raise ValueError("没有可入库的有效数据行")
+
     audit = ImportAudit.objects.create(
         version=version,
         report={

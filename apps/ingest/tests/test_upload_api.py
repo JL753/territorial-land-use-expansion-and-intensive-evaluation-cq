@@ -14,6 +14,7 @@ class UploadApiTests(TestCase):
         self._media.enable()
         self.addCleanup(self.tmp.cleanup)
         self.client = APIClient()
+        self.addCleanup(self._media.disable)
 
     def _xlsx_bytes(self):
         import io

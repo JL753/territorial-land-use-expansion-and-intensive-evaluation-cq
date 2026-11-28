@@ -26,7 +26,9 @@ def upload(request):
     if f is None:
         return Response({"error": "缺少 file 字段"}, status=status.HTTP_400_BAD_REQUEST)
     upload_id = uuid.uuid4().hex
-    safe_name = f.name[:200]
+    stem = Path(f.name).stem[:200]
+    ext = Path(f.name).suffix[:20]
+    safe_name = f"{stem}{ext}" if stem else f.name[:200]
     target = _upload_dir() / f"{upload_id}_{safe_name}"
     try:
         with target.open("wb") as out:
