@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from apps.ingest.detectors import detect_upload_type
 from apps.ingest.mappers import find_year
-from apps.ingest.models import RasterTask
+from apps.ingest.models import DataVersion, RasterTask
 from apps.ingest.serializers import DataVersionSerializer, RasterTaskSerializer
 from apps.ingest.services import (
     SHP_UNSUPPORTED_MSG,
@@ -22,6 +22,7 @@ from apps.ingest.services import (
     import_raster,
 )
 from apps.ingest.validators import validate_year
+from apps.ingest.versions import activate_version, diff_versions, rollback_version
 
 
 def _upload_dir():
@@ -120,3 +121,37 @@ def task_detail(request, task_id):
     if task is None:
         return Response({"error": "任务不存在"}, status=status.HTTP_404_NOT_FOUND)
     return Response(RasterTaskSerializer(task).data)
+
+
+@api_view(["GET"])
+def versions(request):
+    qs = DataVersion.objects.all().order_by("-created_at")[:50]
+    return Response(DataVersionSerializer(qs, many=True).data)
+
+
+@api_view(["POST"])
+def activate(request, version_id):
+    try:
+        version = activate_version(version_id)
+    except ValueError as e:
+        return Response({"error": str(e)}, status=status.HTTP_404_NOT_FOUND)
+    return Response(DataVersionSerializer(version).data)
+
+
+@api_view(["POST"])
+def rollback(request):
+    kind = str(request.data.get("kind", "panel"))
+    try:
+        version = rollback_version(kind=kind)
+    except ValueError as e:
+        return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(DataVersionSerializer(version).data)
+
+
+@api_view(["POST"])
+def diff(request):
+    try:
+        d = diff_versions(int(request.data["a"]), int(request.data["b"]))
+    except (KeyError, ValueError, DataVersion.DoesNotExist):
+        return Response({"error": "参数 a/b 必须是有效版本 id"}, status=status.HTTP_400_BAD_REQUEST)
+    return Response(d)
