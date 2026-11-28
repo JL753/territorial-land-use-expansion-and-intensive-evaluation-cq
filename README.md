@@ -4,12 +4,18 @@
 
 ## 运行
 
+需 Python 3.12+（CI 使用 3.12）。建议使用虚拟环境：
+
 ```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows Git Bash: source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 python manage.py migrate
 python manage.py seed_indicators
 python manage.py runserver
 ```
+
+启动后访问 `http://127.0.0.1:8000/api/v1/schema/swagger/`（API 文档）。
 
 ## 数据接入
 

@@ -194,3 +194,27 @@ class UploadApiTests(TestCase):
         resp3 = self.client.post("/api/v1/ingest/versions/rollback", {"kind": "bogus"}, format="json")
         self.assertEqual(resp3.status_code, 400)
         self.assertIn("kind", resp3.json()["error"])
+
+    def test_diff_non_panel_returns_message(self):
+        b_resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("边界.geojson", json.dumps(
+                {"type": "FeatureCollection", "features": [{
+                    "type": "Feature", "properties": {"adcode": "500101", "name": "万州区"},
+                    "geometry": {"type": "Polygon", "coordinates": [[[108.0, 30.5], [108.5, 30.5], [108.5, 31.0], [108.0, 30.5]]]},
+                }]}, ensure_ascii=False).encode("utf-8"))},
+        )
+        self.client.post("/api/v1/ingest/confirm", {"upload_id": b_resp.json()["upload_id"], "gcj02": False}, format="json")
+        p_resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("县域2020.xlsx", self._xlsx_bytes())},
+        )
+        self.client.post("/api/v1/ingest/confirm", {"upload_id": p_resp.json()["upload_id"], "quality": "A"}, format="json")
+        versions = {v["kind"]: v["id"] for v in self.client.get("/api/v1/ingest/versions").json()}
+        resp = self.client.post(
+            "/api/v1/ingest/versions/diff",
+            {"a": versions["boundary"], "b": versions["panel"]},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("仅支持面板版本比对", resp.json()["error"])

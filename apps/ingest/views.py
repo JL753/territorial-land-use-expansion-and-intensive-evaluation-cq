@@ -160,10 +160,14 @@ def rollback(request):
 def diff(request):
     if not isinstance(request.data, dict):
         return Response({"error": "请求体必须是 JSON 对象"}, status=status.HTTP_400_BAD_REQUEST)
+    raw_a = request.data.get("a")
+    raw_b = request.data.get("b")
+    if not (isinstance(raw_a, (int, str)) and isinstance(raw_b, (int, str))):
+        return Response({"error": "参数 a/b 必须是有效版本 id"}, status=status.HTTP_400_BAD_REQUEST)
     try:
-        a = int(request.data["a"])
-        b = int(request.data["b"])
-    except (KeyError, TypeError, ValueError):
+        a = int(str(raw_a))
+        b = int(str(raw_b))
+    except ValueError:
         return Response({"error": "参数 a/b 必须是有效版本 id"}, status=status.HTTP_400_BAD_REQUEST)
     try:
         d = diff_versions(a, b)

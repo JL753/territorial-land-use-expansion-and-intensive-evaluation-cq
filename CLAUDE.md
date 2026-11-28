@@ -2,9 +2,10 @@
 
 ## 项目结构
 
-- Django 后端：config/（设置）、apps/api（DRF 路由）、apps/ingest（数据接入）、apps/analysis（计算分析，Plan 2）、apps/agent（AI 调度，Plan 3）
-- 前端：frontend/（Vue 3 + TypeScript + Vite + Pinia + Element Plus，Plan 1 Task 11 建立）
+- Django 后端：config/（设置）、apps/api（DRF 路由）、apps/ingest（数据接入）、apps/analysis（计算分析，Plan 2，尚未创建）、apps/agent（AI 调度，Plan 3，尚未创建）
+- 前端：frontend/（Vue 3 + TypeScript + Vite + Pinia + Element Plus，Task 11 创建，尚未创建）
 - 旧重庆系统归档于 legacy/，只读参考，不要修改或依赖
+- docs/ 下旧重庆系统文档与论文仅供参考，不代表当前系统
 - 设计文档：docs/superpowers/specs/2026-11-28-national-county-land-system-design.md
 - 实施计划：docs/superpowers/plans/2026-11-28-national-county-system-plan-1-foundation-ingest.md
 
@@ -35,7 +36,7 @@ python manage.py audit --output outputs/data-audit
 
 ## 关键约定
 
-- 存储：SQLite 默认；几何存 GeoJSON 文本（Region.geom），不依赖 PostGIS
+- 存储：SQLite（当前唯一后端）；几何存 GeoJSON 文本（Region.geom），不依赖 PostGIS
 - 单位：人口=人，经济指标=万元，人均=元，面积=km²（面板值由 convert_cell 归一）
 - 行政区代码 6 位字符串；level: province/city/county
 - 数据版本：DataVersion.status 同一 kind 只有一个 active；导入成功才创建/取代版本

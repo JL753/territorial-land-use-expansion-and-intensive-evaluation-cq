@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
 
 from apps.ingest.models import DataVersion, PanelRecord
 
@@ -14,20 +15,37 @@ def build_audit_report() -> dict:
     issues = []
 
     for rec in records.iterator():
-        vals = {k: rec.__dict__.get(k) for k in ("population_resident", "gdp", "secondary", "primary", "tertiary")}
+        vals = {k: getattr(rec, k) for k in ("population_resident", "gdp", "secondary", "primary", "tertiary")}
         missing = [k for k, v in vals.items() if v is None]
         if missing:
             issues.append({"record": str(rec), "type": "缺值", "fields": missing})
-        if rec.gdp and (rec.primary is not None or rec.secondary is not None or rec.tertiary is not None):
+        negatives = [k for k, v in vals.items() if v is not None and v < 0]
+        if negatives:
+            issues.append({"record": str(rec), "type": "负值", "fields": negatives})
+        if rec.gdp is not None and rec.gdp > 0 and (
+            rec.primary is not None or rec.secondary is not None or rec.tertiary is not None
+        ):
             comp = sum(v or 0 for v in (rec.primary, rec.secondary, rec.tertiary))
             if comp and abs(comp - rec.gdp) / rec.gdp > 0.05:
                 issues.append({"record": str(rec), "type": "构成和偏差", "gdp": rec.gdp, "comp": comp})
+        elif rec.gdp is not None and rec.gdp <= 0:
+            issues.append({"record": str(rec), "type": "构成和偏差", "gdp": rec.gdp, "comp": None, "reason": "gdp 非正"})
+
+    type_counts = {}
+    for i in issues:
+        type_counts[i["type"]] = type_counts.get(i["type"], 0) + 1
 
     return {
         "version": version.label,
+        "version_id": version.pk,
+        "kind": version.kind,
+        "generated_at": timezone.now().isoformat(),
         "records": records.count(),
-        "missing_records": len([i for i in issues if i["type"] == "缺值"]),
-        "composition_issues": len([i for i in issues if i["type"] == "构成和偏差"]),
+        "missing_records": type_counts.get("缺值", 0),
+        "composition_issues": type_counts.get("构成和偏差", 0),
+        "negative_records": type_counts.get("负值", 0),
+        "total_issues": len(issues),
+        "truncated": len(issues) > 100,
         "issues": issues[:100],
     }
 
@@ -41,8 +59,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         report = build_audit_report()
         if "error" in report:
-            self.stdout.write(self.style.WARNING(report["error"]))
-            return
+            raise CommandError(report["error"])
         lines = [
             "# 数据审计报告",
             "",
@@ -50,9 +67,14 @@ class Command(BaseCommand):
             f"- 记录数: {report.get('records')}",
             f"- 缺值记录: {report.get('missing_records')}",
             f"- 构成和偏差: {report.get('composition_issues')}",
+            f"- 负值记录: {report.get('negative_records')}",
         ]
         for i in report.get("issues", [])[:20]:
-            lines.append(f"- {i['type']}: {i['record']} {i.get('gdp', '')} {i.get('comp', '')}")
+            lines.append(
+                f"- {i['type']}: {i['record']} {i.get('gdp', '')} {i.get('comp', '')} {i.get('reason', '')}"
+            )
+        if report.get("truncated"):
+            lines.append("- （问题列表已截断，完整内容见 JSON 报告）")
         text = "\n".join(lines)
         self.stdout.write(text)
         if options["output"]:
