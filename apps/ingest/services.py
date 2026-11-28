@@ -33,7 +33,9 @@ def _read_rows(path: Path):
         except Exception:
             return None
     try:
-        return pd.read_csv(path, header=None, encoding="utf-8").fillna("").values.tolist()
+        return pd.read_csv(
+            path, header=None, sep=None, engine="python", encoding="utf-8"
+        ).fillna("").values.tolist()
     except pd.errors.EmptyDataError:
         return []
     except UnicodeDecodeError:
@@ -42,7 +44,9 @@ def _read_rows(path: Path):
         return None
     for enc in ("utf-8-sig", "gb18030"):
         try:
-            return pd.read_csv(path, header=None, encoding=enc).fillna("").values.tolist()
+            return pd.read_csv(
+                path, header=None, sep=None, engine="python", encoding=enc
+            ).fillna("").values.tolist()
         except pd.errors.EmptyDataError:
             return []
         except Exception:
@@ -139,7 +143,7 @@ def convert_cell(cell, key, header) -> float | None:
 def _score_header_row(headers) -> int:
     m = map_columns(headers)
     score = len(m)
-    if "region_code" in m or "region_name" in m:
+    if len(m) >= 2 and ("region_code" in m or "region_name" in m):
         score += 10  # 代码/名称列强烈指示真实表头行
     return score
 
@@ -153,6 +157,33 @@ def _find_header_row(rows) -> int | None:
         if score > best_score:
             best, best_score = i, score
     return best if best_score >= 2 else None
+
+
+def _effective_headers(rows, header_idx) -> list:
+    """合并多级表头：子行内向右填充合并单元格，再上溯最多 3 行父级表头并前缀拼接。
+
+    父级分组头（如「地区生产总值（亿元）」跨列合并）的单位随拼接进入
+    有效表头，供 header_unit_scale 识别；字段映射仍只基于子行。
+    """
+    ncols = max(len(r) for r in rows[: header_idx + 1])
+    child = [str(c).strip() for c in rows[header_idx]]
+    child += [""] * (ncols - len(child))
+    carry = ""
+    for i in range(ncols):
+        if child[i]:
+            carry = child[i]
+        elif carry:
+            child[i] = carry
+    for r in range(header_idx - 1, max(header_idx - 3, -1), -1):
+        row = [str(c).strip() for c in rows[r]]
+        row += [""] * (ncols - len(row))
+        carry = ""
+        for i in range(ncols):
+            if row[i]:
+                carry = row[i]
+            if carry:
+                child[i] = f"{carry}{child[i]}"
+    return child
 
 
 def _error_preview(ftype: str, message: str) -> dict:
@@ -186,6 +217,7 @@ def build_panel_preview(path: Path, filename: str) -> dict:
         return _error_preview("panel", "未找到表头行（前 20 行内没有可识别字段）")
 
     headers = [str(c) for c in rows[header_idx]]
+    effective = _effective_headers(rows, header_idx)
     mapping = map_columns(headers)
     data_rows = rows[header_idx + 1:]
 
@@ -207,13 +239,16 @@ def build_panel_preview(path: Path, filename: str) -> dict:
             elif key == "region_name":
                 rec[key] = str(cell).strip()
             elif key == "year":
+                if not str(cell).strip():
+                    rec[key] = None
+                    continue
                 try:
                     rec[key] = validate_year(cell)
                 except ValueError as e:
                     issues.append({"row": r, "message": str(e)})
             else:
                 if str(cell).strip():
-                    parsed = convert_cell(cell, key, headers[col])
+                    parsed = convert_cell(cell, key, effective[col])
                     if parsed is None:
                         if str(cell).strip() in GARBAGE:
                             rec[key] = None  # 缺失标记（— 等）静默处理
@@ -231,6 +266,7 @@ def build_panel_preview(path: Path, filename: str) -> dict:
     return {
         "type": "panel",
         "headers": headers,
+        "effective_headers": effective,
         "mapping": mapping,
         "sample_rows": sample,
         "total_rows": len([r for r in data_rows if any(str(c).strip() for c in r)]),

@@ -1,4 +1,3 @@
-import hashlib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -166,3 +165,46 @@ class PanelPreviewTests(SimpleTestCase):
         preview = build_panel_preview(p, "面板.xlsx")
         self.assertIn("region_code", preview["mapping"])
         self.assertEqual(preview["mapping"]["secondary"], 1)
+        self.assertEqual(preview["mapping"]["population_household"], 3)
+        self.assertAlmostEqual(preview["sample_rows"][0]["secondary"], 1267100.0)  # 父行亿元 → 万元
+        self.assertAlmostEqual(preview["sample_rows"][0]["population_household"], 577700.0)  # 父行万人 → 人
+
+    def test_year_alias_data_year(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "数据年份"], ["500101", "2020"]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertEqual(preview["mapping"]["year"], 1)
+        self.assertEqual(preview["sample_rows"][0]["year"], 2020)
+
+    def test_blank_year_cell_silent(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "数据年份"], ["500101", ""]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertIsNone(preview["sample_rows"][0]["year"])
+        self.assertEqual(preview["issues"], [])
+
+    def test_gbk_csv_preview(self):
+        p = self.dir / "面板.csv"
+        p.write_text("行政区划代码,地区生产总值（万元）\n500101,100\n", encoding="gb18030")
+        preview = build_panel_preview(p, "面板.csv")
+        self.assertEqual(preview["sample_rows"][0]["gdp"], 100.0)
+
+    def test_error_preview_has_full_keys(self):
+        p = self.dir / "坏文件.xlsx"
+        p.write_bytes(b"not-an-xlsx")
+        preview = build_panel_preview(p, "坏文件.xlsx")
+        self.assertTrue(preview.get("error"))
+        for key in ["headers", "mapping", "sample_rows", "total_rows", "year_hint", "issues", "sha256"]:
+            self.assertIn(key, preview)
+
+    def test_population_ren_suffix(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [["行政区划代码", "常住人口（万人）"], ["500101", "577700人"]],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertAlmostEqual(preview["sample_rows"][0]["population_resident"], 577700.0)
