@@ -1085,19 +1085,26 @@ from apps.ingest.models import DataVersion, ImportAudit, PanelRecord, Region
 
 @transaction.atomic
 def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -> tuple[DataVersion, ImportAudit]:
-    """按已确认的映射预览事务入库，生成数据版本与审计报告。"""
-    rows = _read_rows(path)
-    header_idx = _find_header_row(rows)
-    headers = [str(c) for c in rows[header_idx]]
-    mapping = preview["mapping"]
+    """按已确认的映射预览事务入库，生成数据版本与审计报告。
 
-    year = preview.get("year_hint")
-    if year is None:
-        raise ValueError("无法确定年份：请在文件名或年份列中提供年份")
+    前置：preview 必须无 error（失败预览不可导入）；年份取 preview["year_hint"]，
+    若映射含 year 列则逐行覆盖；数值单元格复用 convert_cell + effective_headers，
+    保证入库值与预览一致。
+    """
+    if preview.get("error"):
+        raise ValueError(f"预览失败，无法导入: {preview['error']}")
+    rows = _read_rows(path)
+    if not rows:
+        raise ValueError("文件为空，无法导入")
+    header_idx = _find_header_row(rows)
+    if header_idx is None:
+        raise ValueError("未找到表头行，无法导入")
+    effective = _effective_headers(rows, header_idx)
+    mapping = preview["mapping"]
 
     version = DataVersion.objects.create(
         kind="panel",
-        label=f"面板 {filename} ({year}年)",
+        label=f"面板 {filename}",
         manifest={"file": filename, "sha256": preview["sha256"], "quality": quality},
     )
 
@@ -1106,31 +1113,40 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
     for row in rows[header_idx + 1:]:
         if not any(str(c).strip() for c in row):
             continue
-        try:
-            code = validate_code(row[mapping["region_code"]]) if "region_code" in mapping else None
-        except (ValueError, IndexError):
+        if "region_code" not in mapping or mapping["region_code"] >= len(row):
             skipped += 1
             continue
-        if code is None:
+        try:
+            code = validate_code(row[mapping["region_code"]])
+        except (ValueError, TypeError):
             skipped += 1
             continue
         region, _ = Region.objects.update_or_create(
             code=code,
-            defaults={"name": str(row[mapping["region_name"]]).strip() if "region_name" in mapping else code,
-                      "level": "county"},
+            defaults={
+                "name": (
+                    str(row[mapping["region_name"]]).strip()
+                    if "region_name" in mapping and mapping["region_name"] < len(row)
+                    else code
+                ),
+                "level": "county",
+            },
         )
-        rec_year = year
-        if "year" in mapping:
+        rec_year = preview.get("year_hint")
+        if "year" in mapping and mapping["year"] < len(row):
             try:
-                rec_year = int(str(row[mapping["year"]]).strip())
+                rec_year = validate_year(row[mapping["year"]])
             except ValueError:
-                rec_year = year
+                rec_year = preview.get("year_hint")
+        if rec_year is None:
+            skipped += 1
+            continue
         defaults = {}
         for key, col in mapping.items():
             if key in ("region_code", "region_name", "year"):
                 continue
-            if col < len(row):
-                defaults[key] = parse_number(row[col])
+            if col < len(row) and col < len(effective) and str(row[col]).strip():
+                defaults[key] = convert_cell(row[col], key, effective[col])
         defaults["source_file"] = filename
         defaults["sha256"] = preview["sha256"]
         defaults["mapped_columns"] = mapping
@@ -1145,7 +1161,7 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
         report={
             "records": imported,
             "skipped": skipped,
-            "year": year,
+            "year": preview.get("year_hint"),
             "mapping": mapping,
             "issues": preview.get("issues", []),
         },
