@@ -844,7 +844,7 @@ class PanelPreviewTests(SimpleTestCase):
         self.assertEqual(preview["mapping"]["gdp"], 1)
         self.assertEqual(preview["mapping"]["population_resident"], 2)
         self.assertIsNone(preview["mapping"].get("year"))
-        self.assertEqual(preview["sample_rows"][0]["gdp"], 15609.1)  # 亿元→万元
+        self.assertEqual(preview["sample_rows"][0]["gdp"], 15609100.0)  # 亿元→万元
         self.assertEqual(preview["sample_rows"][0]["population_resident"], 577700.0)
         self.assertEqual(len(preview["sample_rows"]), 2)
 
@@ -1052,9 +1052,9 @@ class PanelImportTests(TestCase):
         self.assertEqual(Region.objects.count(), 2)
         rec = PanelRecord.objects.get(version=version, region_id="500101")
         self.assertEqual(rec.year, 2020)  # 年份来自文件名
-        self.assertAlmostEqual(rec.gdp, 15609.1)
+        self.assertAlmostEqual(rec.gdp, 15609100.0)  # 亿元→万元
         self.assertAlmostEqual(rec.population_resident, 577700.0)
-        self.assertAlmostEqual(rec.secondary, 1267.1)
+        self.assertAlmostEqual(rec.secondary, 1267100.0)
         self.assertEqual(rec.quality, "A")
         self.assertTrue(rec.sha256)
         self.assertEqual(ImportAudit.objects.get(version=version).report["records"], 2)
