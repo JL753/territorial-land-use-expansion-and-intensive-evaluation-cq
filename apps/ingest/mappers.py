@@ -13,7 +13,9 @@ FULLWIDTH = str.maketrans(
 
 ALIASES = {
     "region_code": ["行政区划代码", "行政代码", "区县代码", "县级代码", "adcode", "code", "地区代码", "县代码"],
-    "region_name": ["区县", "县级单位", "行政区名称", "名称", "县", "区", "region", "name"],
+    "region_name": [
+        "区县", "县级单位", "行政区名称", "名称", "地区", "行政区", "县", "区", "region", "name",
+    ],
     "year": ["年份", "年", "year", "时间"],
     "population_resident": ["常住人口", "常住总人口", "resident population"],
     "population_household": ["户籍人口", "年末总人口", "总人口", "户籍总人口"],
@@ -40,6 +42,9 @@ UNIT_SCALE_SORTED = sorted(UNIT_SCALE.items(), key=lambda kv: -len(kv[0]))
 MAGNITUDE = [("万亿", 1e12), ("亿", 1e8), ("万", 1e4)]
 
 GARBAGE = {"-", "—", "…", "..", "/", ""}
+
+# 这些别名只做精确匹配，不参与前缀匹配（避免「地区生产总值」被绑成名称列）
+EXACT_ONLY = {"地区", "行政区"}
 
 
 def normalize_header(s) -> str:
@@ -76,7 +81,7 @@ def map_columns(headers) -> dict:
             continue
         for alias in aliases:
             a = normalize_header(alias)
-            if len(a) < 2:
+            if a in EXACT_ONLY or len(a) < 2:
                 continue
             for i, h in enumerate(norm):
                 if i in claimed:

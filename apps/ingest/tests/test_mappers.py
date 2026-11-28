@@ -54,6 +54,10 @@ class MapperTests(SimpleTestCase):
         self.assertNotIn("region_name", m2)
         # 「行政区面积」不是名称列
         self.assertNotIn("region_name", map_columns(["行政区面积", "行政区划代码"]))
+        # 「地区」「行政区」仅精确匹配：裸「地区」表头仍是名称列
+        m3 = map_columns(["地区", "地区生产总值", "年份"])
+        self.assertEqual(m3["region_name"], 0)
+        self.assertEqual(m3["gdp"], 1)
 
     def test_parse_number_magnitude_words(self):
         self.assertIsNone(parse_number("3万美元"))
