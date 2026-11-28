@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from apps.ingest.detectors import detect_upload_type
 from apps.ingest.serializers import DataVersionSerializer
-from apps.ingest.services import build_panel_preview, import_panel
+from apps.ingest.services import build_boundary_preview, build_panel_preview, import_boundary, import_panel
 
 
 def _upload_dir():
@@ -59,6 +59,14 @@ def confirm(request):
         preview = build_panel_preview(path, filename)
         try:
             version, audit = import_panel(path, filename, preview, quality=quality)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})
+    if ftype == "boundary":
+        try:
+            preview = build_boundary_preview(path)
+            gcj02 = bool(request.data.get("gcj02", False))
+            version, audit = import_boundary(path, filename, gcj02=gcj02)
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})

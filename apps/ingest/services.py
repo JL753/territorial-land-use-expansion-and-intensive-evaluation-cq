@@ -1,10 +1,14 @@
 """数据接入服务：探测、预览、确认入库。"""
 import hashlib
+import json
 from pathlib import Path
 
 import pandas as pd
 from django.db import transaction
+from shapely.geometry import shape
+from shapely.ops import transform as shp_transform
 
+from apps.ingest.coords import gcj_to_wgs
 from apps.ingest.detectors import detect_upload_type
 from apps.ingest.mappers import (
     GARBAGE,
@@ -366,4 +370,105 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
             "issues": preview.get("issues", []),
         },
     )
+    return version, audit
+
+
+# —— 边界导入 ——
+
+MUNICIPALITIES = {"110000", "120000", "310000", "500000"}
+
+
+def _level_of(code: str) -> str:
+    if code[2:] == "0000":
+        return "province"
+    if code[4:] == "00":
+        return "city"
+    return "county"
+
+
+def _parent_of(code: str, level: str) -> str:
+    if level == "province":
+        return ""
+    if level == "city":
+        return code[:2] + "0000"
+    if code[:2] + "0000" in MUNICIPALITIES:
+        return code[:2] + "0000"
+    return code[:4] + "00"
+
+
+def build_boundary_preview(path: Path) -> dict:
+    ftype = detect_upload_type(path)
+    if ftype != "boundary":
+        return {"type": ftype, "error": "不是可识别的边界文件"}
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    feats = []
+    counts = {}
+    for f in data.get("features", []):
+        props = f.get("properties", {})
+        code = None
+        for key in ("adcode", "行政区划代码", "code"):
+            v = props.get(key)
+            if v is not None:
+                try:
+                    code = validate_code(v)
+                except ValueError:
+                    code = None
+                if code:
+                    break
+        if code is None:
+            continue
+        level = _level_of(code)
+        counts[level] = counts.get(level, 0) + 1
+        feats.append({"code": code, "name": str(props.get("name", "")), "level": level})
+    return {"type": "boundary", "features": feats, "counts": counts, "sha256": sha256_of(path)}
+
+
+@transaction.atomic
+def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[DataVersion, ImportAudit]:
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(data, dict) or not isinstance(data.get("features"), list):
+        raise ValueError("不是有效的 GeoJSON FeatureCollection")
+    DataVersion.objects.filter(kind="boundary", status="active").update(status="superseded")
+    version = DataVersion.objects.create(
+        kind="boundary",
+        label=f"边界 {filename}"[:120],
+        manifest={"file": filename, "sha256": sha256_of(path), "gcj02": gcj02},
+    )
+    imported = 0
+    for f in data.get("features", []):
+        props = f.get("properties", {})
+        code = None
+        for key in ("adcode", "行政区划代码", "code"):
+            v = props.get(key)
+            if v is not None:
+                try:
+                    code = validate_code(v)
+                except ValueError:
+                    code = None
+                if code:
+                    break
+        if code is None:
+            continue
+        geom = f.get("geometry")
+        if geom is None:
+            continue
+        g = shape(geom)
+        if gcj02:
+            g = shp_transform(lambda x, y, z=None: gcj_to_wgs(x, y), g)
+        level = _level_of(code)
+        parent = _parent_of(code, level)
+        Region.objects.update_or_create(
+            code=code,
+            defaults={
+                "name": str(props.get("name", code)),
+                "level": level,
+                "parent_code": parent,
+                "geom": json.dumps(g.__geo_interface__),
+                "centroid_lon": g.centroid.x,
+                "centroid_lat": g.centroid.y,
+                "boundary_version": version,
+            },
+        )
+        imported += 1
+    audit = ImportAudit.objects.create(version=version, report={"imported": imported})
     return version, audit
