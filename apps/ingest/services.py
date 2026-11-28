@@ -411,6 +411,8 @@ def build_boundary_preview(path: Path) -> dict:
     ftype = detect_upload_type(path)
     if ftype != "boundary":
         return {"type": ftype, "error": "不是可识别的边界文件"}
+    if path.suffix.lower() == ".shp":
+        return {"type": "boundary", "error": "Shapefile 暂不支持，请上传 GeoJSON 边界文件"}
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (ValueError, RecursionError, OSError):
@@ -420,6 +422,8 @@ def build_boundary_preview(path: Path) -> dict:
     feats = []
     counts = {}
     for f in data.get("features", []):
+        if not isinstance(f, dict) or not isinstance(f.get("properties"), dict):
+            continue
         props = f.get("properties") or {}
         code = _code_of(props)
         if code is None:
@@ -444,6 +448,8 @@ def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[Dat
     imported = 0
     skipped = 0
     for f in data.get("features", []):
+        if not isinstance(f, dict):
+            continue
         props = f.get("properties") or {}
         code = _code_of(props)
         if code is None:
