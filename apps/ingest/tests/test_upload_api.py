@@ -164,3 +164,33 @@ class UploadApiTests(TestCase):
         )
         self.assertEqual(resp2.status_code, 400)
         self.assertIn("class_code", resp2.json()["error"])
+
+    def test_versions_api_flow(self):
+        # 通过上传建立两个面板版本
+        resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("县域2020.xlsx", self._xlsx_bytes())},
+        )
+        self.client.post(
+            "/api/v1/ingest/confirm", {"upload_id": resp.json()["upload_id"], "quality": "A"}, format="json"
+        )
+        self.client.post(
+            "/api/v1/ingest/confirm", {"upload_id": resp.json()["upload_id"], "quality": "A"}, format="json"
+        )
+        listing = self.client.get("/api/v1/ingest/versions").json()
+        ids = [v["id"] for v in listing if v["kind"] == "panel"]
+        self.assertEqual(len(ids), 2)
+        # 回滚应激活前一个版本
+        rb = self.client.post("/api/v1/ingest/versions/rollback", {"kind": "panel"}, format="json")
+        self.assertEqual(rb.status_code, 200)
+        active_ids = [v["id"] for v in self.client.get("/api/v1/ingest/versions").json() if v["kind"] == "panel" and v["status"] == "active"]
+        self.assertEqual(active_ids, [ids[1]])
+
+    def test_diff_and_rollback_bad_payloads(self):
+        resp = self.client.post("/api/v1/ingest/versions/diff", {"a": None, "b": 1}, format="json")
+        self.assertEqual(resp.status_code, 400)
+        resp2 = self.client.post("/api/v1/ingest/versions/rollback", [1, 2], format="json")
+        self.assertEqual(resp2.status_code, 400)
+        resp3 = self.client.post("/api/v1/ingest/versions/rollback", {"kind": "bogus"}, format="json")
+        self.assertEqual(resp3.status_code, 400)
+        self.assertIn("kind", resp3.json()["error"])

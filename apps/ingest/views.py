@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from pathlib import Path
@@ -23,6 +24,8 @@ from apps.ingest.services import (
 )
 from apps.ingest.validators import validate_year
 from apps.ingest.versions import activate_version, diff_versions, rollback_version
+
+logger = logging.getLogger(__name__)
 
 
 def _upload_dir():
@@ -105,8 +108,9 @@ def confirm(request):
             year = find_year(filename)
         try:
             version, audit, task = import_raster(path, filename, class_code, year=year)
-        except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:  # noqa: BLE001
+            logger.exception("栅格导入失败")
+            return Response({"error": f"栅格导入失败: {e}"}, status=status.HTTP_400_BAD_REQUEST)
         return Response({
             "version": DataVersionSerializer(version).data,
             "audit": audit.report,
@@ -140,7 +144,11 @@ def activate(request, version_id):
 
 @api_view(["POST"])
 def rollback(request):
+    if not isinstance(request.data, dict):
+        return Response({"error": "请求体必须是 JSON 对象"}, status=status.HTTP_400_BAD_REQUEST)
     kind = str(request.data.get("kind", "panel"))
+    if kind not in dict(DataVersion.KIND_CHOICES):
+        return Response({"error": f"kind 无效: {kind}"}, status=status.HTTP_400_BAD_REQUEST)
     try:
         version = rollback_version(kind=kind)
     except ValueError as e:
@@ -152,6 +160,6 @@ def rollback(request):
 def diff(request):
     try:
         d = diff_versions(int(request.data["a"]), int(request.data["b"]))
-    except (KeyError, ValueError, DataVersion.DoesNotExist):
+    except (KeyError, ValueError, TypeError, DataVersion.DoesNotExist):
         return Response({"error": "参数 a/b 必须是有效版本 id"}, status=status.HTTP_400_BAD_REQUEST)
     return Response(d)

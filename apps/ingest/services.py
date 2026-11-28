@@ -312,6 +312,7 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
         kind="panel",
         label=f"面板 {filename}"[:120],
         manifest={"file": filename, "sha256": preview["sha256"], "quality": quality},
+        activated_at=timezone.now(),
     )
 
     skipped = 0
@@ -450,6 +451,7 @@ def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[Dat
         kind="boundary",
         label=f"边界 {filename}"[:120],
         manifest={"file": filename, "sha256": sha256_of(path), "gcj02": gcj02},
+        activated_at=timezone.now(),
     )
     imported = 0
     skipped = 0
@@ -527,9 +529,9 @@ def build_raster_preview(path: Path, filename: str) -> dict:
 def import_raster(path: Path, filename: str, class_code: int, year: int | None = None) -> tuple[DataVersion, ImportAudit, RasterTask]:
     """栅格逐县 zonal stats 入库（同步执行）。
 
-    前置校验（class_code、县级边界、边界几何、zonal 统计有效覆盖）任一失败
-    抛 ValueError，此时不创建版本、不改动旧版本；校验通过后在单个事务内
-    完成旧版本取代、新版本/任务/审计写入，任一写入失败整体回滚。
+    前置校验（class_code、县级边界、所有县均缺少几何、zonal 统计有效覆盖）
+    任一失败抛 ValueError，此时不创建版本、不改动旧版本；校验通过后在单个
+    事务内完成旧版本取代、新版本/任务/审计写入，任一写入失败整体回滚。
     """
     if not (isinstance(class_code, int) and 1 <= class_code <= 30):
         raise ValueError("class_code 必须是 1—30 的整数")
@@ -537,7 +539,7 @@ def import_raster(path: Path, filename: str, class_code: int, year: int | None =
     if not regions:
         raise ValueError("没有县级边界数据，请先导入行政边界")
     if not any(r.geom for r in regions):
-        raise ValueError("县级边界缺少几何，请先导入行政边界")
+        raise ValueError("所有县均缺少几何，请先导入行政边界")
     file_sha = sha256_of(path)
     result = run_zonal_stats(path, regions, class_code=class_code)
     valid_counties = sum(1 for r in result.values() if not r.get("skipped") and r.get("total_cells", 0) > 0)
@@ -549,6 +551,7 @@ def import_raster(path: Path, filename: str, class_code: int, year: int | None =
             kind="raster",
             label=f"栅格 {filename}"[:120],
             manifest={"file": filename, "sha256": file_sha, "class_code": class_code, "year": year},
+            activated_at=timezone.now(),
         )
         cells_by_county = {code: r["class_cells"] for code, r in result.items()}
         task = RasterTask.objects.create(

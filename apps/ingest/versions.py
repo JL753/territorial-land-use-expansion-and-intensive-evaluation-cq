@@ -1,5 +1,6 @@
 """数据版本管理：激活 / 回滚 / 比对。"""
 from django.db import transaction
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.ingest.models import DataVersion, PanelRecord
@@ -22,7 +23,7 @@ def rollback_version(kind: str = "panel") -> DataVersion:
     """回到指定 kind 下最近被取代的版本。"""
     previous = (
         DataVersion.objects.filter(kind=kind, status="superseded")
-        .order_by("-activated_at")
+        .order_by(Coalesce("activated_at", "created_at").desc(), "-id")
         .first()
     )
     if previous is None:
@@ -33,6 +34,8 @@ def rollback_version(kind: str = "panel") -> DataVersion:
 def diff_versions(version_a: int, version_b: int) -> dict:
     a = DataVersion.objects.get(pk=version_a)
     b = DataVersion.objects.get(pk=version_b)
+    if a.kind != "panel" or b.kind != "panel":
+        raise ValueError("仅支持面板版本比对")
     return {
         "v1_label": a.label,
         "v2_label": b.label,

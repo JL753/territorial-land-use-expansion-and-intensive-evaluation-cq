@@ -33,3 +33,21 @@ class VersionTests(TestCase):
     def test_rollback_without_history_raises(self):
         with self.assertRaises(ValueError):
             rollback_version()
+
+    def test_rollback_picks_latest_superseded(self):
+        from django.utils import timezone
+
+        v1 = DataVersion.objects.get(pk=self.v1.pk)
+        v1.activated_at = timezone.now()
+        v1.save(update_fields=["activated_at"])
+        activate_version(self.v2.pk)  # v1 superseded (activated_at 保留)
+        v3 = DataVersion.objects.create(kind="panel", label="v3")
+        PanelRecord.objects.create(version=v3, region=self.region, year=2020, gdp=300)
+        activate_version(v3.pk)  # v2 superseded, v3 active
+        v = rollback_version()
+        self.assertEqual(v.pk, self.v2.pk)  # 最近被取代的是 v2，不是 v1
+
+    def test_diff_non_panel_raises(self):
+        b = DataVersion.objects.create(kind="boundary", label="边界")
+        with self.assertRaises(ValueError):
+            diff_versions(self.v1.pk, b.pk)
