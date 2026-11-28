@@ -3,8 +3,11 @@ import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import rasterio
 from django.db import transaction
+from django.utils import timezone
 from shapely.geometry import shape
 from shapely.ops import transform as shp_transform
 
@@ -18,7 +21,8 @@ from apps.ingest.mappers import (
     normalize_header,
     parse_number,
 )
-from apps.ingest.models import DataVersion, ImportAudit, PanelRecord, Region
+from apps.ingest.models import DataVersion, ImportAudit, PanelRecord, RasterTask, Region
+from apps.ingest.raster_tasks import run_zonal_stats
 from apps.ingest.validators import validate_code, validate_year
 
 
@@ -487,3 +491,54 @@ def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[Dat
         raise ValueError("没有可入库的有效边界要素")
     audit = ImportAudit.objects.create(version=version, report={"imported": imported, "skipped": skipped})
     return version, audit
+
+
+# —— 栅格导入 ——
+
+def build_raster_preview(path: Path, filename: str) -> dict:
+    ftype = detect_upload_type(path)
+    if ftype != "raster":
+        return {"type": ftype, "error": "不是可识别的栅格文件"}
+    try:
+        with rasterio.open(path) as ds:
+            arr = ds.read(1, masked=True)
+            unique = sorted(int(v) for v in np.unique(arr.compressed()))
+            preview = {
+                "type": "raster",
+                "unique_values": unique,
+                "width": ds.width,
+                "height": ds.height,
+                "crs": str(ds.crs),
+                "year_hint": find_year(filename),
+                "sha256": sha256_of(path),
+            }
+    except Exception:
+        return {"type": "raster", "error": "栅格文件读取失败"}
+    if len(unique) > 30:
+        preview["warning"] = "唯一值超过 30，可能不是分类栅格"
+    return preview
+
+
+@transaction.atomic
+def import_raster(path: Path, filename: str, class_code: int, year: int | None = None) -> tuple[DataVersion, ImportAudit, RasterTask]:
+    DataVersion.objects.filter(kind="raster", status="active").update(status="superseded")
+    version = DataVersion.objects.create(
+        kind="raster",
+        label=f"栅格 {filename}"[:120],
+        manifest={"file": filename, "sha256": sha256_of(path), "class_code": class_code, "year": year},
+    )
+    task = RasterTask.objects.create(raster_file=str(path), year=year, class_code=class_code, status="running")
+    try:
+        regions = list(Region.objects.filter(level="county").order_by("code"))
+        result = run_zonal_stats(path, regions, class_code=class_code)
+        cells_by_county = {code: r["class_cells"] for code, r in result.items()}
+        task.result_manifest = {"counties": len(cells_by_county), "cells_by_county": cells_by_county}
+        task.status = "done"
+        task.progress = 1.0
+    except Exception as e:  # noqa: BLE001 — 任务失败落库供前端展示
+        task.status = "failed"
+        task.error = str(e)[:2000]
+    task.finished_at = timezone.now()
+    task.save()
+    audit = ImportAudit.objects.create(version=version, report={"status": task.status, "counties": task.result_manifest.get("counties", 0)})
+    return version, audit, task

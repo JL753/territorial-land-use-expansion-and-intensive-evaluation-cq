@@ -9,8 +9,17 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
 from apps.ingest.detectors import detect_upload_type
-from apps.ingest.serializers import DataVersionSerializer
-from apps.ingest.services import build_boundary_preview, build_panel_preview, import_boundary, import_panel
+from apps.ingest.mappers import find_year
+from apps.ingest.models import RasterTask
+from apps.ingest.serializers import DataVersionSerializer, RasterTaskSerializer
+from apps.ingest.services import (
+    build_boundary_preview,
+    build_panel_preview,
+    build_raster_preview,
+    import_boundary,
+    import_panel,
+    import_raster,
+)
 
 
 def _upload_dir():
@@ -42,6 +51,8 @@ def upload(request):
         preview = build_panel_preview(target, f.name)
     elif ftype == "boundary":
         preview = build_boundary_preview(target)
+    elif ftype == "raster":
+        preview = build_raster_preview(target, f.name)
     return Response({"upload_id": upload_id, "filename": f.name, "type": ftype, "preview": preview})
 
 
@@ -73,4 +84,26 @@ def confirm(request):
         except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})
+    if ftype == "raster":
+        class_code = request.data.get("class_code")
+        if class_code is None:
+            return Response({"error": "缺少 class_code（建设用地类别编码）"}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            year = request.data.get("year") or find_year(filename)
+            version, audit, task = import_raster(path, filename, int(class_code), year=year)
+        except (ValueError, TypeError) as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            "version": DataVersionSerializer(version).data,
+            "audit": audit.report,
+            "task": RasterTaskSerializer(task).data,
+        })
     return Response({"error": f"类型 {ftype} 的确认导入尚未实现"}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(["GET"])
+def task_detail(request, task_id):
+    task = RasterTask.objects.filter(pk=task_id).first()
+    if task is None:
+        return Response({"error": "任务不存在"}, status=status.HTTP_404_NOT_FOUND)
+    return Response(RasterTaskSerializer(task).data)
