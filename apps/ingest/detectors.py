@@ -42,7 +42,9 @@ def detect_upload_type(path: Path) -> str:
             return "boundary"
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            if data.get("type") == "FeatureCollection" or isinstance(data.get("features"), list):
+            if isinstance(data, dict) and (
+                data.get("type") == "FeatureCollection" or isinstance(data.get("features"), list)
+            ):
                 return "boundary"
         except (json.JSONDecodeError, UnicodeDecodeError, OSError):
             pass

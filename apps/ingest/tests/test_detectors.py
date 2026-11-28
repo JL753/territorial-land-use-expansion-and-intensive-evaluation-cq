@@ -44,3 +44,8 @@ class DetectorTests(SimpleTestCase):
         p = self.dir / "随便.txt"
         p.write_text("hello", encoding="utf-8")
         self.assertEqual(detect_upload_type(p), "unknown")
+
+    def test_detect_json_array_not_boundary(self):
+        p = self.dir / "数据.json"
+        p.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
+        self.assertEqual(detect_upload_type(p), "unknown")
