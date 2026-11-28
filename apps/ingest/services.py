@@ -3,6 +3,7 @@ import hashlib
 from pathlib import Path
 
 import pandas as pd
+from django.db import transaction
 
 from apps.ingest.detectors import detect_upload_type
 from apps.ingest.mappers import (
@@ -13,6 +14,7 @@ from apps.ingest.mappers import (
     normalize_header,
     parse_number,
 )
+from apps.ingest.models import DataVersion, ImportAudit, PanelRecord, Region
 from apps.ingest.validators import validate_code, validate_year
 
 
@@ -270,3 +272,89 @@ def build_panel_preview(path: Path, filename: str) -> dict:
         "issues": issues,
         "sha256": sha256_of(path),
     }
+
+
+@transaction.atomic
+def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -> tuple[DataVersion, ImportAudit]:
+    """按已确认的映射预览事务入库，生成数据版本与审计报告。
+
+    前置：preview 必须无 error（失败预览不可导入）；年份取 preview["year_hint"]，
+    若映射含 year 列则逐行覆盖；数值单元格复用 convert_cell + effective_headers，
+    保证入库值与预览一致。
+    """
+    if preview.get("error"):
+        raise ValueError(f"预览失败，无法导入: {preview['error']}")
+    rows = _read_rows(path)
+    if not rows:
+        raise ValueError("文件为空，无法导入")
+    header_idx = _find_header_row(rows)
+    if header_idx is None:
+        raise ValueError("未找到表头行，无法导入")
+    effective = _effective_headers(rows, header_idx)
+    mapping = preview["mapping"]
+
+    version = DataVersion.objects.create(
+        kind="panel",
+        label=f"面板 {filename}",
+        manifest={"file": filename, "sha256": preview["sha256"], "quality": quality},
+    )
+
+    imported = 0
+    skipped = 0
+    for row in rows[header_idx + 1:]:
+        if not any(str(c).strip() for c in row):
+            continue
+        if "region_code" not in mapping or mapping["region_code"] >= len(row):
+            skipped += 1
+            continue
+        try:
+            code = validate_code(row[mapping["region_code"]])
+        except (ValueError, TypeError):
+            skipped += 1
+            continue
+        region, _ = Region.objects.update_or_create(
+            code=code,
+            defaults={
+                "name": (
+                    str(row[mapping["region_name"]]).strip()
+                    if "region_name" in mapping and mapping["region_name"] < len(row)
+                    else code
+                ),
+                "level": "county",
+            },
+        )
+        rec_year = preview.get("year_hint")
+        if "year" in mapping and mapping["year"] < len(row):
+            try:
+                rec_year = validate_year(row[mapping["year"]])
+            except ValueError:
+                rec_year = preview.get("year_hint")
+        if rec_year is None:
+            skipped += 1
+            continue
+        defaults = {}
+        for key, col in mapping.items():
+            if key in ("region_code", "region_name", "year"):
+                continue
+            if col < len(row) and col < len(effective) and str(row[col]).strip():
+                defaults[key] = convert_cell(row[col], key, effective[col])
+        defaults["source_file"] = filename
+        defaults["sha256"] = preview["sha256"]
+        defaults["mapped_columns"] = mapping
+        defaults["quality"] = quality
+        PanelRecord.objects.update_or_create(
+            version=version, region=region, year=rec_year, defaults=defaults,
+        )
+        imported += 1
+
+    audit = ImportAudit.objects.create(
+        version=version,
+        report={
+            "records": imported,
+            "skipped": skipped,
+            "year": preview.get("year_hint"),
+            "mapping": mapping,
+            "issues": preview.get("issues", []),
+        },
+    )
+    return version, audit

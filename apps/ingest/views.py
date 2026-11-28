@@ -1,0 +1,57 @@
+import uuid
+from pathlib import Path
+
+from django.conf import settings
+from rest_framework import status
+from rest_framework.decorators import api_view, parser_classes
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+
+from apps.ingest.detectors import detect_upload_type
+from apps.ingest.models import DataVersion
+from apps.ingest.serializers import DataVersionSerializer
+from apps.ingest.services import build_panel_preview, import_panel
+
+
+def _upload_dir():
+    d = Path(settings.MEDIA_ROOT) / "uploads"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+@api_view(["POST"])
+@parser_classes([MultiPartParser])
+def upload(request):
+    f = request.FILES.get("file")
+    if f is None:
+        return Response({"error": "缺少 file 字段"}, status=status.HTTP_400_BAD_REQUEST)
+    upload_id = uuid.uuid4().hex
+    target = _upload_dir() / f"{upload_id}_{f.name}"
+    with target.open("wb") as out:
+        for chunk in f.chunks():
+            out.write(chunk)
+    ftype = detect_upload_type(target)
+    preview = None
+    if ftype == "panel":
+        preview = build_panel_preview(target, f.name)
+    return Response({"upload_id": upload_id, "filename": f.name, "type": ftype, "preview": preview})
+
+
+@api_view(["POST"])
+def confirm(request):
+    upload_id = request.data.get("upload_id")
+    quality = str(request.data.get("quality", "S"))
+    matches = list(_upload_dir().glob(f"{upload_id}_*"))
+    if not matches:
+        return Response({"error": "上传不存在"}, status=status.HTTP_404_NOT_FOUND)
+    path = matches[0]
+    filename = path.name[len(upload_id) + 1:]
+    ftype = detect_upload_type(path)
+    if ftype == "panel":
+        preview = build_panel_preview(path, filename)
+        try:
+            version, audit = import_panel(path, filename, preview, quality=quality)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})
+    return Response({"error": f"类型 {ftype} 的确认导入尚未实现"}, status=status.HTTP_400_BAD_REQUEST)
