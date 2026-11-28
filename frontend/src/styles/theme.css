@@ -1,0 +1,48 @@
+:root {
+  --holo-bg-0: #04070f;
+  --holo-bg-1: #0a1428;
+  --holo-primary: #00e5ff;
+  --holo-secondary: #7c4dff;
+  --holo-accent: #ffb300;
+  --holo-text: #d7e8f5;
+  --holo-text-dim: #6f8ba3;
+  --holo-panel: rgba(10, 20, 40, 0.6);
+  --holo-border: rgba(0, 229, 255, 0.2);
+  --holo-radius: 12px;
+}
+
+html, body, #app {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(160deg, var(--holo-bg-0) 0%, var(--holo-bg-1) 100%);
+  color: var(--holo-text);
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.glass-panel {
+  background: var(--holo-panel);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--holo-border);
+  border-radius: var(--holo-radius);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.015) 0px,
+    rgba(255, 255, 255, 0.015) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  pointer-events: none;
+}
+
+.holo-glow {
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+}
