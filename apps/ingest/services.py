@@ -8,6 +8,7 @@ from apps.ingest.detectors import detect_upload_type
 from apps.ingest.mappers import (
     ALIASES,
     MAGNITUDE,
+    UNIT_SCALE_SORTED,
     find_year,
     map_columns,
     normalize_header,
@@ -50,22 +51,11 @@ def _find_header_row(rows):
     return None
 
 
-# 表头单位 → 数值换算系数。按计划/测试约定：人口列换算为「人」，
-# 金额列「亿元」×10、「万元」×1（与 Task 5/6 的断言口径保持一致）。
-HEADER_UNIT_SCALE = {
-    "万人": 1e4,
-    "亿元": 10.0,
-    "万元": 1.0,
-    "千元": 0.1,
-    "元": 1e-4,
-}
-HEADER_UNITS_SORTED = sorted(HEADER_UNIT_SCALE.items(), key=lambda kv: -len(kv[0]))
-
-
+# 表头单位复用 mappers 的换算表：金额列统一为「万元」口径，人口列统一为「人」口径。
 def _header_unit_scale(header) -> float:
     """从表头识别单位并返回换算系数；无单位时返回 1.0。"""
     h = normalize_header(header)
-    for unit, scale in HEADER_UNITS_SORTED:
+    for unit, scale in UNIT_SCALE_SORTED:
         if h.endswith(unit):
             return scale
     return 1.0
@@ -76,7 +66,7 @@ def _cell_has_inline_unit(cell) -> bool:
     if not isinstance(cell, str):
         return False
     s = normalize_header(cell)
-    return any(s.endswith(unit) for unit, _ in HEADER_UNITS_SORTED) or any(
+    return any(s.endswith(unit) for unit, _ in UNIT_SCALE_SORTED) or any(
         s.endswith(mag) for mag, _ in MAGNITUDE
     )
 
@@ -116,7 +106,7 @@ def build_panel_preview(path: Path, filename: str) -> dict:
                 rec[key] = str(cell).strip()
             elif key == "year":
                 try:
-                    rec[key] = int(str(cell).strip())
+                    rec[key] = int(float(str(cell).strip()))
                 except ValueError:
                     issues.append({"row": r, "message": f"年份无法解析: {cell!r}"})
             else:

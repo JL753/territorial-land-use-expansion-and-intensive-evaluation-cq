@@ -59,7 +59,7 @@ class PanelPreviewTests(SimpleTestCase):
         self.assertEqual(preview["mapping"]["gdp"], 1)
         self.assertEqual(preview["mapping"]["population_resident"], 2)
         self.assertIsNone(preview["mapping"].get("year"))
-        self.assertEqual(preview["sample_rows"][0]["gdp"], 15609.1)  # 亿元→万元
+        self.assertEqual(preview["sample_rows"][0]["gdp"], 15609100.0)  # 亿元→万元
         self.assertEqual(preview["sample_rows"][0]["population_resident"], 577700.0)
         self.assertEqual(len(preview["sample_rows"]), 2)
 
