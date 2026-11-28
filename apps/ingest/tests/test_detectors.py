@@ -49,3 +49,28 @@ class DetectorTests(SimpleTestCase):
         p = self.dir / "数据.json"
         p.write_text(json.dumps([1, 2, 3]), encoding="utf-8")
         self.assertEqual(detect_upload_type(p), "unknown")
+
+    def test_detect_xls_panel(self):
+        p = self.dir / "面板.xls"
+        p.write_bytes(b"\xd0\xcf\x11\xe0" + b"\x00" * 8)
+        self.assertEqual(detect_upload_type(p), "panel")
+
+    def test_detect_fake_xlsx_unknown(self):
+        p = self.dir / "伪造.xlsx"
+        p.write_bytes(b"not an xlsx" + b"\x00" * 4)
+        self.assertEqual(detect_upload_type(p), "unknown")
+
+    def test_detect_fake_tiff_unknown(self):
+        p = self.dir / "伪造.tif"
+        p.write_bytes(b"not a tiff" + b"\x00" * 2)
+        self.assertEqual(detect_upload_type(p), "unknown")
+
+    def test_detect_tiff_big_endian_raster(self):
+        p = self.dir / "clcd2020_be.tif"
+        p.write_bytes(b"MM\x00*" + b"\x00" * 8)
+        self.assertEqual(detect_upload_type(p), "raster")
+
+    def test_detect_geojson_features_without_type(self):
+        p = self.dir / "无type.geojson"
+        p.write_text(json.dumps({"features": []}), encoding="utf-8")
+        self.assertEqual(detect_upload_type(p), "boundary")

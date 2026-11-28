@@ -40,13 +40,14 @@ def detect_upload_type(path: Path) -> str:
     if ext in BOUNDARY_EXTS:
         if head[:4] == SHP_MAGIC:
             return "boundary"
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and (
-                data.get("type") == "FeatureCollection" or isinstance(data.get("features"), list)
-            ):
-                return "boundary"
-        except (json.JSONDecodeError, UnicodeDecodeError, OSError):
-            pass
+        if ext in (".json", ".geojson"):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8-sig"))
+                if isinstance(data, dict) and (
+                    data.get("type") == "FeatureCollection" or isinstance(data.get("features"), list)
+                ):
+                    return "boundary"
+            except (ValueError, RecursionError, OSError):
+                pass
 
     return "unknown"
