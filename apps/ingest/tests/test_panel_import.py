@@ -42,13 +42,33 @@ class PanelImportTests(TestCase):
         self.assertEqual(rec.source_file, "县域2020.xlsx")
         self.assertEqual(ImportAudit.objects.get(version=version).report["records"], 2)
 
-    def test_import_panel_same_version_dedupe(self):
+    def test_reimport_creates_new_version(self):
         preview = build_panel_preview(self.path, "县域2020.xlsx")
         version, _ = import_panel(self.path, "县域2020.xlsx", preview, quality="A")
         # 重复导入同一文件应生成新版本而不是报错
         version2, _ = import_panel(self.path, "县域2020.xlsx", preview, quality="A")
         self.assertNotEqual(version.pk, version2.pk)
         self.assertEqual(PanelRecord.objects.filter(version=version2).count(), 2)
+
+    def test_reimport_supersedes_previous_active(self):
+        preview = build_panel_preview(self.path, "县域2020.xlsx")
+        v1, _ = import_panel(self.path, "县域2020.xlsx", preview, quality="A")
+        v2, _ = import_panel(self.path, "县域2020.xlsx", preview, quality="A")
+        v1.refresh_from_db()
+        self.assertEqual(v1.status, "superseded")
+        self.assertEqual(DataVersion.objects.filter(kind="panel", status="active").count(), 1)
+
+    def test_import_without_code_column_raises(self):
+        p = self.dir / "无名.xlsx"
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(["区县", "地区生产总值（万元）"])
+        ws.append(["万州区", "100"])
+        wb.save(p)
+        preview = build_panel_preview(p, "无名.xlsx")
+        with self.assertRaises(ValueError):
+            import_panel(p, "无名.xlsx", preview)
+        self.assertEqual(DataVersion.objects.count(), 0)
 
     def test_import_panel_uses_year_column(self):
         p = self.dir / "县域面板.xlsx"

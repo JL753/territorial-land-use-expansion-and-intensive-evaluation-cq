@@ -1,3 +1,5 @@
+from tempfile import TemporaryDirectory
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -7,6 +9,10 @@ from apps.ingest.models import PanelRecord
 
 class UploadApiTests(TestCase):
     def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self._media = self.settings(MEDIA_ROOT=self.tmp.name)
+        self._media.enable()
+        self.addCleanup(self.tmp.cleanup)
         self.client = APIClient()
 
     def _xlsx_bytes(self):
@@ -48,14 +54,19 @@ class UploadApiTests(TestCase):
         self.assertEqual(resp.status_code, 400)
 
     def test_confirm_unknown_upload(self):
-        resp = self.client.post("/api/v1/ingest/confirm", {"upload_id": "nope"}, format="json")
+        resp = self.client.post("/api/v1/ingest/confirm", {"upload_id": "0" * 32}, format="json")
         self.assertEqual(resp.status_code, 404)
+
+    def test_confirm_invalid_upload_id(self):
+        resp = self.client.post("/api/v1/ingest/confirm", {"upload_id": "*"}, format="json")
+        self.assertEqual(resp.status_code, 400)
 
     def test_confirm_error_preview_returns_400(self):
         resp = self.client.post(
             "/api/v1/ingest/upload",
-            {"file": SimpleUploadedFile("坏文件.txt", b"hello")},
+            {"file": SimpleUploadedFile("坏面板.csv", b"hello")},
         )
         data = resp.json()
         resp2 = self.client.post("/api/v1/ingest/confirm", {"upload_id": data["upload_id"]}, format="json")
         self.assertEqual(resp2.status_code, 400)
+        self.assertIn("预览失败", resp2.json()["error"])

@@ -1,3 +1,4 @@
+import re
 import uuid
 from pathlib import Path
 
@@ -8,7 +9,6 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
 from apps.ingest.detectors import detect_upload_type
-from apps.ingest.models import DataVersion
 from apps.ingest.serializers import DataVersionSerializer
 from apps.ingest.services import build_panel_preview, import_panel
 
@@ -26,10 +26,14 @@ def upload(request):
     if f is None:
         return Response({"error": "缺少 file 字段"}, status=status.HTTP_400_BAD_REQUEST)
     upload_id = uuid.uuid4().hex
-    target = _upload_dir() / f"{upload_id}_{f.name}"
-    with target.open("wb") as out:
-        for chunk in f.chunks():
-            out.write(chunk)
+    safe_name = f.name[:200]
+    target = _upload_dir() / f"{upload_id}_{safe_name}"
+    try:
+        with target.open("wb") as out:
+            for chunk in f.chunks():
+                out.write(chunk)
+    except OSError as e:
+        return Response({"error": f"文件保存失败: {e}"}, status=status.HTTP_400_BAD_REQUEST)
     ftype = detect_upload_type(target)
     preview = None
     if ftype == "panel":
@@ -40,6 +44,8 @@ def upload(request):
 @api_view(["POST"])
 def confirm(request):
     upload_id = request.data.get("upload_id")
+    if not re.fullmatch(r"[0-9a-f]{32}", str(upload_id or "")):
+        return Response({"error": "upload_id 无效"}, status=status.HTTP_400_BAD_REQUEST)
     quality = str(request.data.get("quality", "S"))
     matches = list(_upload_dir().glob(f"{upload_id}_*"))
     if not matches:

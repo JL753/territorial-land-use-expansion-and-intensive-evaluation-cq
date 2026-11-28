@@ -280,10 +280,12 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
 
     前置：preview 必须无 error（失败预览不可导入）；年份取 preview["year_hint"]，
     若映射含 year 列则逐行覆盖；数值单元格复用 convert_cell + effective_headers，
-    保证入库值与预览一致。
+    保证入库值与预览一致。同一 kind 仅保留一个 active 版本，导入前将旧版本置为
+    superseded。
     """
     if preview.get("error"):
         raise ValueError(f"预览失败，无法导入: {preview['error']}")
+    quality = str(quality)[:1] if str(quality) in {"A", "B", "C", "S"} else "S"
     rows = _read_rows(path)
     if not rows:
         raise ValueError("文件为空，无法导入")
@@ -292,24 +294,38 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
         raise ValueError("未找到表头行，无法导入")
     effective = _effective_headers(rows, header_idx)
     mapping = preview["mapping"]
+    if "region_code" not in mapping:
+        raise ValueError("映射缺少行政区划代码列，无法入库")
 
+    DataVersion.objects.filter(kind="panel", status="active").update(status="superseded")
     version = DataVersion.objects.create(
         kind="panel",
-        label=f"面板 {filename}",
+        label=f"面板 {filename}"[:120],
         manifest={"file": filename, "sha256": preview["sha256"], "quality": quality},
     )
 
-    imported = 0
     skipped = 0
     for row in rows[header_idx + 1:]:
         if not any(str(c).strip() for c in row):
             continue
-        if "region_code" not in mapping or mapping["region_code"] >= len(row):
+        if mapping["region_code"] >= len(row):
             skipped += 1
             continue
         try:
             code = validate_code(row[mapping["region_code"]])
         except (ValueError, TypeError):
+            skipped += 1
+            continue
+        if code[2:] == "0000" or code[4:] == "00":
+            skipped += 1
+            continue
+        rec_year = preview.get("year_hint")
+        if "year" in mapping and mapping["year"] < len(row):
+            try:
+                rec_year = validate_year(row[mapping["year"]])
+            except ValueError:
+                rec_year = preview.get("year_hint")
+        if rec_year is None:
             skipped += 1
             continue
         region, _ = Region.objects.update_or_create(
@@ -323,15 +339,6 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
                 "level": "county",
             },
         )
-        rec_year = preview.get("year_hint")
-        if "year" in mapping and mapping["year"] < len(row):
-            try:
-                rec_year = validate_year(row[mapping["year"]])
-            except ValueError:
-                rec_year = preview.get("year_hint")
-        if rec_year is None:
-            skipped += 1
-            continue
         defaults = {}
         for key, col in mapping.items():
             if key in ("region_code", "region_name", "year"):
@@ -345,12 +352,11 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
         PanelRecord.objects.update_or_create(
             version=version, region=region, year=rec_year, defaults=defaults,
         )
-        imported += 1
 
     audit = ImportAudit.objects.create(
         version=version,
         report={
-            "records": imported,
+            "records": PanelRecord.objects.filter(version=version).count(),
             "skipped": skipped,
             "year": preview.get("year_hint"),
             "mapping": mapping,
