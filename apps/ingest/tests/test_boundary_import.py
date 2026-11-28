@@ -65,3 +65,43 @@ class BoundaryImportTests(TestCase):
         self.assertIsNotNone(wz.centroid_lon)
         # 中国境内 GCJ 坐标反解后应向西/南偏移（本夹具坐标在境内）
         self.assertLess(wz.centroid_lon, 108.25)
+
+    def test_import_empty_feature_collection_raises(self):
+        p = self.dir / "空.geojson"
+        p.write_text(json.dumps({"type": "FeatureCollection", "features": []}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            import_boundary(p, "空.geojson")
+        self.assertEqual(Region.objects.count(), 0)
+
+    def test_import_null_properties_skipped(self):
+        p = self.dir / "坏属性.geojson"
+        feats = [
+            {"type": "Feature", "properties": None,
+             "geometry": {"type": "Polygon", "coordinates": [[[108.0, 30.5], [108.5, 30.5], [108.5, 31.0], [108.0, 30.5]]]}},
+            FEATURES[1],
+        ]
+        p.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
+        version, audit = import_boundary(p, "坏属性.geojson")
+        self.assertEqual(audit.report["imported"], 1)
+        self.assertEqual(audit.report["skipped"], 1)
+
+    def test_import_bad_geometry_skipped(self):
+        p = self.dir / "坏几何.geojson"
+        feats = [
+            {"type": "Feature", "properties": {"adcode": "500199", "name": "坏区"},
+             "geometry": {"type": "Polygon", "coordinates": []}},
+            FEATURES[1],
+        ]
+        p.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
+        version, audit = import_boundary(p, "坏几何.geojson")
+        self.assertEqual(audit.report["imported"], 1)
+        self.assertEqual(audit.report["skipped"], 1)
+        self.assertFalse(Region.objects.filter(code="500199").exists())
+
+    def test_name_null_fallback_to_code(self):
+        p = self.dir / "无名.geojson"
+        feats = [{"type": "Feature", "properties": {"adcode": "500101", "name": None},
+                  "geometry": FEATURES[1]["geometry"]}]
+        p.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
+        import_boundary(p, "无名.geojson")
+        self.assertEqual(Region.objects.get(code="500101").name, "500101")

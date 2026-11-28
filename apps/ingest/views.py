@@ -40,6 +40,8 @@ def upload(request):
     preview = None
     if ftype == "panel":
         preview = build_panel_preview(target, f.name)
+    elif ftype == "boundary":
+        preview = build_boundary_preview(target)
     return Response({"upload_id": upload_id, "filename": f.name, "type": ftype, "preview": preview})
 
 
@@ -63,8 +65,9 @@ def confirm(request):
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})
     if ftype == "boundary":
+        if path.suffix.lower() == ".shp":
+            return Response({"error": "Shapefile 暂不支持，请上传 GeoJSON 边界文件"}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            preview = build_boundary_preview(path)
             gcj02 = bool(request.data.get("gcj02", False))
             version, audit = import_boundary(path, filename, gcj02=gcj02)
         except ValueError as e:

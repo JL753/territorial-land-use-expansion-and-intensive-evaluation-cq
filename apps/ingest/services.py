@@ -396,30 +396,37 @@ def _parent_of(code: str, level: str) -> str:
     return code[:4] + "00"
 
 
+def _code_of(props: dict) -> str | None:
+    for key in ("adcode", "行政区划代码", "code"):
+        v = props.get(key)
+        if v is not None:
+            try:
+                return validate_code(v)
+            except ValueError:
+                continue
+    return None
+
+
 def build_boundary_preview(path: Path) -> dict:
     ftype = detect_upload_type(path)
     if ftype != "boundary":
         return {"type": ftype, "error": "不是可识别的边界文件"}
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (ValueError, RecursionError, OSError):
+        return {"type": "boundary", "error": "不是可识别的边界文件"}
+    if not isinstance(data, dict) or not isinstance(data.get("features"), list):
+        return {"type": "boundary", "error": "不是有效的 GeoJSON FeatureCollection"}
     feats = []
     counts = {}
     for f in data.get("features", []):
-        props = f.get("properties", {})
-        code = None
-        for key in ("adcode", "行政区划代码", "code"):
-            v = props.get(key)
-            if v is not None:
-                try:
-                    code = validate_code(v)
-                except ValueError:
-                    code = None
-                if code:
-                    break
+        props = f.get("properties") or {}
+        code = _code_of(props)
         if code is None:
             continue
         level = _level_of(code)
         counts[level] = counts.get(level, 0) + 1
-        feats.append({"code": code, "name": str(props.get("name", "")), "level": level})
+        feats.append({"code": code, "name": str(props.get("name") or ""), "level": level})
     return {"type": "boundary", "features": feats, "counts": counts, "sha256": sha256_of(path)}
 
 
@@ -435,40 +442,42 @@ def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[Dat
         manifest={"file": filename, "sha256": sha256_of(path), "gcj02": gcj02},
     )
     imported = 0
+    skipped = 0
     for f in data.get("features", []):
-        props = f.get("properties", {})
-        code = None
-        for key in ("adcode", "行政区划代码", "code"):
-            v = props.get(key)
-            if v is not None:
-                try:
-                    code = validate_code(v)
-                except ValueError:
-                    code = None
-                if code:
-                    break
+        props = f.get("properties") or {}
+        code = _code_of(props)
         if code is None:
+            skipped += 1
             continue
         geom = f.get("geometry")
         if geom is None:
+            skipped += 1
             continue
-        g = shape(geom)
-        if gcj02:
-            g = shp_transform(lambda x, y, z=None: gcj_to_wgs(x, y), g)
+        try:
+            g = shape(geom)
+            if gcj02:
+                g = shp_transform(lambda x, y, z=None: gcj_to_wgs(x, y), g)
+            centroid = g.centroid
+            cx, cy = centroid.x, centroid.y
+        except Exception:
+            skipped += 1
+            continue
         level = _level_of(code)
         parent = _parent_of(code, level)
         Region.objects.update_or_create(
             code=code,
             defaults={
-                "name": str(props.get("name", code)),
+                "name": str(props.get("name") or code),
                 "level": level,
                 "parent_code": parent,
                 "geom": json.dumps(g.__geo_interface__),
-                "centroid_lon": g.centroid.x,
-                "centroid_lat": g.centroid.y,
+                "centroid_lon": cx,
+                "centroid_lat": cy,
                 "boundary_version": version,
             },
         )
         imported += 1
-    audit = ImportAudit.objects.create(version=version, report={"imported": imported})
+    if imported == 0:
+        raise ValueError("没有可入库的有效边界要素")
+    audit = ImportAudit.objects.create(version=version, report={"imported": imported, "skipped": skipped})
     return version, audit

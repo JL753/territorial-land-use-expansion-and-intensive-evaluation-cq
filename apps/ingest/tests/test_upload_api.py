@@ -1,3 +1,4 @@
+import json
 from tempfile import TemporaryDirectory
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -71,3 +72,32 @@ class UploadApiTests(TestCase):
         resp2 = self.client.post("/api/v1/ingest/confirm", {"upload_id": data["upload_id"]}, format="json")
         self.assertEqual(resp2.status_code, 400)
         self.assertIn("预览失败", resp2.json()["error"])
+
+    def test_boundary_upload_preview_and_shp_reject(self):
+        gj = json.dumps({"type": "FeatureCollection", "features": [{
+            "type": "Feature", "properties": {"adcode": "500101", "name": "万州区"},
+            "geometry": {"type": "Polygon", "coordinates": [[[108.0, 30.5], [108.5, 30.5], [108.5, 31.0], [108.0, 30.5]]]},
+        }]}, ensure_ascii=False)
+        resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("边界.geojson", gj.encode("utf-8"))},
+        )
+        data = resp.json()
+        self.assertEqual(data["type"], "boundary")
+        self.assertEqual(data["preview"]["features"][0]["code"], "500101")
+        resp2 = self.client.post(
+            "/api/v1/ingest/confirm", {"upload_id": data["upload_id"], "gcj02": False}, format="json"
+        )
+        self.assertEqual(resp2.status_code, 200)
+        self.assertEqual(resp2.json()["audit"]["imported"], 1)
+
+    def test_shp_confirm_rejected_cleanly(self):
+        resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("边界.shp", b"\x00\x00\x27\x0a" + b"\x00" * 96)},
+        )
+        data = resp.json()
+        self.assertEqual(data["type"], "boundary")
+        resp2 = self.client.post("/api/v1/ingest/confirm", {"upload_id": data["upload_id"]}, format="json")
+        self.assertEqual(resp2.status_code, 400)
+        self.assertIn("Shapefile", resp2.json()["error"])
