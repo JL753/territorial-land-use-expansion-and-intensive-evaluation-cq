@@ -65,3 +65,29 @@ class RasterImportTests(TestCase):
         self.assertEqual(task.status, "done")
         self.assertEqual(task.result_manifest["counties"], 1)
         self.assertIn("500101", task.result_manifest["cells_by_county"])
+
+    def test_import_skips_bad_geometry_region(self):
+        Region.objects.create(code="500101", name="无几何县", level="county", parent_code="500000", geom="")
+        Region.objects.create(
+            code="500102", name="测试县", level="county", parent_code="500000",
+            geom='{"type":"Polygon","coordinates":[[[110.01,31.99],[110.03,31.99],[110.03,31.97],[110.01,31.97],[110.01,31.99]]]}',
+        )
+        version, audit, task = import_raster(self.path, "clcd2020.tif", class_code=8)
+        self.assertEqual(task.status, "done")
+        self.assertEqual(task.result_manifest["valid_counties"], 1)
+        self.assertEqual(task.result_manifest["skipped"], 1)
+
+    def test_import_no_regions_raises(self):
+        with self.assertRaises(ValueError):
+            import_raster(self.path, "clcd2020.tif", class_code=8)
+        from apps.ingest.models import DataVersion
+
+        self.assertEqual(DataVersion.objects.count(), 0)
+
+    def test_import_all_no_overlap_raises(self):
+        Region.objects.create(
+            code="500101", name="远处县", level="county", parent_code="500000",
+            geom='{"type":"Polygon","coordinates":[[[90.0,20.0],[90.5,20.0],[90.5,20.5],[90.0,20.5],[90.0,20.0]]]}',
+        )
+        with self.assertRaises(ValueError):
+            import_raster(self.path, "clcd2020.tif", class_code=8)

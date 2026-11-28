@@ -14,29 +14,33 @@ def pixel_area_km2(ds) -> float:
 
 
 def run_zonal_stats(raster_path, regions, class_code=None, progress_cb=None) -> dict:
-    """返回 {region_code: {"class_cells": {class: n}, "total_cells": n}}。"""
+    """返回 {region_code: {"class_cells": {class: n}, "total_cells": n, "skipped": bool}}。
+
+    逐县容错：几何损坏/为空/无覆盖的县记入 skipped 并返回空结果，不中断整轮。
+    class_code 仅作元数据透传，计数覆盖全部类别。
+    """
     with rasterio.open(raster_path) as ds:
         area_km2 = pixel_area_km2(ds)
+        nodata = int(ds.nodata) if ds.nodata is not None else 0
         result = {}
         total = len(regions)
         for i, region in enumerate(regions):
-            geom = shape(json.loads(region.geom))
             try:
-                out_image, out_transform = mask(ds, [geom], crop=True, nodata=0)
-            except ValueError:
-                result[region.code] = {"class_cells": {}, "total_cells": 0, "area_km2": 0.0}
+                geom = shape(json.loads(region.geom))
+                if geom.is_empty:
+                    raise ValueError("empty geometry")
+                out_image, _ = mask(ds, [geom], crop=True, nodata=nodata)
+                arr = out_image[0]
+                values, counts_arr = np.unique(arr, return_counts=True)
+                counts = {int(v): int(c) for v, c in zip(values, counts_arr) if int(v) != nodata}
+            except Exception:
+                result[region.code] = {"class_cells": {}, "total_cells": 0, "area_km2": 0.0, "skipped": True}
                 continue
-            arr = out_image[0]
-            counts = {}
-            for v in np.unique(arr):
-                v = int(v)
-                if v == 0:
-                    continue
-                counts[v] = int((arr == v).sum())
             result[region.code] = {
                 "class_cells": counts,
-                "total_cells": int((arr > 0).sum()),
-                "area_km2": round(int((arr > 0).sum()) * area_km2, 6),
+                "total_cells": int(sum(counts.values())),
+                "area_km2": round(int(sum(counts.values())) * area_km2, 6),
+                "skipped": False,
             }
             if progress_cb:
                 progress_cb(i + 1, total)

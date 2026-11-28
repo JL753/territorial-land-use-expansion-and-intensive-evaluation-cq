@@ -25,6 +25,8 @@ from apps.ingest.models import DataVersion, ImportAudit, PanelRecord, RasterTask
 from apps.ingest.raster_tasks import run_zonal_stats
 from apps.ingest.validators import validate_code, validate_year
 
+SHP_UNSUPPORTED_MSG = "Shapefile 暂不支持，请上传 GeoJSON 边界文件"
+
 
 def sha256_of(path: Path) -> str:
     h = hashlib.sha256()
@@ -416,7 +418,7 @@ def build_boundary_preview(path: Path) -> dict:
     if ftype != "boundary":
         return {"type": ftype, "error": "不是可识别的边界文件"}
     if path.suffix.lower() == ".shp":
-        return {"type": "boundary", "error": "Shapefile 暂不支持，请上传 GeoJSON 边界文件"}
+        return {"type": "boundary", "error": SHP_UNSUPPORTED_MSG}
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (ValueError, RecursionError, OSError):
@@ -452,7 +454,8 @@ def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[Dat
     imported = 0
     skipped = 0
     for f in data.get("features", []):
-        if not isinstance(f, dict):
+        if not isinstance(f, dict) or not isinstance(f.get("properties"), dict):
+            skipped += 1
             continue
         props = f.get("properties") or {}
         code = _code_of(props)
@@ -496,6 +499,8 @@ def import_boundary(path: Path, filename: str, gcj02: bool = False) -> tuple[Dat
 # —— 栅格导入 ——
 
 def build_raster_preview(path: Path, filename: str) -> dict:
+    """探测栅格元数据与类别分布。注意：当前实现整幅读取，仅用于小/中尺度栅格；
+    全国 30m 栅格接入（Plan 2）时将改为抽稀读取。"""
     ftype = detect_upload_type(path)
     if ftype != "raster":
         return {"type": ftype, "error": "不是可识别的栅格文件"}
@@ -519,26 +524,44 @@ def build_raster_preview(path: Path, filename: str) -> dict:
     return preview
 
 
-@transaction.atomic
 def import_raster(path: Path, filename: str, class_code: int, year: int | None = None) -> tuple[DataVersion, ImportAudit, RasterTask]:
+    """栅格逐县 zonal stats 入库（同步执行）。
+
+    先执行全部前置校验与统计，成功后才创建激活版本并取代旧版本；
+    任一前置失败抛 ValueError，事务回滚，旧版本不受影响。
+    """
+    if not (isinstance(class_code, int) and 1 <= class_code <= 30):
+        raise ValueError("class_code 必须是 1—30 的整数")
+    regions = list(Region.objects.filter(level="county").order_by("code"))
+    if not regions:
+        raise ValueError("没有县级边界数据，请先导入行政边界")
+    result = run_zonal_stats(path, regions, class_code=class_code)
+    valid_counties = sum(1 for r in result.values() if not r.get("skipped") and r.get("total_cells", 0) > 0)
+    if valid_counties == 0:
+        raise ValueError("所有县均无有效覆盖像元，请检查栅格与边界的坐标系是否一致")
     DataVersion.objects.filter(kind="raster", status="active").update(status="superseded")
     version = DataVersion.objects.create(
         kind="raster",
         label=f"栅格 {filename}"[:120],
         manifest={"file": filename, "sha256": sha256_of(path), "class_code": class_code, "year": year},
     )
-    task = RasterTask.objects.create(raster_file=str(path), year=year, class_code=class_code, status="running")
-    try:
-        regions = list(Region.objects.filter(level="county").order_by("code"))
-        result = run_zonal_stats(path, regions, class_code=class_code)
-        cells_by_county = {code: r["class_cells"] for code, r in result.items()}
-        task.result_manifest = {"counties": len(cells_by_county), "cells_by_county": cells_by_county}
-        task.status = "done"
-        task.progress = 1.0
-    except Exception as e:  # noqa: BLE001 — 任务失败落库供前端展示
-        task.status = "failed"
-        task.error = str(e)[:2000]
-    task.finished_at = timezone.now()
-    task.save()
-    audit = ImportAudit.objects.create(version=version, report={"status": task.status, "counties": task.result_manifest.get("counties", 0)})
+    cells_by_county = {code: r["class_cells"] for code, r in result.items()}
+    task = RasterTask.objects.create(
+        raster_file=str(path),
+        year=year,
+        class_code=class_code,
+        status="done",
+        progress=1.0,
+        result_manifest={
+            "counties": len(result),
+            "valid_counties": valid_counties,
+            "skipped": len(result) - valid_counties,
+            "cells_by_county": cells_by_county,
+        },
+        finished_at=timezone.now(),
+    )
+    audit = ImportAudit.objects.create(
+        version=version,
+        report={"status": task.status, "counties": len(result), "valid_counties": valid_counties},
+    )
     return version, audit, task

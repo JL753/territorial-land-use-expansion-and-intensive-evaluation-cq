@@ -101,3 +101,66 @@ class UploadApiTests(TestCase):
         resp2 = self.client.post("/api/v1/ingest/confirm", {"upload_id": data["upload_id"]}, format="json")
         self.assertEqual(resp2.status_code, 400)
         self.assertIn("Shapefile", resp2.json()["error"])
+
+    def _tiny_tif_bytes(self):
+        import io
+
+        import numpy as np
+        import rasterio
+        from rasterio.transform import from_origin
+
+        data = np.array([[1, 8], [8, 2]], dtype=np.uint8)
+        buf = io.BytesIO()
+        with rasterio.open(
+            buf, "w", driver="GTiff", height=2, width=2, count=1,
+            dtype="uint8", crs="EPSG:4326", transform=from_origin(110.0, 32.0, 0.01, 0.01),
+        ) as dst:
+            dst.write(data, 1)
+        return buf.getvalue()
+
+    def test_raster_upload_confirm_and_task(self):
+        from apps.ingest.models import Region
+
+        Region.objects.create(
+            code="500101", name="测试县", level="county", parent_code="500000",
+            geom='{"type":"Polygon","coordinates":[[[110.01,31.99],[110.03,31.99],[110.03,31.97],[110.01,31.97],[110.01,31.99]]]}',
+        )
+        resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("clcd2020.tif", self._tiny_tif_bytes())},
+        )
+        data = resp.json()
+        self.assertEqual(data["type"], "raster")
+        self.assertEqual(data["preview"]["year_hint"], 2020)
+        resp2 = self.client.post(
+            "/api/v1/ingest/confirm",
+            {"upload_id": data["upload_id"], "class_code": 8},
+            format="json",
+        )
+        self.assertEqual(resp2.status_code, 200)
+        task_id = resp2.json()["task"]["id"]
+        resp3 = self.client.get(f"/api/v1/ingest/tasks/{task_id}")
+        self.assertEqual(resp3.status_code, 200)
+        self.assertEqual(resp3.json()["status"], "done")
+        resp4 = self.client.get("/api/v1/ingest/tasks/99999")
+        self.assertEqual(resp4.status_code, 404)
+
+    def test_raster_confirm_bad_class_code(self):
+        from apps.ingest.models import Region
+
+        Region.objects.create(
+            code="500101", name="测试县", level="county", parent_code="500000",
+            geom='{"type":"Polygon","coordinates":[[[110.01,31.99],[110.03,31.99],[110.03,31.97],[110.01,31.97],[110.01,31.99]]]}',
+        )
+        resp = self.client.post(
+            "/api/v1/ingest/upload",
+            {"file": SimpleUploadedFile("clcd2020.tif", self._tiny_tif_bytes())},
+        )
+        data = resp.json()
+        resp2 = self.client.post(
+            "/api/v1/ingest/confirm",
+            {"upload_id": data["upload_id"], "class_code": 1000},
+            format="json",
+        )
+        self.assertEqual(resp2.status_code, 400)
+        self.assertIn("class_code", resp2.json()["error"])

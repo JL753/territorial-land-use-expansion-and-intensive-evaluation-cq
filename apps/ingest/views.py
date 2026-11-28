@@ -13,6 +13,7 @@ from apps.ingest.mappers import find_year
 from apps.ingest.models import RasterTask
 from apps.ingest.serializers import DataVersionSerializer, RasterTaskSerializer
 from apps.ingest.services import (
+    SHP_UNSUPPORTED_MSG,
     build_boundary_preview,
     build_panel_preview,
     build_raster_preview,
@@ -20,6 +21,7 @@ from apps.ingest.services import (
     import_panel,
     import_raster,
 )
+from apps.ingest.validators import validate_year
 
 
 def _upload_dir():
@@ -77,7 +79,7 @@ def confirm(request):
         return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})
     if ftype == "boundary":
         if path.suffix.lower() == ".shp":
-            return Response({"error": "Shapefile 暂不支持，请上传 GeoJSON 边界文件"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": SHP_UNSUPPORTED_MSG}, status=status.HTTP_400_BAD_REQUEST)
         try:
             gcj02 = bool(request.data.get("gcj02", False))
             version, audit = import_boundary(path, filename, gcj02=gcj02)
@@ -86,12 +88,25 @@ def confirm(request):
         return Response({"version": DataVersionSerializer(version).data, "audit": audit.report})
     if ftype == "raster":
         class_code = request.data.get("class_code")
-        if class_code is None:
-            return Response({"error": "缺少 class_code（建设用地类别编码）"}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            year = request.data.get("year") or find_year(filename)
-            version, audit, task = import_raster(path, filename, int(class_code), year=year)
-        except (ValueError, TypeError) as e:
+            class_code = int(class_code)
+            if not 1 <= class_code <= 30:
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response({"error": "class_code 必须是 1—30 的整数"}, status=status.HTTP_400_BAD_REQUEST)
+        year = request.data.get("year")
+        if year not in (None, ""):
+            try:
+                from apps.ingest.validators import validate_year
+
+                year = validate_year(year)
+            except ValueError as e:
+                return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            year = find_year(filename)
+        try:
+            version, audit, task = import_raster(path, filename, class_code, year=year)
+        except ValueError as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({
             "version": DataVersionSerializer(version).data,

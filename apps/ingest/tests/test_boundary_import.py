@@ -105,3 +105,15 @@ class BoundaryImportTests(TestCase):
         p.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
         import_boundary(p, "无名.geojson")
         self.assertEqual(Region.objects.get(code="500101").name, "500101")
+
+    def test_import_non_dict_properties_skipped_counted(self):
+        p = self.dir / "坏属性2.geojson"
+        feats = [
+            {"type": "Feature", "properties": ["oops"],
+             "geometry": {"type": "Polygon", "coordinates": [[[108.0, 30.5], [108.5, 30.5], [108.5, 31.0], [108.0, 30.5]]]}},
+            FEATURES[1],
+        ]
+        p.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, ensure_ascii=False), encoding="utf-8")
+        version, audit = import_boundary(p, "坏属性2.geojson")
+        self.assertEqual(audit.report["imported"], 1)
+        self.assertEqual(audit.report["skipped"], 1)
