@@ -1005,6 +1005,8 @@ git commit -m "feat: add panel validators and preview service"
 
 ### Task 6: 面板确认入库服务与上传 API
 
+（注：Task 2 审查发现原计划此处漏填 provenance 字段，已补 defaults 中的 source_file/sha256/mapped_columns/quality。）
+
 **Files:**
 - Modify: `apps/ingest/services.py`（加 import_panel）
 - Create: `apps/ingest/views.py`, `apps/ingest/serializers.py`
@@ -1129,6 +1131,10 @@ def import_panel(path: Path, filename: str, preview: dict, quality: str = "S") -
                 continue
             if col < len(row):
                 defaults[key] = parse_number(row[col])
+        defaults["source_file"] = filename
+        defaults["sha256"] = preview["sha256"]
+        defaults["mapped_columns"] = mapping
+        defaults["quality"] = quality
         PanelRecord.objects.update_or_create(
             version=version, region=region, year=rec_year, defaults=defaults,
         )
