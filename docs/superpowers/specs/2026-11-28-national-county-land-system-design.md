@@ -409,25 +409,36 @@ AI 触发以下动作时前端弹确认框（默认拒绝）：数据导入、�
 
 ## 12. API 端点（主要）
 
-| 端点 | 方法 | 说明 |
-|---|---|---|
-| /api/v1/versions/ | GET | 数据版本清单 |
-| /api/v1/versions/{id}/activate | POST | 切换版本（T3 动作走确认） |
-| /api/v1/regions/?level=&parent= | GET | 行政区（几何懒加载，按省出） |
-| /api/v1/observations/?region=&year=&indicators= | GET | 面板查询（供地图/图表/AI 工具共用） |
-| /api/v1/indicators/ | GET | 指标字典 |
-| /api/v1/evaluation/run | POST | 运行评价（参数：年份/指标/权重模式） |
-| /api/v1/evaluation/{id}/ | GET | 权重/得分/排名 |
-| /api/v1/analysis/report/ | GET | 自动分析报告 |
-| /api/v1/ingest/upload | POST | 分块上传（面板/边界/栅格） |
-| /api/v1/ingest/detect | POST | 探测返回字段映射预览 |
-| /api/v1/ingest/confirm | POST | 确认映射入库 |
-| /api/v1/tasks/{id}/ | GET | 栅格/计算任务进度 |
-| /api/v1/agent/threads/ | GET/POST | 会话管理 |
-| /api/v1/agent/threads/{id}/messages | POST | 发消息 |
-| /api/v1/agent/threads/{id}/stream | GET(SSE) | 流式响应 |
-| /api/v1/agent/audit/ | GET | AI 动作审计 |
-| /api/v1/schema/ | GET | OpenAPI（前端类型生成源） |
+> 注：Plan 1 实现后与下表对齐（2026-11-28 同步）：版本与任务端点归入 `/api/v1/ingest/` 前缀，探测并入 upload 响应，未实现的端点（regions/observations/evaluation/agent 等）由 Plan 2-4 按此表补齐。
+
+| 端点 | 方法 | 说明 | 状态 |
+|---|---|---|---|
+| /api/v1/ingest/versions/ | GET | 数据版本清单 | ✅ Plan 1 |
+| /api/v1/ingest/versions/{id}/activate | POST | 切换版本（T3 动作走确认） | ✅ Plan 1 |
+| /api/v1/ingest/versions/rollback | POST | 回滚到最近被取代版本 | ✅ Plan 1 |
+| /api/v1/ingest/versions/diff | POST | 两版本面板记录数比对 | ✅ Plan 1 |
+| /api/v1/regions/?level=&parent= | GET | 行政区（几何懒加载，按省出） | Plan 2 |
+| /api/v1/observations/?region=&year=&indicators= | GET | 面板查询（供地图/图表/AI 工具共用） | Plan 2 |
+| /api/v1/indicators/ | GET | 指标字典 | Plan 2 |
+| /api/v1/evaluation/run | POST | 运行评价（参数：年份/指标/权重模式） | Plan 2 |
+| /api/v1/evaluation/{id}/ | GET | 权重/得分/排名 | Plan 2 |
+| /api/v1/analysis/report/ | GET | 自动分析报告 | Plan 2 |
+| /api/v1/ingest/upload | POST | 上传（探测与映射预览随响应返回） | ✅ Plan 1 |
+| /api/v1/ingest/confirm | POST | 确认映射入库 | ✅ Plan 1 |
+| /api/v1/ingest/tasks/{task_id}/ | GET | 栅格/计算任务进度 | ✅ Plan 1 |
+| /api/v1/agent/threads/ | GET/POST | 会话管理 | Plan 3 |
+| /api/v1/agent/threads/{id}/messages | POST | 发消息 | Plan 3 |
+| /api/v1/agent/threads/{id}/stream | GET(SSE) | 流式响应 | Plan 3 |
+| /api/v1/agent/audit/ | GET | AI 动作审计 | Plan 3 |
+| /api/v1/schema/ | GET | OpenAPI（前端类型生成源；ingest 视图的响应 schema 将在 Plan 2 补 @extend_schema） | 部分 |
+
+## 12a. Plan 1 实现与设计的已知差异（延期记录）
+
+1. **名称匹配导入延期**：spec §7.2「无代码列时用名称对照行政区字典匹配」未实现——无 region_code 列的面板在确认时报 400。列入 Plan 2 数据采集阶段实现（`import_panel` 增加名称→代码字典匹配）。
+2. **Shapefile 延期**：.shp 可探测但导入明确拒绝（GeoJSON 可用）。Plan 2 视需要加 pyshp 解析。
+3. **分块上传/后台任务延期**：栅格导入当前为同步逐县 bbox 窗口处理（已留 progress_cb 钩子）；全国 GB 级栅格的后台线程化、断点续跑、抽稀预览在 Plan 2 立项。
+4. **主键重复拦截**：实现为 update_or_create 去重 + DB 唯一约束（同版本内幂等），审计报告统计实际入库记录数；与 spec 措辞「拦截提示」等价但形式不同。
+5. **CRS 校验**：边界导入不校验投影坐标（经度 >180）与几何差异警告，Plan 2 补。
 
 ## 13. 错误处理
 
