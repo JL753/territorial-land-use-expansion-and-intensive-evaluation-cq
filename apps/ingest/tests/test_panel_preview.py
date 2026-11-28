@@ -198,8 +198,9 @@ class PanelPreviewTests(SimpleTestCase):
         p.write_bytes(b"not-an-xlsx")
         preview = build_panel_preview(p, "坏文件.xlsx")
         self.assertTrue(preview.get("error"))
-        for key in ["headers", "mapping", "sample_rows", "total_rows", "year_hint", "issues", "sha256"]:
-            self.assertIn(key, preview)
+        p2 = self._make_xlsx("好文件.xlsx", [["行政区划代码", "地区生产总值（万元）"], ["500101", "100"]])
+        good = build_panel_preview(p2, "好文件.xlsx")
+        self.assertEqual(set(preview.keys()), set(good.keys()))
 
     def test_population_ren_suffix(self):
         p = self._make_xlsx(
@@ -208,3 +209,24 @@ class PanelPreviewTests(SimpleTestCase):
         )
         preview = build_panel_preview(p, "面板.xlsx")
         self.assertAlmostEqual(preview["sample_rows"][0]["population_resident"], 577700.0)
+
+    def test_three_level_header_units(self):
+        p = self._make_xlsx(
+            "面板.xlsx",
+            [
+                ["", "地区生产总值（亿元）", ""],
+                ["", "第二产业", ""],
+                ["行政区划代码", "第二产业增加值", "名称"],
+                ["500101", "100", "万州区"],
+            ],
+        )
+        preview = build_panel_preview(p, "面板.xlsx")
+        self.assertEqual(preview["mapping"]["secondary"], 1)
+        self.assertAlmostEqual(preview["sample_rows"][0]["secondary"], 1000000.0)
+
+    def test_utf8_bom_csv_preview(self):
+        p = self.dir / "面板.csv"
+        p.write_text("﻿行政区划代码,地区生产总值（万元）\n500101,100\n", encoding="utf-8")
+        preview = build_panel_preview(p, "面板.csv")
+        self.assertEqual(preview["mapping"]["region_code"], 0)
+        self.assertEqual(preview["sample_rows"][0]["gdp"], 100.0)

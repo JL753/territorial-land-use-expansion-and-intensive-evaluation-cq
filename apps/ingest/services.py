@@ -32,25 +32,19 @@ def _read_rows(path: Path):
             return pd.read_excel(path, header=None, engine=engine).fillna("").values.tolist()
         except Exception:
             return None
-    try:
-        return pd.read_csv(
-            path, header=None, sep=None, engine="python", encoding="utf-8"
-        ).fillna("").values.tolist()
-    except pd.errors.EmptyDataError:
+    if path.stat().st_size == 0:
         return []
-    except UnicodeDecodeError:
-        pass
-    except Exception:
-        return None
-    for enc in ("utf-8-sig", "gb18030"):
+    for enc in ("utf-8-sig", "utf-8", "gb18030"):
         try:
             return pd.read_csv(
                 path, header=None, sep=None, engine="python", encoding=enc
             ).fillna("").values.tolist()
         except pd.errors.EmptyDataError:
             return []
-        except Exception:
+        except UnicodeDecodeError:
             continue
+        except Exception:
+            return None
     return None
 
 
@@ -174,7 +168,7 @@ def _effective_headers(rows, header_idx) -> list:
             carry = child[i]
         elif carry:
             child[i] = carry
-    for r in range(header_idx - 1, max(header_idx - 3, -1), -1):
+    for r in range(header_idx - 1, max(header_idx - 4, -1), -1):
         row = [str(c).strip() for c in rows[r]]
         row += [""] * (ncols - len(row))
         carry = ""
@@ -191,6 +185,7 @@ def _error_preview(ftype: str, message: str) -> dict:
         "type": ftype,
         "error": message,
         "headers": [],
+        "effective_headers": [],
         "mapping": {},
         "sample_rows": [],
         "total_rows": 0,
@@ -239,7 +234,7 @@ def build_panel_preview(path: Path, filename: str) -> dict:
             elif key == "region_name":
                 rec[key] = str(cell).strip()
             elif key == "year":
-                if not str(cell).strip():
+                if not str(cell).strip() or str(cell).strip() in GARBAGE:
                     rec[key] = None
                     continue
                 try:
@@ -265,6 +260,7 @@ def build_panel_preview(path: Path, filename: str) -> dict:
 
     return {
         "type": "panel",
+        "error": None,
         "headers": headers,
         "effective_headers": effective,
         "mapping": mapping,
