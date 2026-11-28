@@ -9,12 +9,15 @@
   --holo-panel: rgba(10, 20, 40, 0.6);
   --holo-border: rgba(0, 229, 255, 0.2);
   --holo-radius: 12px;
+}
+
+html.dark {
   --el-color-primary: #00e5ff;
-  --el-color-primary-light-3: #4deaff;
-  --el-color-primary-light-5: #80f0ff;
-  --el-color-primary-light-7: #b3f6ff;
-  --el-color-primary-light-8: #ccf9ff;
-  --el-color-primary-light-9: #e6fcff;
+  --el-color-primary-light-3: #33eaff;
+  --el-color-primary-light-5: #0d2530;
+  --el-color-primary-light-7: #0a1a22;
+  --el-color-primary-light-8: #091720;
+  --el-color-primary-light-9: #08141b;
   --el-color-primary-dark-2: #00b7cc;
 }
 

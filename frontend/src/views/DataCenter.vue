@@ -14,6 +14,7 @@
     </el-upload>
 
     <p v-if="detectError" style="color: var(--holo-accent)">{{ detectError }}</p>
+    <el-button v-if="detectError && !preview" size="small" @click="reset">清除重试</el-button>
 
     <template v-if="preview">
       <h3>识别结果：{{ typeLabel }}<template v-if="preview.year_hint">（{{ preview.year_hint }} 年）</template></h3>
@@ -169,6 +170,7 @@ async function loadVersions() {
 function reset() {
   preview.value = null
   uploadId.value = ''
+  detectError.value = ''
   uploadRef.value?.clearFiles?.()
 }
 
