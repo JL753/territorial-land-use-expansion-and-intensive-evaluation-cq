@@ -97,8 +97,6 @@ def confirm(request):
         year = request.data.get("year")
         if year not in (None, ""):
             try:
-                from apps.ingest.validators import validate_year
-
                 year = validate_year(year)
             except ValueError as e:
                 return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
@@ -106,7 +104,7 @@ def confirm(request):
             year = find_year(filename)
         try:
             version, audit, task = import_raster(path, filename, class_code, year=year)
-        except ValueError as e:
+        except Exception as e:
             return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({
             "version": DataVersionSerializer(version).data,

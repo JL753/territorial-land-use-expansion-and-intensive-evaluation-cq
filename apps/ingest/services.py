@@ -527,41 +527,46 @@ def build_raster_preview(path: Path, filename: str) -> dict:
 def import_raster(path: Path, filename: str, class_code: int, year: int | None = None) -> tuple[DataVersion, ImportAudit, RasterTask]:
     """栅格逐县 zonal stats 入库（同步执行）。
 
-    先执行全部前置校验与统计，成功后才创建激活版本并取代旧版本；
-    任一前置失败抛 ValueError，事务回滚，旧版本不受影响。
+    前置校验（class_code、县级边界、边界几何、zonal 统计有效覆盖）任一失败
+    抛 ValueError，此时不创建版本、不改动旧版本；校验通过后在单个事务内
+    完成旧版本取代、新版本/任务/审计写入，任一写入失败整体回滚。
     """
     if not (isinstance(class_code, int) and 1 <= class_code <= 30):
         raise ValueError("class_code 必须是 1—30 的整数")
     regions = list(Region.objects.filter(level="county").order_by("code"))
     if not regions:
         raise ValueError("没有县级边界数据，请先导入行政边界")
+    if not any(r.geom for r in regions):
+        raise ValueError("县级边界缺少几何，请先导入行政边界")
+    file_sha = sha256_of(path)
     result = run_zonal_stats(path, regions, class_code=class_code)
     valid_counties = sum(1 for r in result.values() if not r.get("skipped") and r.get("total_cells", 0) > 0)
     if valid_counties == 0:
         raise ValueError("所有县均无有效覆盖像元，请检查栅格与边界的坐标系是否一致")
-    DataVersion.objects.filter(kind="raster", status="active").update(status="superseded")
-    version = DataVersion.objects.create(
-        kind="raster",
-        label=f"栅格 {filename}"[:120],
-        manifest={"file": filename, "sha256": sha256_of(path), "class_code": class_code, "year": year},
-    )
-    cells_by_county = {code: r["class_cells"] for code, r in result.items()}
-    task = RasterTask.objects.create(
-        raster_file=str(path),
-        year=year,
-        class_code=class_code,
-        status="done",
-        progress=1.0,
-        result_manifest={
-            "counties": len(result),
-            "valid_counties": valid_counties,
-            "skipped": len(result) - valid_counties,
-            "cells_by_county": cells_by_county,
-        },
-        finished_at=timezone.now(),
-    )
-    audit = ImportAudit.objects.create(
-        version=version,
-        report={"status": task.status, "counties": len(result), "valid_counties": valid_counties},
-    )
+    with transaction.atomic():
+        DataVersion.objects.filter(kind="raster", status="active").update(status="superseded")
+        version = DataVersion.objects.create(
+            kind="raster",
+            label=f"栅格 {filename}"[:120],
+            manifest={"file": filename, "sha256": file_sha, "class_code": class_code, "year": year},
+        )
+        cells_by_county = {code: r["class_cells"] for code, r in result.items()}
+        task = RasterTask.objects.create(
+            raster_file=str(path),
+            year=year,
+            class_code=class_code,
+            status="done",
+            progress=1.0,
+            result_manifest={
+                "counties": len(result),
+                "valid_counties": valid_counties,
+                "skipped": len(result) - valid_counties,
+                "cells_by_county": cells_by_county,
+            },
+            finished_at=timezone.now(),
+        )
+        audit = ImportAudit.objects.create(
+            version=version,
+            report={"status": task.status, "counties": len(result), "valid_counties": valid_counties},
+        )
     return version, audit, task
