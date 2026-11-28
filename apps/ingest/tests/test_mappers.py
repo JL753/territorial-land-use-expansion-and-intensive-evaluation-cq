@@ -40,3 +40,41 @@ class MapperTests(SimpleTestCase):
         for key in ["region_code", "region_name", "year", "gdp", "secondary", "population_resident"]:
             self.assertIn(key, ALIASES)
             self.assertTrue(ALIASES[key])
+
+    def test_map_columns_no_double_binding(self):
+        # 代码列不再被误绑为名称列
+        self.assertNotIn("region_name", map_columns(["行政区划代码"]))
+        # 名称列存在时正确绑定，GDP 不抢名
+        m = map_columns(["地区生产总值", "名称"])
+        self.assertEqual(m["gdp"], 0)
+        self.assertEqual(m["region_name"], 1)
+        # 精确匹配优先于前缀：增长率列不抢 GDP
+        m2 = map_columns(["地区生产总值增长率", "地区生产总值"])
+        self.assertEqual(m2["gdp"], 1)
+        self.assertNotIn("region_name", m2)
+        # 「行政区面积」不是名称列
+        self.assertNotIn("region_name", map_columns(["行政区面积", "行政区划代码"]))
+
+    def test_parse_number_magnitude_words(self):
+        self.assertIsNone(parse_number("3万美元"))
+        self.assertAlmostEqual(parse_number("5万亿元"), 5e8)
+        self.assertAlmostEqual(parse_number("12.5万"), 125000.0)
+        self.assertAlmostEqual(parse_number("1.5 万 元"), 1.5)
+
+    def test_parse_number_nan_inf(self):
+        self.assertIsNone(parse_number(float("nan")))
+        self.assertIsNone(parse_number(float("inf")))
+
+    def test_parse_number_misc(self):
+        self.assertEqual(parse_number("-5"), -5.0)
+        self.assertEqual(parse_number("1e3"), 1000.0)
+        self.assertAlmostEqual(parse_number("1.5千元"), 0.15)
+        self.assertAlmostEqual(parse_number("50000元"), 5.0)
+        self.assertIsNone(parse_number("12.5万人以上"))
+
+    def test_normalize_fullwidth_punct(self):
+        self.assertEqual(normalize_header("地区生产总值（万元），"), "地区生产总值万元")
+
+    def test_find_year_boundaries(self):
+        self.assertIsNone(find_year("20205"))
+        self.assertEqual(find_year("2015-2020"), 2015)
