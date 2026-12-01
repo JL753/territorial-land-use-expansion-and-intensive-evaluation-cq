@@ -1,14 +1,37 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router'
+import { useSessionStore } from './stores/session'
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    { path: '/', component: () => import('./views/Home.vue') },
-    { path: '/data', component: () => import('./views/DataCenter.vue') },
-    { path: '/map', component: () => import('./views/MapPlaceholder.vue') },
-    { path: '/analysis', component: () => import('./views/AnalysisPlaceholder.vue') },
-    { path: '/assistant', component: () => import('./views/AssistantPlaceholder.vue') },
-  ],
-})
+export function loginLocation(next: string) {
+  return { name: 'login', query: { next }, replace: true }
+}
 
-export default router
+export function safeReturnPath(next: unknown, router: Router): string {
+  if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//') || /[\\\x00-\x20\x7f]/.test(next)) return '/'
+  const path = next.split(/[?#]/, 1)[0]
+  return router.getRoutes().some((route) => !route.meta.public && route.path === path) ? next : '/'
+}
+
+export function createAppRouter(history: RouterHistory = createWebHistory()): Router {
+  const router = createRouter({
+    history,
+    routes: [
+      { path: '/', name: 'home', meta: { layout: 'map' }, component: () => import('./views/Home.vue') },
+      { path: '/data', name: 'data', component: () => import('./views/DataCenter.vue') },
+      { path: '/map', name: 'map', meta: { layout: 'map' }, component: () => import('./views/MapPage.vue') },
+      { path: '/analysis', name: 'analysis', component: () => import('./views/AnalysisRoom.vue') },
+      { path: '/assistant', name: 'assistant', component: () => import('./views/AssistantPage.vue') },
+      { path: '/login', name: 'login', meta: { public: true }, component: () => import('./views/Login.vue') },
+    ],
+  })
+  router.beforeEach(async (to) => {
+    const session = useSessionStore()
+    await session.ensureSession()
+    if (to.meta.public) return session.authenticated ? safeReturnPath(to.query.next, router) : true
+    if (!session.authenticated) return loginLocation(to.fullPath)
+    if (!to.matched.length) return { name: 'home' }
+    return true
+  })
+  return router
+}
+
+export default createAppRouter()

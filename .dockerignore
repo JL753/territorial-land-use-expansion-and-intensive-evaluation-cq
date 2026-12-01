@@ -1,0 +1,27 @@
+# Only these source inputs should enter the build context.
+**
+!requirements.txt
+!manage.py
+!config/
+!config/**
+!apps/
+!apps/**
+!frontend/
+!frontend/index.html
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/tsconfig*.json
+!frontend/vite.config.ts
+!frontend/shell.build.ts
+!frontend/public/
+!frontend/public/favicon.svg
+!frontend/src/
+!frontend/src/**
+
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/*.sqlite3*
+**/*.pem
+**/*.key
+**/credentials.json

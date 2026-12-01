@@ -2,81 +2,59 @@ import json
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
-from django.utils import timezone
 
-from apps.ingest.models import DataVersion, PanelRecord
+from apps.library.audit import build_audit_report
+from apps.library.models import CatalogHead, CatalogSnapshot
 
 
-def build_audit_report() -> dict:
-    version = DataVersion.objects.filter(kind="panel", status="active").first()
-    if version is None:
-        return {"error": "没有激活的面板数据版本"}
-    records = PanelRecord.objects.filter(version=version)
-    issues = []
-
-    for rec in records.iterator():
-        vals = {k: getattr(rec, k) for k in ("population_resident", "gdp", "secondary", "primary", "tertiary")}
-        missing = [k for k, v in vals.items() if v is None]
-        if missing:
-            issues.append({"record": str(rec), "type": "缺值", "fields": missing})
-        negatives = [k for k, v in vals.items() if v is not None and v < 0]
-        if negatives:
-            issues.append({"record": str(rec), "type": "负值", "fields": negatives})
-        if rec.gdp is not None and rec.gdp > 0 and (
-            rec.primary is not None or rec.secondary is not None or rec.tertiary is not None
-        ):
-            comp = sum(v or 0 for v in (rec.primary, rec.secondary, rec.tertiary))
-            if abs(comp - rec.gdp) / rec.gdp > 0.05:
-                issues.append({"record": str(rec), "type": "构成和偏差", "gdp": rec.gdp, "comp": comp})
-        if rec.gdp is not None and rec.gdp <= 0:
-            issues.append({"record": str(rec), "type": "GDP非正", "gdp": rec.gdp})
-
-    type_counts = {}
-    for i in issues:
-        type_counts[i["type"]] = type_counts.get(i["type"], 0) + 1
-
-    return {
-        "version": version.label,
-        "version_id": version.pk,
-        "kind": version.kind,
-        "generated_at": timezone.now().isoformat(),
-        "records": records.count(),
-        "missing_records": type_counts.get("缺值", 0),
-        "composition_issues": type_counts.get("构成和偏差", 0),
-        "negative_records": type_counts.get("负值", 0),
-        "nonpositive_gdp": type_counts.get("GDP非正", 0),
-        "total_issues": len(issues),
-        "truncated": len(issues) > 100,
-        "issues": issues[:100],
-    }
+def render_markdown(report):
+    coverage = report["coverage"]
+    lines = [
+        "# 数据审计报告", "", f"- 资料快照：#{report['snapshot_id']}",
+        f"- 覆盖年份：{', '.join(map(str, coverage['years']))}",
+        f"- 县 × 区划版本：{coverage['region_editions']}",
+        f"- 县年记录数：{report['records']}；选定事实：{report['facts']}",
+        f"- 缺值记录：{report['missing_records']}", f"- 同字段多口径记录：{report['duplicate_fields']}",
+        f"- 构成和偏差：{report['composition_issues']}（未补零；此项只作初筛，需另核对可比口径）",
+        f"- 负值记录：{report['negative_records']}", f"- GDP 非正记录：{report['nonpositive_gdp']}",
+        f"- 所选区划和年份的当前待核对冲突：{report['pending_conflicts']}",
+        "", "## 异常样本", "",
+    ]
+    for issue in report["issues"]:
+        extra = f"（GDP {issue['gdp']}；构成 {issue['comp']}）" if "comp" in issue else ""
+        lines.append(f"- {issue['type']}：{issue['record']}{extra}")
+    if report["truncated"]:
+        lines.append(f"- 共 {report['total_issues']} 项；样本列表已截断。")
+    lines.extend(["", "## 空间口径", "", "- 展示边界坐标：WGS84。以下 CRS 为归档栅格的源坐标系。"])
+    for item in report["spatial"]["boundary_editions"]:
+        lines.append(f"- 区划版本 #{item['id']}；年代 {item['vintage'] or '未登记'}；摘要 {item['digest']}")
+    for item in report["spatial"]["raster_scenes"]:
+        lines.append(f"- 栅格场景 #{item['id']}／{item['year']}：{item['crs']}；目标类别 {item['built_class']}")
+    lines.extend(["", "## 原件 SHA-256", "", *(f"- {source}" for source in report["source_sha256"])])
+    return "\n".join(lines) + "\n"
 
 
 class Command(BaseCommand):
-    help = "生成当前激活面板版本的数据审计报告（控制台 + 可选输出目录）"
+    help = "审计已发布的当前资料快照，或使用 --snapshot 固定历史快照。"
 
     def add_arguments(self, parser):
-        parser.add_argument("--output", type=str, default="", help="输出目录，写入 JSON 与 Markdown")
+        parser.add_argument("--output", default="", help="输出目录，包含 JSON 与 Markdown")
+        parser.add_argument("--snapshot", type=int, help="要审计的快照 ID（默认当前快照）")
 
     def handle(self, *args, **options):
-        report = build_audit_report()
+        snapshot_id = options["snapshot"]
+        if snapshot_id is None:
+            snapshot = CatalogHead.objects.select_related("snapshot").get(pk=1).snapshot
+        elif 0 < snapshot_id < 2**63:
+            snapshot = CatalogSnapshot.objects.filter(pk=snapshot_id).first()
+        else:
+            snapshot = None
+        if snapshot is None:
+            raise CommandError("所选快照不存在。")
+        report = build_audit_report(snapshot)
         if "error" in report:
             raise CommandError(report["error"])
-        lines = [
-            "# 数据审计报告",
-            "",
-            f"- 版本: {report.get('version')}",
-            f"- 记录数: {report.get('records')}",
-            f"- 缺值记录: {report.get('missing_records')}",
-            f"- 构成和偏差: {report.get('composition_issues')}",
-            f"- 负值记录: {report.get('negative_records')}",
-            f"- GDP 非正记录: {report.get('nonpositive_gdp')}",
-        ]
-        for i in report.get("issues", [])[:20]:
-            extra = f" {i.get('gdp', '')} {i.get('comp') or ''}".rstrip()
-            lines.append(f"- {i['type']}: {i['record']}{extra}")
-        if report.get("truncated"):
-            lines.append("- （问题列表已截断，完整内容见 JSON 报告）")
-        text = "\n".join(lines)
+        text = render_markdown(report)
         self.stdout.write(text)
         if options["output"]:
             out = Path(options["output"])

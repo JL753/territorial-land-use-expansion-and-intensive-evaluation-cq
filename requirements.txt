@@ -15,3 +15,4 @@ scikit-learn==1.8.0
 gunicorn==23.0.0
 osmium==4.3.2
 python-calamine==0.10.0
+pyshp==2.3.1

@@ -1,0 +1,72 @@
+"""Match a fixed expansion interval to the end-year pooled intensive cohort."""
+from dataclasses import asdict
+
+from apps.analysis.evaluation_inputs import load_source, require_panel_originals
+from apps.analysis.models import AnalysisRun
+from apps.analysis.output import ComputedRun
+from apps.analysis.provenance import register_evidence
+from apps.analysis.results import read_dependency_rows
+from apps.analysis.statistics import equal_county_means, spearman
+from apps.analysis.window_store import heartbeat, set_progress
+from apps.jobs.models import Job
+
+
+def compute_association(job: Job, run: AnalysisRun) -> ComputedRun:
+    fixed = run.fixed_inputs
+    start, year = fixed["start_year"], run.parameters["year"]
+    codes, group = fixed["region_codes"], fixed["group"]
+    expansion = load_source(run, fixed["expansion"])
+    intensive = load_source(run, fixed["intensive"])
+    require_panel_originals(intensive.fixed_inputs["panel"])
+    heartbeat(job)
+    set_progress(job, "compute", 0, 2)
+    changes = read_dependency_rows(expansion, metrics=["annual_intensity_pct", "common_coverage"], years=[year], codes=codes)
+    scores = read_dependency_rows(intensive, metrics=["topsis_score"], years=[year], codes=codes)
+    by_change = {(row["region_code"], row["metric"]): row for row in changes if row["start_year"] == start}
+    by_score = {row["region_code"]: row for row in scores if row["start_year"] is None}
+    heartbeat(job)
+    set_progress(job, "compute", 1, 2)
+    output = ComputedRun([year], charts={"scatter": [], "groups": []}, quality={
+        "period": {"start_year": start, "year": year}, "group_set": group, "exclusions": [],
+        "notes": ["配对使用完整共同覆盖的年均扩张强度和期末集约利用得分。",
+                  "Spearman 采用平均并列秩；样本不足三县或输入为常数时没有系数。仅描述性，不证明因果。"],
+    })
+    x, y = {}, {}
+    for code in codes:
+        change = by_change.get((code, "annual_intensity_pct"))
+        coverage = by_change.get((code, "common_coverage"))
+        score = by_score.get(code)
+        if change is None or change["value"] is None:
+            reason = "expansion_missing"
+        elif coverage is None or coverage["value"] != 1.0:
+            reason = "area_partial"
+        elif score is None or score["value"] is None:
+            reason = "score_missing"
+        else:
+            reason = None
+        if reason is not None:
+            output.quality["exclusions"].append({"region_code": code, "year": year, "reason": reason})
+            continue
+        x[code], y[code] = change["value"], score["value"]
+        evidence_key = register_evidence(output, run, region_code=code, year=year, start_year=start,
+                                         links=[{"run_id": expansion.pk, "evidence_key": change["evidence_key"], "role": "expansion"},
+                                                {"run_id": intensive.pk, "evidence_key": score["evidence_key"], "role": "intensive"}],
+                                         details={"expansion_intensity_pct": x[code], "intensive_score": y[code],
+                                                  "common_coverage": coverage["value"]})
+        output.add_rows({"association_intensity_pct": (x[code], change["unit"]), "association_topsis_score": (y[code], score["unit"])},
+                        region_code=code, year=year, start_year=start, evidence_key=evidence_key)
+        output.charts["scatter"].append({"region_code": code, "year": year, "start_year": start, "x": x[code], "y": y[code],
+                                         "x_unit": change["unit"], "y_unit": score["unit"], "evidence_key": evidence_key})
+    correlation = spearman((x[code], y[code]) for code in x)
+    output.charts["association"] = {**asdict(correlation), "start_year": start, "year": year,
+                                    "interpretation": "descriptive_not_causal"}
+    output.quality["matched_counties"] = correlation.n
+    if group is not None:
+        mean_x, mean_y = equal_county_means(x, group["groups"]), equal_county_means(y, group["groups"])
+        output.charts["groups"] = [{"group": name, "year": year, "start_year": start,
+                                    "x": asdict(mean_x[name]), "y": asdict(mean_y[name]),
+                                    "association": asdict(spearman((x.get(code), y.get(code)) for code in members))}
+                                   for name, members in group["groups"].items()]
+    heartbeat(job)
+    set_progress(job, "compute", 2, 2)
+    return output

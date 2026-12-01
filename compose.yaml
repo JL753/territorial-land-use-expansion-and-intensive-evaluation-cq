@@ -1,0 +1,26 @@
+name: county-land
+
+x-land-service: &land-service
+  image: county-land:local
+  build: .
+  init: true
+  environment:
+    DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?Set a private DJANGO_SECRET_KEY}"
+    DJANGO_HTTPS: "${DJANGO_HTTPS:?Set DJANGO_HTTPS explicitly (0 for loopback HTTP)}"
+    DJANGO_ALLOWED_HOSTS: "127.0.0.1,localhost,[::1]"
+    LAND_AI_MAPPING: "0"
+  volumes:
+    - type: bind
+      source: "${LAND_DATA_DIR:?Set LAND_DATA_DIR to an existing private state directory}"
+      target: /state
+      bind:
+        create_host_path: false
+
+services:
+  web:
+    <<: *land-service
+    ports:
+      - "127.0.0.1:8000:8000"
+  worker:
+    <<: *land-service
+    command: ["python", "manage.py", "run_job_worker"]

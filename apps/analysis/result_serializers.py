@@ -1,0 +1,144 @@
+"""Stored result rows, map/export GeoJSON and chart payloads."""
+from rest_framework import serializers
+
+from apps.analysis.catalog_serializers import Feature, RegionProperties, feature_collection_type
+from apps.analysis.quality_serializers import Period, coverage_status
+from apps.analysis.serializers import AnalysisPage, NamedChoice, PositiveId, ProjectedUnion, RegionCode, Sha256, Year, union_schema
+
+
+def descriptive_only():
+    return NamedChoice(("descriptive_not_causal",), "AnalysisDescriptiveInterpretation")
+
+
+class ResultValue(serializers.Serializer):
+    year = Year(help_text="End year for an interval; otherwise the observation year.")
+    start_year = Year(allow_null=True, help_text="Null for single-period observations.")
+    metric = serializers.CharField()
+    value = serializers.FloatField(allow_null=True, help_text="Missing or excluded values are null, not zero.")
+    unit = serializers.CharField()
+    evidence_key = Sha256()
+
+
+class ResultRow(ResultValue):
+    region_code = RegionCode()
+
+
+class ResultPage(AnalysisPage):
+    results = ResultRow(many=True)
+
+
+class MapProperties(RegionProperties, ResultValue):
+    level = NamedChoice(("county",), "AnalysisCountyLevel")
+    evidence_key = Sha256(allow_null=True, help_text="Null if the county was excluded and has no registered row for this selection.")
+
+
+class MapFeature(Feature):
+    properties = MapProperties()
+
+
+class MapCollection(AnalysisPage):
+    type = feature_collection_type()
+    run_id = PositiveId()
+    snapshot_id = PositiveId()
+    boundary_edition_id = PositiveId()
+    year = Year()
+    metric = serializers.CharField()
+    features = MapFeature(many=True)
+
+
+class ExportProperties(RegionProperties):
+    level = NamedChoice(("county",), "AnalysisCountyLevel")
+    results = ResultValue(many=True)
+
+
+class ExportFeature(Feature):
+    properties = ExportProperties()
+
+
+class GeoJSONExport(serializers.Serializer):
+    type = feature_collection_type()
+    run_id = PositiveId()
+    snapshot_id = PositiveId()
+    boundary_edition_id = PositiveId()
+    method_version = serializers.CharField()
+    features = ExportFeature(many=True)
+
+
+class Transition(Period):
+    region_code = RegionCode()
+    from_class = serializers.IntegerField(min_value=0)
+    to_class = serializers.IntegerField(min_value=0)
+    from_label = serializers.CharField()
+    to_label = serializers.CharField()
+    count = PositiveId()
+    area_km2 = serializers.FloatField()
+    unit = serializers.CharField()
+    coverage_status = coverage_status()
+    evidence_key = Sha256()
+
+
+class ScatterPoint(Period):
+    region_code = RegionCode()
+    x = serializers.FloatField()
+    y = serializers.FloatField()
+    x_unit = serializers.CharField()
+    y_unit = serializers.CharField()
+    evidence_key = Sha256()
+
+
+class RankRange(serializers.Serializer):
+    region_code = RegionCode()
+    year = Year()
+    min_rank = PositiveId()
+    max_rank = PositiveId()
+    evidence_key = Sha256()
+
+
+class Sensitivity(serializers.Serializer):
+    combinations = PositiveId()
+    rank_ranges = RankRange(many=True)
+
+
+class Spearman(serializers.Serializer):
+    rho = serializers.FloatField(min_value=-1, max_value=1, allow_null=True)
+    n = serializers.IntegerField(min_value=0)
+    reason = NamedChoice(("too_few_pairs", "constant_input"), "AnalysisSpearmanReason", allow_null=True)
+
+
+class AssociationStats(Period, Spearman):
+    interpretation = descriptive_only()
+
+
+class GroupMean(serializers.Serializer):
+    mean = serializers.FloatField(allow_null=True)
+    valid = serializers.IntegerField(min_value=0)
+    members = serializers.IntegerField(min_value=0)
+    coverage = serializers.FloatField(min_value=0, max_value=1, allow_null=True)
+
+
+class IntensiveGroup(GroupMean):
+    group = serializers.CharField()
+    year = Year()
+    unit = serializers.CharField()
+
+
+class AssociationGroup(Period):
+    group = serializers.CharField()
+    x = GroupMean()
+    y = GroupMean()
+    association = Spearman()
+
+
+GROUP_CHART = union_schema("AnalysisGroupChart", [IntensiveGroup, AssociationGroup])
+
+
+class ChartsRead(serializers.Serializer):
+    run_id = PositiveId()
+    snapshot_id = PositiveId()
+    series = ResultRow(many=True)
+    ranking = ResultRow(many=True)
+    transitions = Transition(many=True)
+    scatter = ScatterPoint(many=True)
+    sensitivity = Sensitivity(allow_null=True)
+    association = AssociationStats(allow_null=True)
+    groups = serializers.ListField(child=ProjectedUnion(GROUP_CHART, lambda value: AssociationGroup if "x" in value else IntensiveGroup))

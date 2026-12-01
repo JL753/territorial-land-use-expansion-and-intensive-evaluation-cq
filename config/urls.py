@@ -2,9 +2,16 @@ from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
+from config import web
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.api.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/v1/schema/swagger/", SpectacularSwaggerView.as_view(url_name="schema")),
-]
+    path("assets/<str:file_name>", web.public_asset, {"prefix": "assets/"}),
+    path("cesium/<path:file_name>", web.public_asset, {"prefix": "cesium/"}),
+    path("favicon.svg", web.public_asset, {"file_name": "favicon.svg"}),
+    path("manifest.webmanifest", web.public_asset, {"file_name": "manifest.webmanifest"}),
+    path("land-shell-worker.js", web.public_asset, {"file_name": "land-shell-worker.js"}),
+] + [path(route, web.shell) for route in ("", "map", "analysis", "assistant", "data", "login")]
