@@ -432,10 +432,10 @@ def queue_import(*, owner, request_id, request_digest, input_digest, upload_ids,
         batch = request.batch
     else:
         head = CatalogHead.objects.select_related("snapshot").get(pk=1)
-        if expected_revision is not None and expected_revision != head.revision:
+        # Ordinary imports may re-merge independent concurrent additions; only a
+        # reapply or a one-shot approved import is bound to the revision it saw.
+        if (reapply or job_kind != IMPORT_JOB_KIND) and expected_revision != head.revision:
             raise StaleCatalog("catalog has changed")
-        if reapply and expected_revision is None:
-            raise StaleCatalog("reapply requires the current revision")
         guard_head(head.revision)
         _require_selected_editions(declarations, head.snapshot)
         batch = find_reusable_batch(input_digest, head, reapply=reapply)

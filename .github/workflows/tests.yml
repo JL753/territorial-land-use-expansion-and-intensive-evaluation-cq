@@ -5,48 +5,82 @@ on:
   pull_request:
 
 jobs:
-  detect:
-    runs-on: ubuntu-latest
-    outputs:
-      has_frontend: ${{ steps.check.outputs.has_frontend }}
-    permissions:
-      contents: read
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - id: check
-        run: |
-          if [ -f frontend/package.json ]; then
-            echo "has_frontend=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_frontend=false" >> "$GITHUB_OUTPUT"
-          fi
-
   django:
-    needs: detect
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 15
+    timeout-minutes: 25
+    env:
+      LAND_DB_PATH: ${{ runner.temp }}/db.sqlite3
+      LAND_LIBRARY_ROOT: ${{ runner.temp }}/library
+      LAND_AI_MAPPING: "0"
+      DJANGO_DEBUG: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
       - run: pip install -r requirements.txt
       - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate --noinput
       - run: python manage.py test
+      - run: python manage.py spectacular --file frontend/openapi.json --format openapi-json --validate --fail-on-warn
 
   frontend:
-    needs: detect
-    if: ${{ needs.detect.outputs.has_frontend == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: cd frontend && npm ci && npm run type-check && npm run build && npm run test
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm run build
+      - run: npm run test
+
+  browser:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    env:
+      LAND_AI_MAPPING: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: pip install -r requirements.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run test:e2e
+        working-directory: frontend
+      # 生产壳断言与离线用例使用同一次构建产物，产物和临时库都不进 Git。
+      - run: npm run build
+        working-directory: frontend
+      - run: npm run test:e2e -- --production offline.spec.ts
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: frontend/test-results/
+          retention-days: 7

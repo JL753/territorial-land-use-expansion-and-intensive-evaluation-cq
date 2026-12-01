@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-function required(name: string): string {
+export function required(name: string): string {
   const value = process.env[name]
   if (!value) throw new Error(`${name} must be set by the isolated E2E runner`)
   return value
@@ -21,6 +21,12 @@ export async function loginAt(page: Page, target: '/data' | '/map' | '/analysis'
   await page.getByLabel('密码', { exact: true }).fill(credentials.password)
   await page.getByRole('button', { name: '进入工作区', exact: true }).click()
   await expect(page).toHaveURL((url) => url.pathname === target && url.search === '')
+}
+
+export async function relogin(page: Page, target: '/data' | '/map' | '/analysis' | '/assistant' | '/' = '/analysis') {
+  await page.getByRole('button', { name: '退出登录', exact: true }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await loginAt(page, target)
 }
 
 type Response = Pick<APIResponse, 'status' | 'url' | 'text' | 'json'>

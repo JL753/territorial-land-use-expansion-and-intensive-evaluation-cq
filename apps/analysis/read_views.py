@@ -1,16 +1,31 @@
 """Read the selected snapshot's WGS84 geography, observations and dictionary."""
+from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from apps.analysis.catalog_inputs import (
     edition_in_snapshot, evidence_index, feature_json, indicator_entries, panel_choices, query_edition, query_snapshot,
 )
+from apps.analysis.catalog_serializers import IndicatorPage, ObservationPage, RegionCollection
 from apps.analysis.contracts import AnalysisProblem, handle_problem, next_page, page_slice, query_int, region_code
 from apps.analysis.groups import provinces_for
+from apps.analysis.serializers import BOUNDARY, PAGE, QUERY_ERRORS, REGION, REGION_LEVELS, SNAPSHOT, YEAR, query
 from apps.library.models import BoundaryFeature
 from apps.library.panel_units import CANONICAL_NAMES
 
+INDICATOR_QUERY = query("indicator", {"type": "string"}, "Canonical indicator key, e.g. gdp or population_resident.")
+LEVEL_QUERY = query("level", {"type": "string", "enum": list(REGION_LEVELS), "default": "county"},
+                    "Admin level to select from the pinned boundary edition.")
 
+
+@extend_schema(operation_id="analysis_regions",
+               parameters=[SNAPSHOT, BOUNDARY, LEVEL_QUERY,
+                           query("parent", {"type": "string", "pattern": r"^[0-9]{6}$"},
+                                 "Direct parent code, or a two-digit province prefix followed by 0000."),
+                           PAGE],
+               description="Historical WGS84 geometries from the pinned snapshot's boundary edition. "
+                           "Missing province or city geometry is explained, never fabricated.",
+               responses={200: RegionCollection, **QUERY_ERRORS})
 @api_view(["GET"])
 @handle_problem
 def regions(request):
@@ -53,6 +68,10 @@ def _choice_query(query, snapshot):
                          indicators=[indicator] if indicator is not None else None)
 
 
+@extend_schema(operation_id="analysis_observations",
+               parameters=[SNAPSHOT, BOUNDARY, YEAR, REGION, INDICATOR_QUERY, PAGE],
+               description="Panel facts with evidence and normalized units from the selected snapshot.",
+               responses={200: ObservationPage, **QUERY_ERRORS})
 @api_view(["GET"])
 @handle_problem
 def observations(request):
@@ -77,6 +96,10 @@ def observations(request):
     return Response({"snapshot_id": snapshot.pk, "count": count, "next": next_page(page, count), "results": results})
 
 
+@extend_schema(operation_id="analysis_indicators",
+               parameters=[SNAPSHOT, BOUNDARY, YEAR, REGION, INDICATOR_QUERY, PAGE],
+               description="Indicator dictionary entries (key, unit, definition digest) available in the selected snapshot.",
+               responses={200: IndicatorPage, **QUERY_ERRORS})
 @api_view(["GET"])
 @handle_problem
 def indicators(request):

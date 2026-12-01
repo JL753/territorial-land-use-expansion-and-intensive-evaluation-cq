@@ -89,7 +89,7 @@ class AnalysisSchemaTests(SimpleTestCase):
                 query = {item["name"]: item for item in self.operation(path).get("parameters", []) if item["in"] == "query"}
                 self.assertEqual(set(query), param_names)
                 for required in param_names & ({"year", "metric"} if path.endswith("/map") else {"evidence_key"}):
-                    self.assertTrue(query[required]["required"])
+                    self.assertTrue(query[required].get("required", False))
         row_page = self.response(self.operation(f"{prefix}/rows"))
         fields = self.dereference(row_page["properties"]["results"]["items"])["properties"]
         self.assertEqual(fields["start_year"]["type"], "integer")

@@ -1,11 +1,20 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from apps.api.errors import error_payload
+from apps.api.schema import ErrorEnvelopeSerializer
 from apps.ingest.models import DataVersion, RasterTask
 from apps.ingest.serializers import DataVersionSerializer, RasterTaskSerializer
 from apps.ingest.versions import diff_versions
+
+READ_ERRORS = {401: ErrorEnvelopeSerializer}
+
+
+class IngestDiffRequestSerializer(serializers.Serializer):
+    a = serializers.IntegerField(min_value=1)
+    b = serializers.IntegerField(min_value=1)
 
 
 @extend_schema(request=None, responses={410: OpenApiResponse(description="旧写入口已停用，请使用资料库。")})
@@ -16,7 +25,7 @@ def legacy_ingest_write(request, **kwargs):
     ), status=410, headers={"Cache-Control": "no-store"})
 
 
-@extend_schema(responses=RasterTaskSerializer)
+@extend_schema(responses={200: RasterTaskSerializer, **READ_ERRORS, 404: ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def task_detail(request, task_id):
     task = RasterTask.objects.filter(pk=task_id).first()
@@ -28,15 +37,16 @@ def task_detail(request, task_id):
     return Response(data, headers={"Cache-Control": "no-store"})
 
 
-@extend_schema(responses=DataVersionSerializer(many=True))
+@extend_schema(responses={200: DataVersionSerializer(many=True), **READ_ERRORS})
 @api_view(["GET"])
 def versions(request):
     qs = DataVersion.objects.all().order_by("-created_at")[:50]
     return Response(DataVersionSerializer(qs, many=True).data, headers={"Cache-Control": "no-store"})
 
 
-@extend_schema(request={"type": "object", "properties": {"a": {"type": "integer"}, "b": {"type": "integer"}}},
-               responses={200: OpenApiResponse(description="历史面板版本比对（只读）。")})
+@extend_schema(request=IngestDiffRequestSerializer,
+               responses={200: OpenApiResponse(description="历史面板版本比对（只读）。"),
+                          **READ_ERRORS, 400: ErrorEnvelopeSerializer, 404: ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def diff(request):
     if not isinstance(request.data, dict):

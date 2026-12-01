@@ -6,8 +6,11 @@
 """
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import Count, F, Q
+from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+
+from apps.library import schema as library_schema
 
 from apps.api.errors import json_error
 from apps.jobs import worker
@@ -78,6 +81,7 @@ def _page_response(count, page, results, **context):
 
 # —— 当前指针与目录 ——
 
+@extend_schema(responses={200: library_schema.CatalogHeadSerializer, **library_schema.AUTH_ERRORS})
 @api_view(["GET"])
 def catalog_current(request):
     head = CatalogHead.objects.select_related("snapshot").get(pk=1)
@@ -166,6 +170,10 @@ def _raster_page(snapshot, year, page):
     return count, results, {"scenes": count, "years": years}
 
 
+@extend_schema(parameters=[library_schema.KIND_PARAMETER, library_schema.YEAR_PARAMETER,
+                           library_schema.PAGE_PARAMETER, library_schema.SNAPSHOT_PARAMETER],
+               responses={200: library_schema.catalog_page, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer, 404: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def catalog_listing(request):
     kind = request.query_params.get("kind")
@@ -225,6 +233,9 @@ def _conflict_current(conflict, head_snapshot):
     }
 
 
+@extend_schema(parameters=[library_schema.PAGE_PARAMETER],
+               responses={200: library_schema.ConflictPageSerializer, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def conflict_list(request):
     try:
@@ -272,6 +283,9 @@ def conflict_list(request):
     return _page_response(count, page, items, snapshot_id=head.snapshot_id, revision=head.revision)
 
 
+@extend_schema(request=ResolveSerializer, parameters=[library_schema.CSRF_PARAMETER],
+               responses={200: library_schema.ResolutionSerializer, **library_schema.WRITE_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer, 409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def resolve_conflict(request, conflict_id):
     conflict = LibraryConflict.objects.select_related("current_fact").filter(pk=conflict_id).first()
@@ -297,6 +311,9 @@ def resolve_conflict(request, conflict_id):
 
 # —— 导入请求与批次 ——
 
+@extend_schema(request=ImportCreateSerializer, parameters=[library_schema.CSRF_PARAMETER],
+               responses={202: library_schema.BatchTicketSerializer, **library_schema.WRITE_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer, 409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def create_import(request):
     serializer = ImportCreateSerializer(data=request.data)
@@ -382,6 +399,9 @@ def _batch_data(batch, viewer):
     }
 
 
+@extend_schema(parameters=[library_schema.PAGE_PARAMETER],
+               responses={200: library_schema.BatchPageSerializer, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def import_history(request):
     try:
@@ -393,6 +413,8 @@ def import_history(request):
     return _page_response(count, page, [_batch_data(batch, request.user) for batch in batches[_page_slice(page)]])
 
 
+@extend_schema(responses={200: library_schema.BatchDataSerializer, **library_schema.AUTH_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def import_detail(request, batch_id):
     batch = ImportBatch.objects.select_related("job").filter(pk=batch_id).first()
@@ -401,6 +423,9 @@ def import_detail(request, batch_id):
     return Response(_batch_data(batch, request.user))
 
 
+@extend_schema(request=None, parameters=[library_schema.CSRF_PARAMETER],
+               responses={202: library_schema.BatchTicketSerializer, **library_schema.AUTH_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer, 409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def retry_import(request, batch_id):
     batch = ImportBatch.objects.select_related("job").filter(pk=batch_id).first()
@@ -423,6 +448,9 @@ def retry_import(request, batch_id):
 
 # —— 版本 ——
 
+@extend_schema(parameters=[library_schema.PAGE_PARAMETER],
+               responses={200: library_schema.VersionPageSerializer, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def version_list(request):
     try:
@@ -473,6 +501,9 @@ def _choice_detail(choice):
     }
 
 
+@extend_schema(parameters=[library_schema.OTHER_PARAMETER],
+               responses={200: library_schema.VersionDiffSerializer, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer, 404: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def version_diff(request, snapshot_id):
     other_id = request.query_params.get("other")
@@ -548,6 +579,9 @@ def version_diff(request, snapshot_id):
     })
 
 
+@extend_schema(request=ExpectedRevisionSerializer, parameters=[library_schema.CSRF_PARAMETER],
+               responses={200: library_schema.SnapshotResultSerializer, **library_schema.WRITE_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer, 409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def activate_version(request, snapshot_id):
     snapshot = CatalogSnapshot.objects.filter(pk=snapshot_id).first()
@@ -575,6 +609,9 @@ def activate_version(request, snapshot_id):
     return Response({"snapshot_id": snapshot.id, "revision": revision})
 
 
+@extend_schema(request=ExpectedRevisionSerializer, parameters=[library_schema.CSRF_PARAMETER],
+               responses={200: library_schema.SnapshotResultSerializer, **library_schema.WRITE_ERRORS,
+                          409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def rollback_version(request):
     serializer = ExpectedRevisionSerializer(data=request.data)

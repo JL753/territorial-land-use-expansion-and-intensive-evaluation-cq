@@ -1,5 +1,8 @@
-import { Map, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl'
+import maplibreglWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+import { Map, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+
+setWorkerUrl(maplibreglWorkerUrl)
 import { atlasBackground, emptyLayer, type AtlasLayer, type AtlasRenderer, type RendererEvents } from './atlas'
 
 export function localMapStyle(): StyleSpecification {

@@ -1,5 +1,7 @@
 from django.db.models import OuterRef, Subquery
 from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
@@ -8,12 +10,15 @@ from apps.library import uploads
 from apps.library.archive import ArchiveStore, DIGEST_RE
 from apps.library.inspection import inspect_original
 from apps.library.models import Asset, UploadSession
+from apps.library import schema as library_schema
 from apps.library.serializers import UploadCreateSerializer, UploadStatusSerializer
 from apps.library.uploads import UploadProblem
 
 _OCTET_STREAM = "application/octet-stream"
 
 
+@extend_schema(request=UploadCreateSerializer,
+               responses={200: library_schema.UploadStatusSerializer, **library_schema.WRITE_ERRORS})
 @api_view(["POST"])
 def create_upload(request):
     serializer = UploadCreateSerializer(data=request.data)
@@ -27,6 +32,8 @@ def create_upload(request):
     return Response(UploadStatusSerializer(session).data)
 
 
+@extend_schema(responses={200: library_schema.UploadStatusSerializer, **library_schema.AUTH_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def upload_detail(request, upload_id):
     try:
@@ -36,6 +43,13 @@ def upload_detail(request, upload_id):
     return Response(UploadStatusSerializer(session).data)
 
 
+@extend_schema(request={"application/octet-stream": OpenApiTypes.BINARY},
+               parameters=[library_schema.CSRF_PARAMETER, library_schema.CHUNK_PARAMETER],
+               responses={204: None, 401: library_schema.ErrorEnvelopeSerializer,
+                          403: library_schema.ErrorEnvelopeSerializer,
+                          404: library_schema.ErrorEnvelopeSerializer,
+                          409: library_schema.ErrorEnvelopeSerializer,
+                          415: library_schema.ErrorEnvelopeSerializer})
 @api_view(["PUT"])
 def put_part(request, upload_id, index):
     try:
@@ -55,6 +69,10 @@ def put_part(request, upload_id, index):
     return Response(status=204)
 
 
+@extend_schema(request=None,
+               responses={200: library_schema.UploadStatusSerializer, **library_schema.AUTH_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer,
+                          409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["POST"])
 def complete_upload(request, upload_id):
     try:
@@ -65,6 +83,9 @@ def complete_upload(request, upload_id):
     return Response(UploadStatusSerializer(session).data)
 
 
+@extend_schema(responses={200: library_schema.InspectionSerializer, **library_schema.AUTH_ERRORS,
+                          404: library_schema.ErrorEnvelopeSerializer,
+                          409: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def inspect_upload(request, upload_id):
     try:
@@ -80,6 +101,9 @@ def inspect_upload(request, upload_id):
     return Response(result, headers={"Cache-Control": "private, no-store"})
 
 
+@extend_schema(parameters=[library_schema.PAGE_PARAMETER],
+               responses={200: library_schema.AssetPageSerializer, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def list_assets(request):
     try:
@@ -97,6 +121,8 @@ def list_assets(request):
     return Response({"count": count, "next": page + 1 if page * size < count else None, "results": results})
 
 
+@extend_schema(responses={(200, "application/octet-stream"): OpenApiResponse(OpenApiTypes.BINARY, description="按内容摘要下载的原件。"),
+                          **library_schema.AUTH_ERRORS, 404: library_schema.ErrorEnvelopeSerializer})
 @api_view(["GET"])
 def download_asset(request, asset_sha256):
     if not DIGEST_RE.fullmatch(asset_sha256):

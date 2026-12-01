@@ -1,30 +1,65 @@
 # 基于国土空间大数据的建设用地扩张时空格局与集约利用评价系统
 
-全国县级尺度建设用地扩张测算与集约利用评价系统。支持统计面板、行政边界、分类栅格三类数据上传自动识别，提供扩张指标计算、熵权 TOPSIS 评价与 AI 大模型调度（后续计划实现）。
+全国县级尺度建设用地扩张、转移与集约利用评价的研究系统。以「原件归档 → 规则识别 → 增量合并 → 冲突核对 → 快照版本 → 分析运行 → 证据复算」为主线，支持统计面板、行政边界、分类栅格三类资料持续追加；AI 工作台在同一资料快照与研究运行上做解释和受限提议。
+
+全国县级是支持范围，不代表已拥有或验证全国数据：目录只展示本机已核验的选值，没有资料时显示缺件。CLCD 类别 8 是不透水面研究代理，不等于法定建设用地。
+
+## 功能
+
+- **数据接入中心 `/data`**：分片续传与内容摘要校验；原件类型按内容探测；同名异内容保留、同字节改名复用；同口径同值只补来源，竞争值进入人工核对；混合批次中安全条目先行发布；快照比对/切换/回滚；批次与任务真实状态。
+- **三维专题地图 `/map`**：Cesium 3D / MapLibre 2D / 无 WebGL 结果表；年份、指标、区县联动到同一运行；本地地图资源，无需在线令牌。
+- **数据分析室 `/analysis`**：扩张、集约利用、扩张与集约关联三种模板；固定输入与参数；历史运行与复算；CSV / GeoJSON / 报告导出；ECharts 图表与地图联动。
+- **AI 工作台 `/assistant`**：本地模型优先，云端默认关闭；持久事件流可续读；回答附来源并可上墙；敏感动作（切换/回滚、采用候选、暂存导入）须一次一批准，发布前复核修订与登录会话。
+- **登录**：本地账号、服务端会话、CSRF；无公开注册。`legacy/` 为旧重庆系统只读归档。
 
 ## 运行
 
-需 Python 3.12+（CI 使用 3.12）。建议使用虚拟环境：
+需 Python 3.12+、Node.js 22.12+。Windows Git Bash 中把 `npm` 写成 `npm.cmd`。
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows Git Bash: source .venv/Scripts/activate
+python -m venv .venv && source .venv/Scripts/activate   # Linux: source .venv/bin/activate
 python -m pip install -r requirements.txt
-python manage.py migrate
-python manage.py seed_indicators
-python manage.py runserver
+(cd frontend && npm ci)
+
+# 选择私有的状态目录（不要放进仓库）
+export LAND_DB_PATH="$PWD/private/db.sqlite3"
+export LAND_LIBRARY_ROOT="$PWD/private/library"
+python manage.py migrate --noinput
+python manage.py createsuperuser   # 终端交互，密码不写进命令行
+
+# 终端 1：后端
+python manage.py runserver 127.0.0.1:8000 --noreload
+# 终端 2：任务 worker（上传/导入/分析/助手回复都要它）
+python manage.py run_job_worker
+# 终端 3：前端
+cd frontend && npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-启动后访问 `http://127.0.0.1:8000/api/v1/schema/swagger/`（API 文档）。
+访问 `http://127.0.0.1:5173`。API 文档在 `/api/v1/schema/swagger/`（需登录）。打包为同源单端口：`npm run build` 后设 `LAND_SERVE_FRONTEND=1 DJANGO_DEBUG=0` 及显式 `DJANGO_SECRET_KEY` 启动 Django。
 
-## 数据接入
+## 验证
 
-- 上传统计面板（xlsx/csv）→ 字段映射预览 → 确认入库
-- 上传边界（geojson，支持 GCJ-02 反解）→ 层级自动探测
-- 上传分类栅格（tif）→ 逐县 zonal stats（需先导入边界）
+```bash
+# 后端：用临时 LAND_DB_PATH / LAND_LIBRARY_ROOT
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test
+python manage.py spectacular --file frontend/openapi.json --format openapi-json --validate --fail-on-warn
+
+# 前端（frontend/）
+npm run generate:api && npm run type-check && npm run build && npm run test && npm run test:e2e
+```
+
+实际通过/失败/未运行项见[验收报告](docs/validation-report.md)。真实全国数据、真实云模型、Docker 与 T2 隔离运行器需外部条件，报告中不得写成已验证。
 
 ## 文档
 
-- 设计文档: docs/superpowers/specs/2026-11-28-national-county-land-system-design.md
-- 实施计划: docs/superpowers/plans/2026-11-28-national-county-system-plan-1-foundation-ingest.md
-- 数据审计: python manage.py audit --output outputs/data-audit（需先导入并激活面板版本）
+- 设计：`docs/superpowers/specs/2026-07-16-county-land-library-and-completion-design.md`
+- 计划：`docs/superpowers/plans/2026-07-16-county-land-system-completion*.md`
+- 操作手册：[docs/operation-manual.md](docs/operation-manual.md)
+- 数据字典：[docs/data-dictionary.md](docs/data-dictionary.md)
+- 部署与备份恢复：[docs/deployment-and-recovery.md](docs/deployment-and-recovery.md)
+- 增量融合对照规程：[docs/experiments/library-protocol.md](docs/experiments/library-protocol.md)
+- 旧全国设计（背景）：`docs/superpowers/specs/2026-11-28-national-county-land-system-design.md`
+
+数据审计：`python manage.py audit --output outputs/data-audit`（需先在隔离库按正常流程导入并激活合成面板）。

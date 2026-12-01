@@ -9,7 +9,10 @@ import hashlib
 import io
 import itertools
 import json
+import re
 import uuid
+import zipfile
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
@@ -28,6 +31,7 @@ from apps.library.models import CatalogHead, CatalogSnapshot, ImportBatch, Panel
 
 PASSWORD = "fixture-only-b5-9c-local"
 PART_SIZE = 64 * 1024
+FIXTURE_TIMESTAMP = datetime(2020, 1, 1)
 
 
 def sha256(data: bytes) -> str:
@@ -62,13 +66,37 @@ def boundary_geojson_bytes() -> bytes:
 
 def panel_xlsx_bytes(rows, headers=("行政区划代码", "区县", "年份", "地区生产总值（亿元，按当年价格计算，统计范围：全县）")) -> bytes:
     workbook = openpyxl.Workbook()
+    # A fixed document timestamp makes repeated generation byte-identical; otherwise
+    # "same bytes, new upload" tests become time-of-day dependent.
+    workbook.properties.created = FIXTURE_TIMESTAMP
+    workbook.properties.modified = FIXTURE_TIMESTAMP
+    workbook.properties.creator = "fixture"
     sheet = workbook.active
     sheet.append(list(headers))
     for row in rows:
         sheet.append(list(row))
     buffer = io.BytesIO()
     workbook.save(buffer)
-    return buffer.getvalue()
+    return _deterministic_xlsx(buffer.getvalue())
+
+
+def _deterministic_xlsx(raw: bytes) -> bytes:
+    """Strip save-time zip/core timestamps so repeated generation is byte-identical."""
+    source = zipfile.ZipFile(io.BytesIO(raw))
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target:
+        for entry in source.infolist():
+            data = source.read(entry.filename)
+            if entry.filename == "docProps/core.xml":
+                data = re.sub(
+                    rb"(<dcterms:(?:created|modified)[^>]*>)[^<]+(</dcterms:(?:created|modified)>)",
+                    rb"\g<1>2020-01-01T00:00:00Z\g<2>", data,
+                )
+            info = zipfile.ZipInfo(entry.filename, date_time=(2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = entry.external_attr
+            target.writestr(info, data)
+    return output.getvalue()
 
 
 def raster_tif_bytes(directory: str) -> bytes:
@@ -369,6 +397,26 @@ class CumulativeChainTests(ImportWorkflowTestBase):
         self.run_worker()
         self.assertEqual(self.catalog(kind="panel")["count"], 2)
         self.assertGreater(self.head().revision, current)
+
+    def test_independent_addition_merges_even_when_the_page_saw_an_older_revision(self):
+        self.make_boundary_edition()
+        before = self.head().revision
+        second = self.upload(self.alice, "边界二期.geojson", json.dumps({
+            "type": "FeatureCollection",
+            "features": [{
+                "type": "Feature", "properties": {"adcode": "500103", "name": "渝中区", "parent_code": "500000"},
+                "geometry": {"type": "Polygon", "coordinates": [box_ring(106.0, 29.0, 107.0, 30.0)]},
+            }],
+        }, ensure_ascii=False).encode("utf-8"))
+        response = self.import_request(
+            self.alice, [second["upload_id"]],
+            {second["upload_id"]: {"kind": "boundary", "edition_label": "合成边界二期"}},
+            request_id="req-stale-independent", expected_revision=max(0, before - 1),
+        )
+        self.assertEqual(response.status_code, 202, response.content)
+        self.run_worker()
+        self.assertEqual(self.head().revision, before + 1)
+        self.assertEqual(self.catalog(kind="boundary")["count"], 2)
 
     def test_unverified_model_proposal_never_creates_records(self):
         edition_id = self.make_boundary_edition()

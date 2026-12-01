@@ -157,6 +157,9 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
     "SERVE_AUTHENTICATION": ["apps.api.authentication.ProjectSessionAuthentication"],
+    # 原生 Django 会话路由（JsonResponse）不出现在 DRF 枚举里；钩子补充其真实契约，
+    # 不放松任何视图权限或 CSRF 校验。
+    "POSTPROCESSING_HOOKS": ["apps.api.schema.inject_native_session_operations"],
 }
 
 CACHES = {

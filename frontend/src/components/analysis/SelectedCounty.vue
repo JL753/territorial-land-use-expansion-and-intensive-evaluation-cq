@@ -13,7 +13,7 @@ const { data, loading, problem, reload } = useAnalysisQuery((signal) => props.me
 const { data: rank } = useAnalysisQuery((signal) => props.year !== null && props.metric?.key !== 'topsis_rank'
   && props.run.metrics.some((item) => item.key === 'topsis_rank' && item.years.includes(props.year ?? 0))
   ? analysisApi.rows(props.run.run_id, { region_code: props.county, metric: 'topsis_rank', year: props.year }, signal) : null)
-const current = computed(() => data.value?.results.find((row) => row.year === props.year))
+const current = computed(() => data.value?.results.find((row) => row.region_code === props.county && row.year === props.year))
 </script>
 
 <template>

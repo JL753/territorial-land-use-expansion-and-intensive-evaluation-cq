@@ -5,25 +5,35 @@ from typing import Any
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema
-from rest_framework.decorators import api_view
+from rest_framework.decorators import api_view, parser_classes
+from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.analysis.catalog_inputs import county_scope, editions, panel_choices, query_edition, query_snapshot
-from apps.analysis.contracts import AnalysisProblem, handle_problem, next_page, object_fields, page_slice, query_int, text
+from apps.analysis.configuration_serializers import (
+    AnalysisGroupSet, Availability, GroupSetCreate, GroupSetPage, TemplateList,
+)
+from apps.analysis.contracts import AnalysisProblem, handle_problem, next_page, page_slice, query_int, text
 from apps.analysis.datasets import DENSITY_INDICATORS
 from apps.analysis.evaluation_inputs import raster_basis
 from apps.analysis.groups import BUILTINS, builtin_group, group_item, validate_group
 from apps.analysis.methods import CURRENT_METHODS, METHODS
 from apps.analysis.models import AnalysisRun, AnalysisScheme, GroupSet
+from apps.analysis.parameter_serializers import CREATE_SCHEME, SchemeCreate
 from apps.analysis.parameters import templates, validate_parameters
+from apps.analysis.run_serializers import SCHEME_BY_KIND, SCHEME_READ, SchemePage
+from apps.analysis.serializers import (
+    AnalysisError, BOUNDARY, CSRF_HEADER, PAGE, QUERY_ERRORS, SNAPSHOT, WRITE_ERRORS, parse_envelope,
+)
 from apps.library.models import CatalogSnapshot, RasterScene
 
 
+@extend_schema(operation_id="analysis_template_list", responses={200: TemplateList, **QUERY_ERRORS})
 @api_view(["GET"])
 @handle_problem
 def template_list(request: Request) -> Response:
-    return Response({"results": templates()})
+    return Response(TemplateList({"results": templates()}).data)
 
 
 def _raster_inventory(snapshot: CatalogSnapshot) -> list[dict[str, Any]]:
@@ -63,6 +73,10 @@ def _association_available(expansions, evaluations) -> bool:
     return False
 
 
+@extend_schema(operation_id="analysis_availability", parameters=[SNAPSHOT],
+               description="Real inventory and missing prerequisites for the three templates in the selected snapshot. "
+                           "Dependency options are limited to the session user's completed runs.",
+               responses={200: Availability, **QUERY_ERRORS})
 @api_view(["GET"])
 @handle_problem
 def availability(request: Request) -> Response:
@@ -99,8 +113,8 @@ def availability(request: Request) -> Response:
         if (kind, CURRENT_METHODS[kind]) not in METHODS:
             reasons.append("当前方法不可执行。")
         flags.append({"kind": kind, "available": not reasons, "reasons": reasons})
-    return Response({"snapshot_id": snapshot.pk, "boundary_editions": boundaries, "raster_products": products,
-                     "panel_years": panel_years, "runs": options, "templates": flags})
+    return Response(Availability({"snapshot_id": snapshot.pk, "boundary_editions": boundaries, "raster_products": products,
+                                  "panel_years": panel_years, "runs": options, "templates": flags}).data)
 
 
 def _save_version(model, owner, name: str, **fields):
@@ -119,22 +133,35 @@ def _scheme_item(row: AnalysisScheme) -> dict[str, Any]:
     return {"id": row.pk, "name": row.name, "version": row.version, "kind": row.kind, "parameters": row.parameters}
 
 
+@extend_schema(methods=["GET"], operation_id="analysis_scheme_list", parameters=[PAGE], responses={200: SchemePage, **QUERY_ERRORS})
+@extend_schema(methods=["POST"], operation_id="analysis_scheme_create", parameters=[CSRF_HEADER], request=CREATE_SCHEME,
+               description="Each save appends an immutable version with validated allowed parameters.",
+               responses={201: SCHEME_READ, 400: AnalysisError, **WRITE_ERRORS})
 @api_view(["GET", "POST"])
+@parser_classes([JSONParser])
 @handle_problem
 def schemes(request: Request) -> Response:
     if request.method == "POST":
-        body = object_fields(request.data, "scheme", required=("name", "kind", "parameters"))
-        name = text(body["name"], "name")
+        body = parse_envelope(SchemeCreate, request.data)
         parameters = validate_parameters(body["kind"], body["parameters"])
-        row = _save_version(AnalysisScheme, request.user, name, kind=body["kind"], parameters=parameters)
-        return Response(_scheme_item(row), status=201)
+        row = _save_version(AnalysisScheme, request.user, text(body["name"], "name"), kind=body["kind"], parameters=parameters)
+        return Response(SCHEME_BY_KIND[row.kind](_scheme_item(row)).data, status=201)
     page = query_int(request.query_params, "page", default=1)
-    query = AnalysisScheme.objects.filter(owner=request.user)
-    count = query.count()
-    return Response({"count": count, "next": next_page(page, count), "results": [_scheme_item(row) for row in query[page_slice(page)]]})
+    items = AnalysisScheme.objects.filter(owner=request.user)
+    count = items.count()
+    return Response(SchemePage({"count": count, "next": next_page(page, count),
+                                "results": [_scheme_item(row) for row in items[page_slice(page)]]}).data)
 
 
+@extend_schema(methods=["GET"], operation_id="analysis_group_set_list", parameters=[SNAPSHOT, BOUNDARY, PAGE],
+               description="Built-in province and four-region groupings are synthesized from the edition; "
+                           "registered group sets must cite a source. Overlapping memberships are not merged.",
+               responses={200: GroupSetPage, **QUERY_ERRORS})
+@extend_schema(methods=["POST"], operation_id="analysis_group_set_create", parameters=[CSRF_HEADER], request=GroupSetCreate,
+               responses={201: AnalysisGroupSet, 400: AnalysisError, 404: AnalysisError, 409: AnalysisError,
+                          403: WRITE_ERRORS[403]})
 @api_view(["GET", "POST"])
+@parser_classes([JSONParser])
 @handle_problem
 def group_sets(request: Request) -> Response:
     if request.method == "POST":
@@ -149,4 +176,5 @@ def group_sets(request: Request) -> Response:
         builtins = [builtin_group(group_id, edition, codes) for group_id in BUILTINS] if codes else []
         custom = [group_item(row) for row in GroupSet.objects.filter(boundary_edition=edition)]
     results = [*builtins, *custom]
-    return Response({"count": len(results), "next": next_page(page, len(results)), "results": results[page_slice(page)]})
+    return Response(GroupSetPage({"count": len(results), "next": next_page(page, len(results)),
+                                  "results": results[page_slice(page)]}).data)

@@ -1,9 +1,10 @@
 """Shared DRF wire types and OpenAPI parameters for the analysis API."""
-from drf_spectacular.extensions import OpenApiSerializerExtension
+from collections.abc import Mapping
+
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema_field
 from rest_framework import serializers
 
-from apps.analysis.contracts import MAX_PK, object_fields
+from apps.analysis.contracts import MAX_PK
 from apps.analysis.models import KINDS
 
 KIND_VALUES = tuple(kind for kind, _ in KINDS)
@@ -47,27 +48,21 @@ class Sha256(serializers.RegexField):
         super().__init__(DIGEST_PATTERN, **kwargs)
 
 
-class ClosedInput(serializers.Serializer):
-    """Object with no undeclared fields. Domain services own strict value validation."""
-
-
-class ClosedInputSchema(OpenApiSerializerExtension):
-    target_class = ClosedInput
-    match_subclasses = True
-
-    def map_serializer(self, auto_schema, direction):
-        return {**auto_schema._map_serializer(self.target, direction, bypass_extensions=True), "additionalProperties": False}
-
-
-class Envelope(ClosedInput):
-    envelope_name = "request"
+class StrictSerializer(serializers.Serializer):
+    """Documented request objects cannot carry undeclared fields."""
 
     def to_internal_value(self, data):
-        # Preserve the original JSON for request replay. Coercion or applying DRF defaults
-        # before the domain validation would change the digest and could hide conflicts.
-        return object_fields(data, self.envelope_name,
-                             required=[key for key, field in self.fields.items() if field.required],
-                             optional=[key for key, field in self.fields.items() if not field.required])
+        if isinstance(data, Mapping) and set(data).difference(self.fields):
+            raise serializers.ValidationError({"non_field_errors": "含不支持的字段。"})
+        return super().to_internal_value(data)
+
+
+class Envelope(StrictSerializer):
+    """Preserves the original JSON for replay. Coercion or applying DRF defaults before
+    the domain validation would change the digest and could hide conflicts, so domain
+    services own value validation; DRF applies type shapes and default completion."""
+
+    envelope_name = "request"
 
 
 def parse_envelope(serializer, data):

@@ -13,6 +13,7 @@ import RunHistory from '../components/analysis/RunHistory.vue'
 import WorkflowSteps from '../components/analysis/WorkflowSteps.vue'
 import RerunPanel from '../components/analysis/RerunPanel.vue'
 import RunResult from '../components/analysis/RunResult.vue'
+import ResultCharts from '../components/analysis/ResultCharts.vue'
 import '../components/analysis/research.css'
 
 const catalog = useCatalogHeadStore()
@@ -105,6 +106,7 @@ async function save(name: string, parameters: RunParameterSet) {
       <RerunPanel v-if="result || run.status === 'failed'" :key="run.run_id" :run="run" :active-snapshot="activeSnapshot" :busy="busy" @rerun="rerun" />
       <p v-if="submitProblem" class="research-warning" role="status">{{ submitProblem }}</p>
       <RunResult v-if="result" :key="result.run_id" :run="result" :focus="selection.state" @pick="pick" />
+      <ResultCharts v-if="result" :key="`charts-${result.run_id}`" :run="result" :focus="selection.state" @pick="pick" />
     </section>
   </div>
 </template>

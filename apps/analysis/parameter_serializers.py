@@ -5,7 +5,7 @@ from rest_framework import serializers
 from apps.analysis.datasets import DENSITY_INDICATORS
 from apps.analysis.groups import BUILTINS
 from apps.analysis.serializers import (
-    ID_SCHEMA, ClosedInput, Envelope, NamedChoice, PositiveId, RegionCode, Sha256, Year, kind_field, union_schema,
+    ID_SCHEMA, Envelope, NamedChoice, PositiveId, RegionCode, Sha256, StrictSerializer, Year, kind_field, union_schema,
 )
 
 WEIGHT_MODES = ("entropy", "equal")
@@ -40,13 +40,13 @@ class CoverageThreshold(serializers.FloatField):
     pass
 
 
-class DefinitionSelection(ClosedInput):
+class DefinitionSelection(StrictSerializer):
     population_resident = Sha256(required=False)
     gdp = Sha256(required=False)
     secondary = Sha256(required=False)
 
 
-class ScopeParameters(ClosedInput):
+class ScopeParameters(StrictSerializer):
     boundary_edition_id = PositiveId()
     region_codes = county_list(help_text="Unique six-digit county codes. An empty list selects all counties in the edition.")
     years = serializers.ListField(child=Year(), min_length=1, max_length=100, help_text="Strictly increasing unique years.")
@@ -68,7 +68,7 @@ class IntensiveParameters(ScopeParameters):
     group_set_id = GroupId(default=None, allow_null=True)
 
 
-class AssociationParameters(ClosedInput):
+class AssociationParameters(StrictSerializer):
     expansion_run_id = PositiveId()
     intensive_run_id = PositiveId()
     year = Year(help_text="Common end year of the expansion interval and the intensive score.")
@@ -92,10 +92,11 @@ class AssociationParametersRead(AssociationParameters):
 
 
 class CreateRun(Envelope):
+    """Runtime shape: replay lookup precedes dynamic validation, so an unknown kind must reach the domain."""
     envelope_name = "run"
     snapshot_id = PositiveId()
     request_id = serializers.UUIDField()
-    kind = kind_field()
+    kind = serializers.CharField(max_length=16)
     parameters = serializers.DictField()
 
 
@@ -119,7 +120,7 @@ CREATE_RUN = union_schema("AnalysisRunCreate", {
 }, "kind")
 
 
-class ReplacementRuns(ClosedInput):
+class ReplacementRuns(StrictSerializer):
     area_run_id = PositiveId(required=False)
     expansion_run_id = PositiveId(required=False)
     intensive_run_id = PositiveId(required=False)
@@ -138,7 +139,7 @@ class RerunRequest(Envelope):
 class SchemeCreate(Envelope):
     envelope_name = "scheme"
     name = serializers.CharField(max_length=96)
-    kind = kind_field()
+    kind = serializers.CharField(max_length=16)
     parameters = serializers.DictField()
 
 

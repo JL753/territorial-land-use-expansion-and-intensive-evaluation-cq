@@ -20,12 +20,17 @@ export async function waitRun(page: Page, id: number, status: Run['status'] = 's
   return run
 }
 
+export const runPanel = (page: Page, run: Run) => page.getByRole('region', { name: run.title, exact: true })
+export const runIdentity = (panel: Locator, run: Run) => panel.getByRole('paragraph')
+  .filter({ hasText: `运行 #${run.run_id} · 快照 #${run.snapshot_id} · ${run.method_version}` })
+
 async function uiRun(page: Page, action: Locator = submit(page), path = RUNS) {
   const [response] = await Promise.all([responseFrom(page, 'POST', path), action.click()])
   const ticket = await json<RunReceipt>(response, 202)
   const run = await waitRun(page, ticket.run_id)
-  await expect(page.getByText(`运行 #${run.run_id} · 快照 #${run.snapshot_id} · ${run.method_version}`, { exact: true })).toBeVisible()
-  await expect(page.getByRole('region', { name: '运行进度' }).getByRole('listitem').filter({ hasText: '发布成果' })).toContainText('已完成')
+  const panel = runPanel(page, run)
+  await expect(runIdentity(panel, run)).toBeVisible()
+  await expect(panel.getByRole('region', { name: '运行进度' }).getByRole('listitem').filter({ hasText: '发布成果' })).toContainText('已完成')
   return run
 }
 
@@ -47,15 +52,15 @@ export async function runResearch(page: Page, baseline: number, files: Synthetic
   expect(expansion).toMatchObject({ snapshot_id: baseline, kind: 'expansion', region_codes: Object.keys(files.counties), available_years: [2015, 2020] })
 
   await choose(page, 'intensive')
-  await page.getByLabel('单期面积来源', { exact: true }).selectOption(String(expansion.run_id))
+  await page.getByRole('combobox', { name: '单期面积来源', exact: true }).selectOption(String(expansion.run_id))
   await years(page)
   const intensive = await uiRun(page)
   expect(intensive).toMatchObject({ snapshot_id: baseline, kind: 'intensive', parameters: { area_run_id: expansion.run_id, weight_mode: 'entropy' } })
 
   await choose(page, 'association')
-  await page.getByLabel('扩张来源', { exact: true }).selectOption(String(expansion.run_id))
-  await page.getByLabel('集约来源', { exact: true }).selectOption(String(intensive.run_id))
-  await page.getByLabel('比较末年', { exact: true }).selectOption('2020')
+  await page.getByRole('combobox', { name: '扩张来源', exact: true }).selectOption(String(expansion.run_id))
+  await page.getByRole('combobox', { name: '集约来源', exact: true }).selectOption(String(intensive.run_id))
+  await page.getByRole('combobox', { name: '比较末年', exact: true }).selectOption('2020')
   const association = await uiRun(page)
   expect(association).toMatchObject({ snapshot_id: baseline, kind: 'association', parameters: { year: 2020 } })
   return { expansion, intensive, association }
@@ -106,9 +111,11 @@ export async function confirmNumbers(page: Page, files: SyntheticFixtures, runs:
 }
 
 export async function selectHistory(page: Page, run: Run) {
-  await page.getByRole('region', { name: '运行历史' }).getByRole('button', { name: new RegExp(`${run.title}.*#${run.run_id} · 快照 #${run.snapshot_id}$`) }).click()
-  await expect(page.getByRole('button', { name: '按原快照复算', exact: true })).toBeVisible()
-  await expect(page.getByText(`运行 #${run.run_id} · 快照 #${run.snapshot_id} · ${run.method_version}`, { exact: true })).toBeVisible()
+  const escaped = run.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  await page.getByRole('region', { name: '运行历史' }).getByRole('button', { name: new RegExp(`${escaped}.*#${run.run_id} · 快照 #${run.snapshot_id}$`) }).click()
+  const panel = runPanel(page, run)
+  await expect(panel.getByRole('button', { name: '按原快照复算', exact: true })).toBeVisible()
+  await expect(runIdentity(panel, run)).toBeVisible()
 }
 
 export async function downloadText(page: Page, locator: Locator) {
@@ -145,4 +152,69 @@ export async function reproduce(page: Page, original: Run, metric: string) {
   const values = async (run: Run) => (await rows(page, run, metric)).map(({ region_code, year, start_year, value, unit }) =>
     ({ region_code, year, start_year, value, unit }))
   expect(await values(repeated)).toEqual(await values(original))
+}
+
+async function mapModeState(page: Page, mode: '3d' | '2d'): Promise<'ready' | 'fallback'> {
+  const surface = page.locator(`.map-surface[data-map-renderer="${mode}"]`)
+  await expect(surface).toBeVisible()
+  let state: 'ready' | 'fallback' | 'waiting' = 'waiting'
+  await expect.poll(async () => {
+    if (await surface.getAttribute('data-map-ready') === 'true') return state = 'ready'
+    if (await page.getByRole('alert').filter({ hasText: '未能渲染' }).count()) return state = 'fallback'
+    return state = 'waiting'
+  }, { timeout: 30_000, message: `${mode} map must render or fall back honestly` }).toMatch(/^(ready|fallback)$/)
+  return state as 'ready' | 'fallback'
+}
+
+export async function verifyMapModes(page: Page, files: SyntheticFixtures) {
+  // The table mode is always available and is the honest baseline.
+  await page.getByRole('button', { name: '结果表', exact: true }).click()
+  await expect(page.getByRole('region', { name: '分析结果表' }).locator('tbody tr')).toHaveCount(3)
+  for (const [label, mode] of [['2D 地图', '2d'], ['3D 地球', '3d']] as const) {
+    const button = page.getByRole('button', { name: label, exact: true })
+    if (await button.isDisabled()) {
+      await expect(page.getByRole('status').filter({ hasText: '无法使用 WebGL 2' })).toBeVisible()
+      continue
+    }
+    await button.click()
+    const state = await mapModeState(page, mode)
+    if (state === 'ready') {
+      await expect(page.locator(`.map-surface[data-map-renderer="${mode}"]`)).toHaveAttribute('data-map-ready', 'true')
+    } else {
+      await expect(page.getByRole('alert')).toContainText('未能渲染')
+      await expect(page.locator('button[data-map-mode="table"]')).toHaveAttribute('aria-pressed', 'true')
+    }
+  }
+  await page.getByRole('button', { name: '结果表', exact: true }).click()
+  // The county picked on the chart is carried onto the map; its evidence opens in the UI.
+  await expect(page.getByRole('region', { name: '所选区县' })).toHaveAttribute('data-selected-county', files.truth.rank_2020[0])
+  await page.getByRole('region', { name: '所选区县' }).getByRole('button', { name: '查看来源证据', exact: true }).click()
+  await expect(page.getByRole('region', { name: '来源证据' })).toContainText(files.sha('baseline_panel'))
+}
+
+export async function verifyChartUi(page: Page, files: SyntheticFixtures, runs: Research) {
+  await selectHistory(page, runs.intensive)
+  const charts = page.getByRole('region', { name: '固定运行的图表' })
+  await charts.getByRole('button', { name: '排行', exact: true }).click()
+  const ranking = charts.getByRole('figure', { name: /集约利用名次/ })
+  // The PNG button enables only after a real canvas rendered; the twin table carries the verifiable numbers.
+  await expect(ranking.locator('[data-action=chart-png]')).toBeEnabled()
+  await ranking.getByText('图表表格视图', { exact: true }).click()
+  const twin = ranking.getByRole('table', { name: '名次表格视图' })
+  await expect(twin.locator('tbody tr')).toHaveCount(3)
+  const top = twin.locator(`button[data-chart-region="${files.truth.rank_2020[0]}"]`)
+  await expect(top.locator('xpath=ancestor::tr')).toContainText('1')
+  await top.click()
+  await expect(page.getByRole('region', { name: '分析结果表' }).locator(`button[data-region="${files.truth.rank_2020[0]}"]`))
+    .toHaveAttribute('aria-pressed', 'true')
+  // The chart toolbar carries the picked county onto the map page, modes and evidence included.
+  await charts.getByRole('link', { name: '在专题地图打开当前选择', exact: true }).click()
+  await expect(page).toHaveURL(/\/map\?/)
+  await verifyMapModes(page, files)
+  await page.goto('/analysis')
+  await selectHistory(page, runs.association)
+  const scatter = page.getByRole('region', { name: '固定运行的图表' }).getByRole('figure', { name: /散点/ })
+  await expect(scatter.locator('[data-action=chart-png]')).toBeEnabled()
+  await scatter.getByText('图表表格视图', { exact: true }).click()
+  await expect(scatter.getByRole('table', { name: '散点表格视图' }).locator('tbody tr')).toHaveCount(3)
 }

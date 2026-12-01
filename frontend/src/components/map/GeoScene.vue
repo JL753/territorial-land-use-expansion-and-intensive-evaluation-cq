@@ -104,10 +104,10 @@ function rendererFailed() {
             <option v-for="item in result.metrics" :key="item.key" :value="item.key">{{ item.label }}（{{ item.unit }}）</option>
           </select></label>
           <template v-if="requestedMap">
-            <label>省级范围 <select :value="province" @change="selectProvince(($event.target as HTMLSelectElement).value)">
+            <label>省级范围 <select name="province" :value="province" @change="selectProvince(($event.target as HTMLSelectElement).value)">
               <option value="">全国视角</option><option v-for="item in provinces" :key="item.code" :value="item.code">{{ item.name }}</option>
             </select></label>
-            <label v-if="cities.length">市级范围 <select :value="city" @change="selectCity(($event.target as HTMLSelectElement).value)">
+            <label v-if="cities.length">市级范围 <select name="city" :value="city" @change="selectCity(($event.target as HTMLSelectElement).value)">
               <option value="">省内全部</option><option v-for="item in cities" :key="item.code" :value="item.code">{{ item.name }}</option>
             </select></label>
           </template>
@@ -115,7 +115,7 @@ function rendererFailed() {
         <template v-if="requestedMap && mode !== 'table'">
           <MapSurface :key="mode" :mode="mode" :layer="layer" :area="area" :county="selection.regionCode" :reset="reset" @failed="rendererFailed" @pick="pickFeature" />
           <p v-if="layerLoading" class="scene-message" role="status">正在读取固定边界与县级结果…</p>
-          <p v-else-if="layerProblem" class="research-warning scene-message" role="alert">{{ layerProblem }} <button type="button" @click="reloadLayer">重试地图数据</button></p>
+          <p v-else-if="layerProblem" class="research-warning scene-message" role="alert">{{ layerProblem }} <button type="button" data-action="retry-map-data" @click="reloadLayer">重试地图数据</button></p>
           <p v-else-if="result && !layer.features.length" class="research-muted scene-message">{{ area ? '所选范围没有可显示的几何。' : '没有可绘制的省级边界；可从省级范围加载区县。' }}</p>
           <p class="research-muted scene-message">边界来自固定资料快照，无在线底图。{{ mode === '3d' ? '柱高是当前地理范围内指标绝对量的有上限编码，不是楼高或地形高程；正负由色阶区分。' : '填色使用同运行、同指标色阶。' }}</p>
         </template>

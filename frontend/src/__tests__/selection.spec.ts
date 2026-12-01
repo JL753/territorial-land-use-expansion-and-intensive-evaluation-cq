@@ -60,13 +60,16 @@ it('opens a fixed historical run without WebGL, keeps null distinct from zero, a
     switch (url.pathname) {
       case '/api/v1/analysis/runs': return Response.json({ count: 1, next: null, results: [run] })
       case '/api/v1/analysis/runs/17': return Response.json(run)
-      case '/api/v1/analysis/runs/17/rows':
+      case '/api/v1/analysis/runs/17/rows': {
         if (!url.searchParams.has('region_code')) expect(url.searchParams.get('year')).toBe('2022')
         expect(url.searchParams.get('metric')).toBe('net_area_km2')
-        return Response.json({ count: 2, next: null, results: [null, 0].map((value, index) => ({
+        const region = url.searchParams.get('region_code')
+        const results = [null, 0].map((value, index) => ({
           region_code: run.region_codes[index], year: 2022, start_year: 2020,
           metric: 'net_area_km2', value, unit: 'km²', evidence_key: `source-${index}`,
-        })) })
+        })).filter((row) => !region || row.region_code === region)
+        return Response.json({ count: results.length, next: null, results })
+      }
       case '/api/v1/analysis/runs/17/evidence':
         expect(url.searchParams.get('evidence_key')).toBe('source-1')
         return Response.json({ run_id: 17, snapshot_id: 4, method_version: 'expansion-v1', evidence_key: 'source-1',

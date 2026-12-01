@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.analysis.parameter_serializers import GroupId, county_list, indicator_field, weight_mode
 from apps.analysis.serializers import (
-    AnalysisPage, ClosedInput, Envelope, NamedChoice, PositiveId, ProjectedUnion, Sha256, Year, kind_field, union_schema,
+    AnalysisPage, Envelope, NamedChoice, PositiveId, ProjectedUnion, Sha256, StrictSerializer, Year, kind_field, union_schema,
 )
 
 
@@ -114,7 +114,7 @@ class Availability(serializers.Serializer):
     templates = TemplateAvailability(many=True)
 
 
-class GroupSource(ClosedInput):
+class GroupSource(StrictSerializer):
     title = serializers.CharField(max_length=128)
     reference = serializers.CharField(max_length=512)
     asset_sha256 = Sha256(required=False)

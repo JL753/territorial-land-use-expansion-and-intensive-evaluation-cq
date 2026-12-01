@@ -1,10 +1,18 @@
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from apps.api.errors import json_error
+from apps.api.schema import ErrorEnvelopeSerializer
 from apps.jobs import worker
 from apps.jobs.models import Job
-from apps.jobs.serializers import JobProgressSerializer
+from apps.jobs.serializers import JobProgressSerializer, JobRetryTicketSerializer
+
+CSRF_PARAMETER = OpenApiParameter("X-CSRFToken", OpenApiTypes.STR, OpenApiParameter.HEADER, required=True,
+                                  description="由 /auth/session 返回并在每次登录后轮换的 CSRF 令牌。")
+JOB_ERRORS = {401: ErrorEnvelopeSerializer, 403: ErrorEnvelopeSerializer, 404: ErrorEnvelopeSerializer,
+              409: ErrorEnvelopeSerializer}
 
 
 class JobProblem(Exception):
@@ -26,6 +34,7 @@ def job_for_owner(job_id, owner) -> Job:
     return job
 
 
+@extend_schema(responses={200: JobProgressSerializer, **JOB_ERRORS})
 @api_view(["GET"])
 def job_detail(request, job_id):
     try:
@@ -35,6 +44,7 @@ def job_detail(request, job_id):
     return Response(JobProgressSerializer(job).data)
 
 
+@extend_schema(request=None, parameters=[CSRF_PARAMETER], responses={202: JobRetryTicketSerializer, **JOB_ERRORS})
 @api_view(["POST"])
 def retry_job(request, job_id):
     try:

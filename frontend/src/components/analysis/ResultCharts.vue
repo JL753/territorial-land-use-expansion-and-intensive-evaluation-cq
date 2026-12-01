@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { analysisApi, type Run } from '../../api/analysis'
+import { orderedYears, selectionQuery, type ResultSelection, type SelectionFocus } from '../../stores/selection'
+import { associationOption, countyLabel, groupOption, rankingOption, sensitivityOption, transitionOption, trendOption } from './chartOptions'
+import { rankedRows, sensitivityExtent, transitionTotals } from './chartData'
+import { periodLabel, resultNumber } from './resultText'
+import { useAnalysisQuery } from './useAnalysisQuery'
+import ChartPanel from './ChartPanel.vue'
+import type { ChartOption } from './echartsSetup'
+
+const props = defineProps<{ run: Run; focus: ResultSelection; names?: Record<string, string> }>()
+const emit = defineEmits<{ pick: [focus: Partial<SelectionFocus>] }>()
+type ChartKind = 'trend' | 'ranking' | 'transitions' | 'sensitivity' | 'association' | 'groups'
+const labels: Record<ChartKind, string> = { trend: '趋势', ranking: '排行', transitions: '地类转移',
+  sensitivity: '权重敏感性', association: '扩张-集约关联', groups: '分组均值' }
+const county = computed(() => props.focus.regionCode)
+const { data, loading, problem, reload } = useAnalysisQuery((signal) => analysisApi.charts(props.run.run_id, county.value ?? undefined, signal))
+const kind = ref<ChartKind>('trend')
+const hasRanking = computed(() => props.run.metrics.some((item) => item.key === 'topsis_rank'))
+const kinds = computed<ChartKind[]>(() => props.run.kind === 'association' ? ['association']
+  : props.run.kind === 'intensive' ? (hasRanking.value ? ['ranking', 'sensitivity', 'trend'] : ['sensitivity', 'trend']) : ['trend', 'transitions'])
+watch(() => props.run.run_id, () => {
+  kind.value = props.run.kind === 'association' ? 'association' : props.run.kind === 'intensive' && hasRanking.value ? 'ranking' : 'trend'
+}, { immediate: true })
+const metric = computed(() => props.run.metrics.find((item) => item.key === props.focus.metric) ?? props.run.metrics[0])
+const mapMetric = computed(() => props.run.metrics.some((item) => item.key === 'topsis_score') ? 'topsis_score' : 'topsis_rank')
+const charts = computed(() => data.value)
+const option = computed<ChartOption | null>(() => {
+  const value = charts.value, m = metric.value
+  if (!value) return null
+  if (kind.value === 'trend') return m ? trendOption(props.run, m, value.series, county.value, props.names) : null
+  if (kind.value === 'ranking') return value.ranking.length ? rankingOption(props.run, value.ranking, props.focus.year, props.names) : null
+  if (kind.value === 'transitions') return value.transitions.length ? transitionOption(props.run, value.transitions) : null
+  if (kind.value === 'sensitivity') return value.sensitivity && value.sensitivity.rank_ranges.length ? sensitivityOption(props.run, value.sensitivity, props.names) : null
+  if (kind.value === 'groups') return value.groups.length ? groupOption(props.run, value.groups) : null
+  return value.scatter.length ? associationOption(props.run, value.scatter, value.association, props.names) : null
+})
+const groupsOption = computed<ChartOption | null>(() => charts.value && charts.value.groups.length ? groupOption(props.run, charts.value.groups) : null)
+const alt = computed(() => {
+  const value = charts.value
+  if (!value) return '结果图形尚未读取。'
+  const name = county.value ? `所选区县 ${countyLabel(county.value, props.names)}` : `运行 #${props.run.run_id} 的全部区县`
+  if (kind.value === 'trend') return `${name}，${metric.value?.label ?? '指标'}趋势折线，单位 ${metric.value?.unit ?? ''}；缺测值断线不画柱。`
+  if (kind.value === 'ranking') return `${name}，${props.focus.year ?? ''}年集约利用名次，共 ${rankedRows(value.ranking, props.focus.year).length} 县。`
+  if (kind.value === 'transitions') return `${name}，地类转移面积 ${transitionTotals(value.transitions).length} 对，单位 km²。`
+  if (kind.value === 'sensitivity') return `${name}，权重敏感性名次跨度 ${sensitivityExtent(value.sensitivity?.rank_ranges ?? null, props.run.region_codes.length)} 名以内。`
+  return `${name}，扩张强度与集约得分散点，n=${value.association?.n ?? value.scatter.length}；描述性口径，不证明因果。`
+})
+function pickChart(data: Record<string, unknown>) {
+  const code = data.region_code, year = data.year, dataMetric = data.metric
+  if (typeof code !== 'string') return
+  emit('pick', { regionCode: code, ...(typeof year === 'number' ? { year } : {}),
+    ...(typeof dataMetric === 'string' ? { metric: dataMetric } : {}) })
+}
+const rankTwin = computed(() => rankedRows(charts.value?.ranking ?? [], props.focus.year).slice(0, 15))
+const rangeTwin = computed(() => [...(charts.value?.sensitivity?.rank_ranges ?? [])].sort((a, b) => a.max_rank - b.max_rank).slice(0, 40))
+const transitionTwin = computed(() => transitionTotals(charts.value?.transitions ?? []).slice(0, 40))
+const scatterTwin = computed(() => (charts.value?.scatter ?? []).slice(0, 40))
+</script>
+
+<template>
+  <section class="result-charts" aria-label="固定运行的图表">
+    <div class="research-actions chart-toolbar">
+      <button v-for="item in kinds" :key="item" type="button" :data-chart-kind="item" :aria-pressed="kind === item"
+        class="chart-kind" :class="{ active: kind === item }" @click="kind = item">{{ labels[item] }}</button>
+      <label>年份 <select :value="focus.year ?? ''" @change="$emit('pick', { year: Number(($event.target as HTMLSelectElement).value) })">
+        <option v-for="year in orderedYears(run.available_years)" :key="year" :value="year">{{ year }}</option>
+      </select></label>
+      <RouterLink class="open-map" data-action="open-result-map" :to="{ path: '/map', query: selectionQuery(focus) }">在专题地图打开当前选择</RouterLink>
+    </div>
+    <p v-if="loading" role="status">正在读取固定运行的图表数据…</p>
+    <p v-else-if="problem" class="research-warning" role="alert">{{ problem }} <button type="button" @click="reload">重试</button></p>
+    <template v-else-if="charts">
+      <ChartPanel :key="kind" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
+        <table v-if="kind === 'ranking'" class="twin" aria-label="名次表格视图">
+          <thead><tr><th scope="col">区县</th><th scope="col">名次</th><th scope="col">年份</th></tr></thead>
+          <tbody><tr v-for="row in rankTwin" :key="`${row.region_code}:${row.year}`">
+            <td><button type="button" :data-chart-region="row.region_code" :data-year="row.year" :data-metric="mapMetric" @click="$emit('pick', { regionCode: row.region_code, year: row.year, metric: mapMetric })">{{ countyLabel(row.region_code, names) }}</button></td>
+            <td>{{ resultNumber(row.value) }}</td><td>{{ row.year }}</td>
+          </tr></tbody>
+        </table>
+        <table v-else-if="kind === 'sensitivity'" class="twin" aria-label="敏感性表格视图">
+          <thead><tr><th scope="col">区县</th><th scope="col">年份</th><th scope="col">名次跨度</th></tr></thead>
+          <tbody><tr v-for="row in rangeTwin" :key="`${row.region_code}:${row.year}`">
+            <td><button type="button" :data-chart-region="row.region_code" :data-year="row.year" :data-metric="mapMetric" @click="$emit('pick', { regionCode: row.region_code, year: row.year, metric: mapMetric })">{{ countyLabel(row.region_code, names) }}</button></td>
+            <td>{{ row.year }}</td><td>{{ row.min_rank }}–{{ row.max_rank }}（{{ row.max_rank - row.min_rank + 1 }}）</td>
+          </tr></tbody>
+        </table>
+        <table v-else-if="kind === 'transitions'" class="twin" aria-label="转移矩阵表格视图">
+          <thead><tr><th scope="col">转移对</th><th scope="col">面积 km²</th></tr></thead>
+          <tbody><tr v-for="row in transitionTwin" :key="`${row.from_label}:${row.to_label}`">
+            <td>{{ row.from_label }} → {{ row.to_label }}</td><td>{{ resultNumber(row.area_km2) }}</td>
+          </tr></tbody>
+        </table>
+        <table v-else-if="kind === 'association'" class="twin" aria-label="散点表格视图">
+          <thead><tr><th scope="col">区县</th><th scope="col">期次</th><th scope="col">强度</th><th scope="col">得分</th></tr></thead>
+          <tbody><tr v-for="row in scatterTwin" :key="`${row.region_code}:${row.year}`">
+            <td><button type="button" :data-chart-region="row.region_code" :data-year="row.year" data-metric="association_topsis_score" @click="$emit('pick', { regionCode: row.region_code, year: row.year, metric: 'association_topsis_score' })">{{ countyLabel(row.region_code, names) }}</button></td>
+            <td>{{ periodLabel(row.year, row.start_year) }}</td>
+            <td>{{ resultNumber(row.x) }} {{ row.x_unit }}</td><td>{{ resultNumber(row.y) }} {{ row.y_unit }}</td>
+          </tr></tbody>
+        </table>
+      </ChartPanel>
+      <ChartPanel v-if="kind === 'association' && charts.groups.length" kind="groups" title="分组均值（年均扩张强度）"
+        :alt="`分组等权均值柱图，单位 %/年，共 ${charts.groups.length} 组。`" :options="groupsOption" :run="run" :year="focus.year" @pick="pickChart" />
+      <p class="research-muted">逐县逐年的完整数值、单位与证据见同一运行的结果表和来源证据。</p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.result-charts { border-top: 1px solid #315364; }
+.chart-toolbar { padding: .3rem 0; }
+.chart-kind { padding: .28rem .6rem; }
+.chart-kind.active { background: #1b4858; border-color: #70c5d1; font-weight: 650; }
+.open-map { margin-left: auto; }
+.twin { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.twin th, .twin td { border-bottom: 1px solid #254254; padding: .3rem .5rem; text-align: left; }
+.twin button { border: 0; background: none; color: #91e1ed; padding: 0; min-height: auto; }
+.twin button:hover { background: none; text-decoration: underline; }
+</style>

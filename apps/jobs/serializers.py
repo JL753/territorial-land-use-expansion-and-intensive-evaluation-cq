@@ -12,3 +12,7 @@ class JobProgressSerializer(serializers.Serializer):
     total = serializers.IntegerField(allow_null=True)
     error = serializers.JSONField(allow_null=True)
     result = serializers.JSONField(allow_null=True)
+
+
+class JobRetryTicketSerializer(serializers.Serializer):
+    job_id = serializers.UUIDField()

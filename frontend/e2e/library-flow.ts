@@ -113,7 +113,7 @@ export async function importBaseline(page: Page, files: SyntheticFixtures) {
   await declareRaster(page, files, 2015)
   await declareRaster(page, files, 2020)
   const panel = await openDraft(draft(page, basename(files.path('baseline_panel'))))
-  await panel.getByLabel('统计面板的区划版', { exact: true }).selectOption(String(boundary.edition_id))
+  await panel.getByRole('combobox', { name: '统计面板的区划版', exact: true }).selectOption(String(boundary.edition_id))
   const { batch, manifest } = await queueUi(page)
   expect(manifest.upload_ids).toHaveLength(3)
   expect(batch.summary).toMatchObject({ conflicts: 0, pending: 0 })
@@ -137,7 +137,7 @@ export async function importMixed(page: Page, files: SyntheticFixtures, edition:
   await expect(copies).toHaveCount(2)
   for (const item of [copies.nth(0), copies.nth(1), draft(page, basename(files.path('equal_panel')))]) {
     await openDraft(item)
-    await item.getByLabel('统计面板的区划版', { exact: true }).selectOption(String(edition))
+    await item.getByRole('combobox', { name: '统计面板的区划版', exact: true }).selectOption(String(edition))
   }
   await declareRaster(page, files, 2022)
   const submission = await queueUi(page)
@@ -155,6 +155,12 @@ export async function importMixed(page: Page, files: SyntheticFixtures, edition:
   expect(conflicts.count).toBe(1)
   expect(conflicts.results[0]).toMatchObject({ region_code: A, year: 2020, current: { value_text: '120000' },
     candidates: [expect.objectContaining({ value_text: '130000' })], applicable: true })
+  await page.getByRole('button', { name: /冲突核对/ }).click()
+  const review = page.locator('details.asset-card', { hasText: `${A} · 2020 年 · gdp / 万元` })
+  await expect(review).toContainText('核对时的已选值')
+  await expect(review).toContainText('120000 万元')
+  await expect(review).toContainText('130000 万元')
+  await page.getByRole('button', { name: /导入与任务/ }).click()
   const originals = await json<{ results: Original[] }>(await page.request.get(`${LIB}/assets`))
   const sameName = originals.results.filter((item) => item.filename === basename(files.path('append_panel')))
   expect(sameName.map((item) => item.sha256).sort()).toEqual([files.sha('append_panel'), files.sha('conflict_panel')].sort())
@@ -181,4 +187,81 @@ export async function verifyDuplicate(page: Page, files: SyntheticFixtures, orig
   expect(replay).toEqual(original.ticket)
   expect(await head(page)).toEqual(before)
   await assertCoverage(page, [2015, 2020, 2022], files.truth.facts_per_year)
+  // A stale revision on an ordinary import is tolerated: the verified effect is reused, never re-published.
+  const stale = await post<BatchTicket>(page, `${LIB}/imports`,
+    { ...original.manifest, request_id: randomUUID(), expected_revision: before.revision - 1 })
+  expect(stale).toEqual(original.ticket)
+  expect(await head(page)).toEqual(before)
+}
+
+export async function importBadFile(page: Page, files: SyntheticFixtures, edition: number) {
+  const before = await head(page)
+  await fileInput(page).setInputFiles(files.path('bad_panel'))
+  const item = await openDraft(draft(page, basename(files.path('bad_panel'))))
+  await item.getByRole('combobox', { name: '资料类型', exact: true }).selectOption('panel')
+  await item.getByRole('combobox', { name: '统计面板的区划版', exact: true }).selectOption(String(edition))
+  const { batch } = await queueUi(page, () => submit(page).click(), 'failed')
+  expect(batch).toMatchObject({ can_retry: false, can_reopen: true, summary: { outcome: 'failed' } })
+  expect(batch.issues.issues?.length).toBeGreaterThan(0)
+  const card = page.getByRole('article', { name: `导入批次 #${batch.batch_id}`, exact: true })
+  await expect(card).toContainText('本批原件均未能解析；原件已保留。')
+  await expect(card).toContainText('此任务不能按原输入重试；请用已归档原件发新请求。')
+  await expect(page.getByRole('button', { name: `查看批次 #${batch.batch_id}` })).toBeVisible()
+  expect(await head(page)).toEqual(before)
+}
+
+export async function rollbackAndReapply(page: Page, files: SyntheticFixtures, edition: number,
+  mixed: Awaited<ReturnType<typeof importMixed>>, baseline: number) {
+  const active = await head(page)
+  await page.goto('/data')
+  await page.getByRole('button', { name: /快照管理/ }).click()
+  await page.getByRole('button', { name: `预览回滚到 #${baseline}`, exact: true }).click()
+  await page.getByRole('button', { name: `确认回滚到 #${baseline}`, exact: true }).click()
+  await expect(page.getByText(`当前工作区：快照 #${baseline}（修订`, { exact: false })).toBeVisible()
+  const rolled = await head(page)
+  expect(rolled).toEqual({ snapshot_id: baseline, revision: active.revision + 1 })
+  // Rollback only changes the working view; the departed snapshot keeps its facts.
+  const departed = await json<CatalogPage<PanelItem>>(
+    await page.request.get(`${LIB}/catalog?kind=panel&year=2022&snapshot_id=${active.snapshot_id}`))
+  expect(departed.count).toBe(files.truth.facts_per_year)
+
+  await page.getByRole('button', { name: /导入与任务/ }).click()
+  const row = page.locator('tr', { has: page.getByRole('button', { name: `查看批次 #${mixed.batch.batch_id}` }) })
+  await row.getByText('打开本批原件', { exact: true }).click()
+  // Reopen one original at a time; the panel restores each archive asynchronously.
+  const uploadRegion = page.getByRole('region', { name: '归档与增量合并' })
+  for (let restored = 0; restored < mixed.manifest.upload_ids.length; restored++) {
+    const id = mixed.manifest.upload_ids[restored]
+    await row.getByRole('button', { name: `打开归档 ${id}` }).click()
+    await expect(uploadRegion.locator('details.asset-card')).toHaveCount(restored + 1)
+  }
+  const sameName = draft(page, basename(files.path('append_panel')))
+  await expect(sameName).toHaveCount(2)
+  for (const item of [sameName.nth(0), draft(page, basename(files.path('equal_panel'))), sameName.nth(1)]) {
+    await openDraft(item)
+    await item.getByRole('combobox', { name: '统计面板的区划版', exact: true }).selectOption(String(edition))
+  }
+  await declareRaster(page, files, 2022)
+  // The identical input on a departed lineage must be explicitly reapplied, not silently reused.
+  const [rejected] = await Promise.all([responseFrom(page, 'POST', `${LIB}/imports`), submit(page).click()])
+  const refusal = await json<{ code: string; fields: { current_revision: number } }>(rejected, 409)
+  expect(refusal.code).toBe('reapply_required')
+  await expect(page.getByRole('alert')).toContainText('明确重新采用')
+  const confirm = page.getByRole('button', { name: new RegExp(`^在修订 ${refusal.fields.current_revision} 重新采用$`) })
+  await expect(confirm).toBeVisible()
+  // Reapply is bound to the revision it saw; an older revision is rejected.
+  const staleReapply = await post<{ code: string }>(page, `${LIB}/imports`,
+    { ...mixed.manifest, request_id: randomUUID(), reapply: true, expected_revision: refusal.fields.current_revision - 1 }, 409)
+  expect(staleReapply.code).toBe('stale_catalog')
+  const [accepted] = await Promise.all([responseFrom(page, 'POST', `${LIB}/imports`), confirm.click()])
+  const batch = await waitBatch(page, (await json<BatchTicket>(accepted, 202)).batch_id)
+  expect(batch.summary).toMatchObject({ conflicts: 1, outcome: 'published' })
+  expect(batch.result_snapshot_id).not.toBe(active.snapshot_id)
+  const finalHead = await head(page)
+  expect(finalHead).toEqual({ snapshot_id: batch.result_snapshot_id, revision: rolled.revision + 1 })
+  await showHead(page, finalHead)
+  await assertCoverage(page, [2015, 2020, 2022], files.truth.facts_per_year)
+  const conflicts = await json<ConflictPage>(await page.request.get(`${LIB}/conflicts`))
+  expect(conflicts.count).toBe(1)
+  return finalHead
 }
