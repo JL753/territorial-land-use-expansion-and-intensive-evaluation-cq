@@ -11,8 +11,6 @@ jobs:
       contents: read
     timeout-minutes: 25
     env:
-      LAND_DB_PATH: ${{ runner.temp }}/db.sqlite3
-      LAND_LIBRARY_ROOT: ${{ runner.temp }}/library
       LAND_AI_MAPPING: "0"
       DJANGO_DEBUG: "1"
     steps:
@@ -21,6 +19,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Set isolated test paths
+        run: |
+          echo "LAND_DB_PATH=$RUNNER_TEMP/db.sqlite3" >> "$GITHUB_ENV"
+          echo "LAND_LIBRARY_ROOT=$RUNNER_TEMP/library" >> "$GITHUB_ENV"
       - run: pip install -r requirements.txt
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
