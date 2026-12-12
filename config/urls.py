@@ -14,4 +14,4 @@ urlpatterns = [
     path("favicon.svg", web.public_asset, {"file_name": "favicon.svg"}),
     path("manifest.webmanifest", web.public_asset, {"file_name": "manifest.webmanifest"}),
     path("land-shell-worker.js", web.public_asset, {"file_name": "land-shell-worker.js"}),
-] + [path(route, web.shell) for route in ("", "map", "analysis", "assistant", "data", "login")]
+] + [path(route, web.shell) for route in ("", "map", "analysis", "assistant", "data", "reports", "login")]

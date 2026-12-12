@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { analysisApi, type ReplacementRuns, type RunKind, type RunParameterSet, type Scheme, type StartRun } from '../api/analysis'
 import { errorMessage } from '../api/http'
 import { useCatalogHeadStore } from '../stores/catalogHead'
+import { useToastStore } from '../stores/toasts'
 import { useAnalysisQuery } from '../components/analysis/useAnalysisQuery'
 import { useRunSelection } from '../components/analysis/useRunSelection'
 import { useRunMutation } from '../components/analysis/useRunMutation'
@@ -14,9 +15,11 @@ import WorkflowSteps from '../components/analysis/WorkflowSteps.vue'
 import RerunPanel from '../components/analysis/RerunPanel.vue'
 import RunResult from '../components/analysis/RunResult.vue'
 import ResultCharts from '../components/analysis/ResultCharts.vue'
+import PageHeading from '../components/ui/PageHeading.vue'
 import '../components/analysis/research.css'
 
 const catalog = useCatalogHeadStore()
+const toasts = useToastStore()
 const pinnedSnapshot = ref<number | null>(null)
 const activeSnapshot = computed(() => catalog.head?.snapshot_id)
 const snapshotId = computed(() => pinnedSnapshot.value ?? activeSnapshot.value)
@@ -31,6 +34,11 @@ const runnable = computed(() => !!flag.value?.available && !!templates.value?.re
 const scheme = ref<Scheme | null>(null), schemePage = ref(1), saving = ref(false), savedMessage = ref(''), savedError = ref('')
 const { data: schemes, problem: schemesProblem, reload: reloadSchemes } = useAnalysisQuery((requestSignal) => analysisApi.schemes(schemePage.value, requestSignal))
 const historyRevision = ref(0)
+watch(() => [run.value?.run_id, run.value?.status] as const, ([id, status], [previousId, previous]) => {
+  if (id && id === previousId && status === 'failed' && (previous === 'running' || previous === 'queued')) {
+    toasts.notify(`运行 #${id} 未完成，请查看任务诊断。`, 'warning')
+  }
+})
 watch([() => run.value?.status, revision], ([status]) => {
   historyRevision.value++
   if (status === 'succeeded' && run.value?.snapshot_id === snapshotId.value) reloadAvailability()
@@ -67,11 +75,7 @@ async function save(name: string, parameters: RunParameterSet) {
 
 <template>
   <div class="analysis-room research-ui">
-    <header class="room-head">
-      <p class="research-kicker">RESEARCH / 02</p>
-      <h2>数据分析室</h2>
-      <p class="research-muted">选择研究模板，固定资料输入；核对真正发布的县域成果。</p>
-    </header>
+    <PageHeading kicker="ANALYSIS LAB / 02" title="分析实验室" description="选择研究模板，固定资料输入，核对真正发布的县域成果。" />
     <div class="room-grid">
       <section class="research-panel" aria-labelledby="parameters-heading">
         <h3 id="parameters-heading">研究方案 <small v-if="snapshotId" class="research-ident">资料快照 #{{ snapshotId }}</small></h3>
@@ -113,8 +117,6 @@ async function save(name: string, parameters: RunParameterSet) {
 
 <style scoped>
 .analysis-room { max-width: 90rem; margin: 0 auto; display: grid; gap: .9rem; }
-.room-head { padding: 1.25rem 1.05rem .6rem; border-left: 3px solid #63c2d1; background: linear-gradient(100deg, #112637, transparent 72%); }
-.room-head h2 { font-size: clamp(1.55rem, 2vw, 2rem); }
 :deep(.run-form) { margin-top: .95rem; }
 .room-grid { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(14rem, 1fr); gap: .9rem; }
 @media (max-width: 55rem) { .room-grid { grid-template-columns: minmax(0, 1fr); } }

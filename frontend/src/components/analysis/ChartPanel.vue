@@ -27,14 +27,17 @@ function downloadPng() {
     </header>
     <div ref="host" class="chart-host" aria-hidden="true" />
     <p v-if="!rendered" class="research-muted">没有可绘制的行或当前环境无法渲染图形；数值仍可在同一运行的结果表核对。</p>
-    <details v-if="$slots.default"><summary>图表表格视图</summary><slot /></details>
+    <details v-if="$slots.default">
+      <summary>图表表格视图</summary><div class="chart-table" tabindex="0" role="region" :aria-label="`${title}数值`"><slot /></div>
+    </details>
   </section>
 </template>
 
 <style scoped>
-.chart-panel { padding: .65rem; border-top: 1px solid #315364; }
+.chart-panel { padding: .65rem; border-top: 1px solid var(--line); min-width: 0; }
+.chart-table { overflow: auto; max-height: 19rem; }
 .chart-head { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
 .chart-head h4 { margin: 0 0 .3rem; flex: 1 1 auto; }
 .chart-head button { margin-left: auto; }
-.chart-host { height: 18rem; }
+.chart-host { height: clamp(18rem, 38svh, 24rem); width: 100%; }
 </style>

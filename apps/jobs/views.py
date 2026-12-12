@@ -41,7 +41,7 @@ def job_detail(request, job_id):
         job = job_for_owner(job_id, request.user)
     except JobProblem as exc:
         return json_error(exc.code, exc.message, status=exc.status)
-    return Response(JobProgressSerializer(job).data)
+    return Response(JobProgressSerializer(job).data, headers={"Cache-Control": "no-store"})
 
 
 @extend_schema(request=None, parameters=[CSRF_PARAMETER], responses={202: JobRetryTicketSerializer, **JOB_ERRORS})

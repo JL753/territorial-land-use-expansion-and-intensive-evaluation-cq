@@ -1,0 +1,17 @@
+@keyframes panel-arrive {
+  from { opacity: .2; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-heading { animation: panel-arrive var(--motion-normal) ease-out both; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-normal: 0ms; }
+  html { scroll-behavior: auto; }
+  .workspace-sidebar, .el-drawer, .el-overlay, .el-dialog, .el-notification {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}

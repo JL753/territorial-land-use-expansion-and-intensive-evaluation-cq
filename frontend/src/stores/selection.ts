@@ -56,6 +56,17 @@ export function selectionQuery(selection: ResultSelection): Record<(typeof focus
   }
 }
 
+export function projectRunSelection(run: RunScope, { regionCode = null, year = null, metric = null }: Partial<SelectionFocus> = {}): ResultSelection {
+  const resolved = run.metrics.find((item) => item.key === metric) ?? run.metrics[0]
+  return {
+    snapshotId: run.snapshot_id,
+    runId: run.run_id,
+    regionCode: regionCode && /^\d{6}$/.test(regionCode) && run.region_codes.includes(regionCode) ? regionCode : null,
+    year: normalizedYear(year, metricYears(run, resolved)),
+    metric: resolved?.key ?? null,
+  }
+}
+
 const empty = (): ResultSelection => ({ snapshotId: null, runId: null, regionCode: null, year: null, metric: null })
 export const useSelectionStore = defineStore('researchSelection', () => {
   const state = ref(empty())
@@ -65,15 +76,7 @@ export const useSelectionStore = defineStore('researchSelection', () => {
   function applyRun(run: RunScope, focus: Partial<SelectionFocus> = {}): boolean {
     if (run.status !== 'succeeded') return false
     const previous = state.value.runId === run.run_id && state.value.snapshotId === run.snapshot_id ? state.value : empty()
-    const { regionCode, year, metric } = { ...previous, ...focus }
-    const resolved = run.metrics.find((item) => item.key === metric) ?? run.metrics[0]
-    state.value = {
-      snapshotId: run.snapshot_id,
-      runId: run.run_id,
-      regionCode: regionCode && /^\d{6}$/.test(regionCode) && run.region_codes.includes(regionCode) ? regionCode : null,
-      year: normalizedYear(year, metricYears(run, resolved)),
-      metric: resolved?.key ?? null,
-    }
+    state.value = projectRunSelection(run, { ...previous, ...focus })
     return true
   }
 

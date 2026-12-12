@@ -4,12 +4,14 @@ import { ApiError, errorMessage, requestJson } from '../../api/http'
 import { libraryApi, type BatchTicket, type BoundaryItem, type Declaration, type ImportManifest } from '../../api/library'
 import { archiveFile, type UploadStatus } from '../../api/uploadFile'
 import { useCatalogHeadStore } from '../../stores/catalogHead'
+import { useToastStore } from '../../stores/toasts'
 import ImportDeclarations from './ImportDeclarations.vue'
 import { buildDeclaration, draftFor, type Draft } from './importDraft'
 
 const props = defineProps<{ editions: BoundaryItem[] }>()
 const emit = defineEmits<{ queued: [ticket: BatchTicket] }>()
 const catalog = useCatalogHeadStore()
+const toasts = useToastStore()
 const drafts = ref<Draft[]>([])
 const resumeId = ref('')
 const defaultBoundary = ref('')
@@ -73,7 +75,10 @@ async function addFiles(event: Event) {
       resumeId.value = ''
     }
     if (declarations.value && !controller.signal.aborted) await enqueue()
-    else if (!controller.signal.aborted) noted.value = '原件已归档。补齐有来源的声明后即可入库，不替换任何原件。'
+    else if (!controller.signal.aborted) {
+      noted.value = '原件已归档。补齐有来源的声明后即可入库，不替换任何原件。'
+      toasts.notify('原件已归档，等待补齐声明。', 'success')
+    }
   } catch (error) {
     problem.value = controller.signal.aborted ? '已停止传输。可用以下续传编号选回同一原件。' : errorMessage(error)
     if (upload.value?.id && !drafts.value.some((item) => item.upload.upload_id === upload.value?.id)) resumeId.value = upload.value.id
@@ -120,6 +125,7 @@ async function enqueue(applyHistorical = false) {
     removeSubmitted(data.upload_ids)
     const left = drafts.value.length ? `另有 ${drafts.value.length} 份原件已归档，等待补充声明。` : ''
     noted.value = `已受理批次 #${ticket.batch_id}；只有校验通过的条目会并入资料库。${left}`
+    toasts.notify(`已受理批次 #${ticket.batch_id}，校验结果见任务进度。`, 'success')
     reapply.value = undefined
     emit('queued', ticket)
   } catch (error) {

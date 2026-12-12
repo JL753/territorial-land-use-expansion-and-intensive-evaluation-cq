@@ -1,21 +1,18 @@
-.research-ui { color: var(--holo-text); color-scheme: dark; --research-ink: #abc4d2; --research-line: #315364; }
-.research-ui :is(button, select, input:not([type="checkbox"])) { min-height: 2rem; box-sizing: border-box; font: inherit; color: inherit; }
-.research-ui :is(button, select, input:not([type="checkbox"])) { border: 1px solid var(--research-line); border-radius: 3px; background: #122537; padding: .3rem .55rem; }
-.research-ui :is(button, select) { cursor: pointer; }
-.research-ui button:hover:not(:disabled) { background: #1c3d4d; border-color: #5a9aab; }
-.research-ui button:disabled { opacity: .55; cursor: not-allowed; }
-.research-ui :is(a, button, select, input, summary, [tabindex]):focus-visible { outline: 2px solid #a2ecf2; outline-offset: 2px; }
-.research-ui a { color: #91e1ed; }
-.research-ui .research-primary { background: #1b4858; border-color: #70c5d1; color: #f0fbff; font-weight: 650; }
-.research-ui h2, .research-ui h3 { margin: .1rem 0 .6rem; }
-.research-ui .research-panel { background: #0b1725; border: 1px solid #2d4a5b; padding: 1rem; min-width: 0; }
-.research-ui .research-warning { color: #ffce91; overflow-wrap: anywhere; }
-.research-ui .research-muted { color: var(--research-ink); }
+.research-ui { min-width: 0; color: var(--text-body); }
+.research-ui :where(button:not(.ui-button), select, input:not([type='checkbox'])) { box-sizing: border-box; min-height: 2.15rem; max-width: 100%; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-field); color: var(--text-body); padding: .35rem .55rem; font: inherit; }
+.research-ui :where(button, select, summary) { cursor: pointer; }
+.research-ui :where(button:not(.ui-button):hover:not(:disabled)) { background: var(--surface-selected); border-color: var(--brand-500); }
+.research-ui :where(button:disabled) { opacity: .58; cursor: not-allowed; }
+.research-ui .research-primary { background: var(--brand-500); border-color: var(--brand-500); color: var(--text-on-brand); font-weight: 650; }
+.research-ui button.research-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--brand-500) 89%, var(--text-heading)); }
+.research-ui :where(h2, h3) { margin: .1rem 0 .6rem; color: var(--text-heading); }
+.research-ui .research-panel { background: var(--surface-card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: var(--space-md); min-width: 0; overflow-wrap: anywhere; }
+.research-ui .research-warning { color: var(--warning); overflow-wrap: anywhere; }
+.research-ui .research-muted { color: var(--text-muted); }
 .research-ui .research-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .55rem 0; }
 .research-ui .research-controls { display: flex; flex-wrap: wrap; gap: .65rem; }
-.research-ui .research-controls label { display: grid; align-content: start; gap: .26rem; min-width: 0; color: var(--research-ink); }
-.research-ui .research-controls :is(select, input) { max-width: min(24rem, 80vw); }
+.research-ui .research-controls label { display: grid; align-content: start; gap: .26rem; min-width: 0; max-width: 100%; color: var(--text-muted); }
+.research-ui .research-controls :is(select, input) { max-width: min(24rem, 100%); }
 .research-ui .research-check { display: inline-flex; align-items: center; gap: .28rem; margin: .25rem .8rem .25rem 0; }
-.research-ui .research-kicker { color: #91c7d8; font: .72rem Consolas, monospace; letter-spacing: .18em; margin: 0 0 .35rem; }
-.research-ui .research-ident { font: .8rem Consolas, 'Microsoft YaHei', monospace; color: #a2c9db; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .research-ui *, .research-ui *::before { scroll-behavior: auto; } }
+.research-ui .research-kicker { color: var(--text-brand); font: .72rem var(--font-mono); letter-spacing: .16em; margin: 0 0 .35rem; }
+.research-ui .research-ident { font: .8rem var(--font-mono); color: var(--text-muted); overflow-wrap: anywhere; }

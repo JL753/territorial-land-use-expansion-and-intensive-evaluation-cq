@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { agentApi } from '../../api/agent'
+import { gisRoleLabels, isGISRole } from '../../api/gisRoles'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
 import { useAssistantExport } from './useAssistantExport'
 
@@ -22,10 +23,10 @@ const { busy: exporting, problem: exportProblem, download } = useAssistantExport
     <p v-else-if="!data?.results.length" class="assistant-muted">此账号尚无 AI 操作记录。</p>
     <ol v-else class="assistant-audit-list">
       <li v-for="entry in data.results" :key="entry.id" :data-audit-state="entry.state">
-        <div><strong>{{ entry.action }}</strong> · {{ entry.layer }} · <code>{{ entry.state }}</code></div>
+        <div><strong>{{ entry.action }}</strong> · {{ entry.layer }}<template v-if="isGISRole(entry.sources.role)"> · {{ gisRoleLabels[entry.sources.role] }}</template> · <code>{{ entry.state }}</code></div>
         <p class="assistant-mono"><time :datetime="entry.created_at">{{ new Date(entry.created_at).toLocaleString('zh-CN', { hour12: false }) }}</time> · {{ entry.elapsed_ms }} ms{{ entry.model ? ` · ${entry.model}` : '' }}</p>
         <p v-if="entry.summary">{{ entry.summary }}</p>
-        <details><summary>请求与来源</summary><pre>{{ JSON.stringify({ request_id: entry.request_id, thread_id: entry.thread_id, sources: entry.sources }, null, 2) }}</pre></details>
+        <details><summary>请求与来源</summary><pre>{{ JSON.stringify({ trace_id: entry.trace_id || undefined, request_id: entry.request_id, thread_id: entry.thread_id, sources: entry.sources }, null, 2) }}</pre></details>
       </li>
     </ol>
     <div v-if="!loading && (page > 1 || data?.next)" class="assistant-controls" aria-label="审计分页">

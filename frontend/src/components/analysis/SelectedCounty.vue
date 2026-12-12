@@ -45,7 +45,7 @@ const current = computed(() => data.value?.results.find((row) => row.region_code
 .county p { margin: .45rem 0; }
 .county-title strong { font-size: 1.12rem; }
 .county-value { display: grid; gap: .35rem; padding: .5rem 0; }
-.county-value strong { font-size: 1.2rem; overflow-wrap: anywhere; color: #d7e8f5; }
+.county-value strong { font-size: 1.2rem; overflow-wrap: anywhere; color: var(--text-heading); }
 .county-times { display: grid; gap: .3rem; padding: 0; list-style: none; }
 summary { cursor: pointer; }
 </style>

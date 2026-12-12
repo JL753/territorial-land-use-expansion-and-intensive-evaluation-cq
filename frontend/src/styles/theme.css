@@ -1,58 +1,39 @@
 :root {
-  --holo-bg-0: #04070f;
-  --holo-bg-1: #0a1428;
-  --holo-primary: #00e5ff;
-  --holo-secondary: #7c4dff;
-  --holo-accent: #ffb300;
-  --holo-text: #d7e8f5;
-  --holo-text-dim: #6f8ba3;
-  --holo-panel: rgba(10, 20, 40, 0.6);
-  --holo-border: rgba(0, 229, 255, 0.2);
-  --holo-radius: 12px;
+  /* Read-only compatibility aliases for legacy presentation names. */
+  --holo-bg-0: var(--surface-page);
+  --holo-bg-1: var(--surface-page);
+  --holo-primary: var(--text-brand);
+  --holo-secondary: var(--brand-700);
+  --holo-accent: var(--warning);
+  --holo-text: var(--text-heading);
+  --holo-text-dim: var(--text-muted);
+  --holo-panel: var(--surface-glass);
+  --holo-border: var(--line);
+  --holo-radius: var(--radius-lg);
 }
 
-html.dark {
-  --el-color-primary: #00e5ff;
-  --el-color-primary-light-3: #33eaff;
-  --el-color-primary-light-5: #0d2530;
-  --el-color-primary-light-7: #0a1a22;
-  --el-color-primary-light-8: #091720;
-  --el-color-primary-light-9: #08141b;
-  --el-color-primary-dark-2: #00b7cc;
+html, html.dark {
+  --el-color-primary: var(--brand-500);
+  --el-color-primary-light-3: color-mix(in oklch, var(--brand-500) 78%, var(--surface-card));
+  --el-color-primary-light-5: color-mix(in oklch, var(--brand-500) 55%, var(--surface-card));
+  --el-color-primary-light-7: color-mix(in oklch, var(--brand-500) 32%, var(--surface-card));
+  --el-color-primary-light-8: color-mix(in oklch, var(--brand-500) 21%, var(--surface-card));
+  --el-color-primary-light-9: var(--surface-selected);
+  --el-color-primary-dark-2: var(--text-brand);
+  --el-bg-color: var(--surface-card);
+  --el-bg-color-overlay: var(--surface-card);
+  --el-text-color-primary: var(--text-heading);
+  --el-text-color-regular: var(--text-body);
+  --el-text-color-secondary: var(--text-muted);
+  --el-border-color: var(--line);
+  --el-fill-color-light: var(--surface-field);
 }
-
-html, body, #app {
-  margin: 0;
-  min-height: 100vh;
-  background: linear-gradient(160deg, var(--holo-bg-0) 0%, var(--holo-bg-1) 100%);
-  color: var(--holo-text);
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-}
-
-.glass-panel {
-  background: var(--holo-panel);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--holo-border);
-  border-radius: var(--holo-radius);
-  padding: 16px;
-  position: relative;
-  overflow: hidden;
-}
-
-.glass-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(255, 255, 255, 0.015) 0px,
-    rgba(255, 255, 255, 0.015) 1px,
-    transparent 1px,
-    transparent 4px
-  );
-  pointer-events: none;
-}
-
-.holo-glow {
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
-}
+html, body, #app { margin: 0; min-height: 100%; }
+body { background: var(--surface-page); color: var(--text-body); font-family: var(--font-body); line-height: 1.48; }
+*, *::before, *::after { box-sizing: border-box; }
+:where(a) { color: var(--text-brand); text-underline-offset: .18em; }
+:where(button, input, textarea, select) { font: inherit; accent-color: var(--brand-500); }
+:where(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+:where(code, pre) { font-family: var(--font-mono); }
+.glass-panel { background: var(--holo-panel); border: 1px solid var(--holo-border); border-radius: var(--holo-radius); padding: 1rem; }
+.holo-glow { box-shadow: var(--shadow-card); }

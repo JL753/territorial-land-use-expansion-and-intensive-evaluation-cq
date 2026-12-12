@@ -11,6 +11,7 @@ export type AtlasLayer = FeatureCollection<RegionShape, AtlasProperties>
 export const emptyLayer: AtlasLayer = { type: 'FeatureCollection', features: [] }
 export const atlasBackground = '#071321'
 export const atlasBase = '#0a1428'
+export const atlasBoundaryFill = '#173b4f'
 export type Bounds = [west: number, south: number, east: number, north: number]
 
 export function layerBounds(features: AtlasFeature[]): Bounds | null {

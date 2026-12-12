@@ -5,7 +5,7 @@
 declare const LAND_SHELL: { cacheName: string; precache: readonly string[] }
 
 const scope = self as unknown as ServiceWorkerGlobalScope
-const shellRoutes = new Set(['/', '/map', '/analysis', '/assistant', '/data', '/login'])
+const shellRoutes = new Set(['/', '/map', '/analysis', '/assistant', '/data', '/reports', '/login'])
 const publicAssets = new Set(LAND_SHELL.precache.filter((path) => path !== '/'))
 
 scope.addEventListener('install', (event) => {

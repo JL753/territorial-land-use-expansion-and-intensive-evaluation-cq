@@ -40,6 +40,12 @@ class _Ranking(_Limit):
     year = serializers.IntegerField(min_value=1, max_value=9999)
 
 
+class _Result(StrictSerializer):
+    region_code = serializers.RegexField(r"\A[0-9]{6}\Z")
+    year = serializers.IntegerField(min_value=1, max_value=9999)
+    metric = serializers.RegexField(r"\A[a-zA-Z0-9_][-a-zA-Z0-9_]{0,63}\Z")
+
+
 class _Proposal(StrictSerializer):
     action = serializers.ChoiceField(choices=("activate_snapshot", "rollback_snapshot", "resolve_conflict", "import_staged"))
     parameters = serializers.DictField()
@@ -59,6 +65,7 @@ TOOLS = {
     "run_evaluation": (StrictSerializer, run_tools.run_evaluation),
     "list_versions": (_Limit, catalog_tools.list_versions),
     "read_report": (StrictSerializer, run_tools.read_report),
+    "read_result": (_Result, run_tools.read_result),
     "describe_dictionary": (_Panel, catalog_tools.describe_dictionary),
     "list_groups": (_Boundary, catalog_tools.list_groups),
     "propose_management": (_Proposal, _propose),

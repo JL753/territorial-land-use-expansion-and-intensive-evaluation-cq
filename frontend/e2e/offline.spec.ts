@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { loginAt } from './fixtures'
 
-const appRoutes = ['/', '/map', '/analysis', '/assistant', '/data', '/login']
+const appRoutes = ['/', '/map', '/analysis', '/assistant', '/data', '/reports', '/login']
 const sessionPath = '/api/v1/auth/session'
+const healthPath = '/api/v1/health'
 const resultsPath = '/api/v1/analysis/runs'
 const reportPath = `${resultsPath}/1/export/report`
 const marker = 'fixture-only,not-for-offline\n'
@@ -95,6 +96,7 @@ test('after real logout the offline shell restores neither authentication nor pr
   const downloadPath = await archiveOriginal(page.request)
   expect(await browserRead(page, downloadPath)).toMatchObject({ status: 200, body: marker })
   expect(await browserRead(page, resultsPath)).toMatchObject({ status: 200, cacheControl: expect.stringContaining('no-store') })
+  expect(await browserRead(page, healthPath)).toMatchObject({ status: 200, cacheControl: expect.stringContaining('no-store') })
   expect(await browserRead(page, sessionPath)).toMatchObject({ status: 200, body: expect.stringContaining('"authenticated": true') })
 
   const logout = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/auth/logout'
@@ -123,13 +125,15 @@ test('after real logout the offline shell restores neither authentication nor pr
 
   await context.setOffline(true)
   try {
-    const shell = await page.goto('/analysis?run=1')
-    expect(shell?.status()).toBe(200)
-    expect(shell?.fromServiceWorker()).toBe(true)
-    await expect(page).toHaveURL(/\/login\?next=/)
-    await expect(page.getByRole('heading', { name: '登录研究工作区' })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: '工作区' })).toHaveCount(0)
-    for (const path of [sessionPath, resultsPath, reportPath, downloadPath]) {
+    for (const route of ['/analysis?run=1', '/reports?snapshot_id=1']) {
+      const shell = await page.goto(route)
+      expect(shell?.status()).toBe(200)
+      expect(shell?.fromServiceWorker()).toBe(true)
+      await expect(page).toHaveURL((url) => url.pathname === '/login' && url.searchParams.get('next') === route)
+      await expect(page.getByRole('heading', { name: '登录研究工作区' })).toBeVisible()
+      await expect(page.getByRole('navigation', { name: '工作区' })).toHaveCount(0)
+    }
+    for (const path of [sessionPath, healthPath, resultsPath, reportPath, downloadPath]) {
       expect(await browserRead(page, path), path).toBeNull()
     }
     for (const path of ['/analysis/unknown', '/admin/', '/api/v1/library/current']) {

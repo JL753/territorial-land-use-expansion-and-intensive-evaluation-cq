@@ -64,8 +64,8 @@ onScopeDispose(() => { disposed = true; observer?.disconnect(); renderer?.destro
 </template>
 
 <style scoped>
-.map-surface { position: relative; height: clamp(21rem, 58svh, 52rem); background: #071321; }
+.map-surface { position: relative; height: clamp(18rem, 57svh, 48rem); background: var(--map-surface); color: var(--map-ink); color-scheme: dark; }
 .map-host { position: absolute; inset: 0; }
-.map-readout { position: absolute; z-index: 1; left: .55rem; bottom: .6rem; margin: 0; padding: .4rem .65rem; background: #0b1725; border: 1px solid #315364; pointer-events: none; }
+.map-readout { position: absolute; z-index: 1; left: .55rem; bottom: .6rem; margin: 0; padding: .4rem .65rem; background: var(--map-surface); border: 1px solid var(--sidebar-line); border-radius: var(--radius-sm); pointer-events: none; }
 .map-tooltip { white-space: pre-line; overflow-wrap: anywhere; max-width: 75%; }
 </style>

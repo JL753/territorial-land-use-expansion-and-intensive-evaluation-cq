@@ -61,6 +61,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "config.trace.trace_requests",
     "config.web.private_responses",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -160,6 +161,14 @@ SPECTACULAR_SETTINGS = {
     # 原生 Django 会话路由（JsonResponse）不出现在 DRF 枚举里；钩子补充其真实契约，
     # 不放松任何视图权限或 CSRF 校验。
     "POSTPROCESSING_HOOKS": ["apps.api.schema.inject_native_session_operations"],
+}
+
+# Correlation logs contain only trace/job identifiers, outcome and elapsed time.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"trace_console": {"class": "logging.StreamHandler"}},
+    "loggers": {"config.trace": {"handlers": ["trace_console"], "level": "INFO", "propagate": False}},
 }
 
 CACHES = {

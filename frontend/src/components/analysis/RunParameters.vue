@@ -146,6 +146,6 @@ function save() { if (parameters.value && !props.submitting && schemeName.value.
 </template>
 
 <style scoped>
-fieldset { margin: 1rem 0; padding: .7rem .8rem; border: 1px solid #3b5a6c; }
+fieldset { margin: 1rem 0; padding: .7rem .8rem; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .end-year { margin-top: 1rem; }
 </style>

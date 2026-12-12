@@ -682,7 +682,7 @@
                                 }
                             }
                         },
-                        "description": "每个事件含 id、event 和 JSON data。data 的 request_id 为 UUID；delta 含 text；action 含 tool、state、可选 approval；result 含 tool、snapshot_id、run_id、data、可选 selection；error 含 code、message；done 含 status。心跳为无 ID 的注释。"
+                        "description": "每个事件含 id、event 和 JSON data。data 的 request_id 为 UUID；delta 含 text；action 含 tool、state、可选 approval；result 含 tool、snapshot_id、run_id、data、sources、elapsed_ms、可选 selection；error 含 code、message；action、result 和工具 error 可含 role（历史记录可省略）。done 含 status。心跳为无 ID 的注释。"
                     },
                     "204": {
                         "description": "No response body"
@@ -972,6 +972,17 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "boundary_edition_id",
+                        "schema": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1,
+                            "maximum": 9223372036854775807
+                        },
+                        "description": "Boundary edition contained in the selected snapshot."
+                    },
+                    {
+                        "in": "query",
                         "name": "kind",
                         "schema": {
                             "type": "string",
@@ -981,7 +992,16 @@
                                 "association"
                             ]
                         },
-                        "description": "Filter the owned runs by analysis kind."
+                        "description": "Kind of owned analysis run."
+                    },
+                    {
+                        "in": "query",
+                        "name": "method_version",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 64
+                        },
+                        "description": "Exact registered method version."
                     },
                     {
                         "in": "query",
@@ -997,6 +1017,15 @@
                     },
                     {
                         "in": "query",
+                        "name": "region_code",
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[0-9]{6}$"
+                        },
+                        "description": "Six-digit administrative code."
+                    },
+                    {
+                        "in": "query",
                         "name": "snapshot_id",
                         "schema": {
                             "type": "integer",
@@ -1005,6 +1034,30 @@
                             "maximum": 9223372036854775807
                         },
                         "description": "Catalog snapshot. Defaults to the active snapshot for catalog reads."
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "queued",
+                                "running",
+                                "succeeded",
+                                "failed"
+                            ]
+                        },
+                        "description": "Recorded status of the run's job."
+                    },
+                    {
+                        "in": "query",
+                        "name": "year",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9999
+                        },
+                        "description": "Observation or end year."
                     }
                 ],
                 "tags": [
@@ -1440,19 +1493,12 @@
                         "in": "path",
                         "name": "export_format",
                         "schema": {
-                            "type": "string"
-                        },
-                        "required": true
-                    },
-                    {
-                        "in": "query",
-                        "name": "export_format",
-                        "schema": {
                             "type": "string",
                             "enum": [
                                 "csv",
                                 "geojson",
-                                "report"
+                                "report",
+                                "zip"
                             ]
                         },
                         "description": "Registered private export format.",
@@ -1507,6 +1553,12 @@
                             "text/markdown": {
                                 "schema": {
                                     "type": "string"
+                                }
+                            },
+                            "application/zip": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
                                 }
                             }
                         },
@@ -2153,6 +2205,51 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/AnalysisError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/health": {
+            "get": {
+                "operationId": "workbench_health",
+                "tags": [
+                    "api"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WorkbenchHealth"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
                                 }
                             }
                         },
@@ -6001,6 +6098,10 @@
                     "actor_id": {
                         "type": "integer"
                     },
+                    "trace_id": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
                     "layer": {
                         "type": "string"
                     },
@@ -6040,7 +6141,8 @@
                     "sources",
                     "state",
                     "summary",
-                    "thread_id"
+                    "thread_id",
+                    "trace_id"
                 ]
             },
             "Availability": {
@@ -6361,6 +6463,27 @@
                     }
                 },
                 "required": [
+                    "revision",
+                    "snapshot_id"
+                ]
+            },
+            "CatalogHealth": {
+                "type": "object",
+                "properties": {
+                    "snapshot_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "revision": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "empty": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "empty",
                     "revision",
                     "snapshot_id"
                 ]
@@ -8921,6 +9044,10 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "trace_id": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
                     "kind": {
                         "type": "string"
                     },
@@ -8952,7 +9079,8 @@
                     "result",
                     "stage",
                     "status",
-                    "total"
+                    "total",
+                    "trace_id"
                 ]
             },
             "JobRetryTicket": {
@@ -11166,6 +11294,82 @@
                     "gain",
                     "loss",
                     "start"
+                ]
+            },
+            "WorkbenchHealth": {
+                "type": "object",
+                "properties": {
+                    "trace_id": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "minLength": 32
+                    },
+                    "ready": {
+                        "type": "boolean",
+                        "description": "数据库、目录头、资料路径和 worker 最近活动可读；不代表分析所需资料已齐备。"
+                    },
+                    "database_available": {
+                        "type": "boolean"
+                    },
+                    "catalog": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/CatalogHealth"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "library_storage": {
+                        "enum": [
+                            "available",
+                            "missing",
+                            "unavailable"
+                        ],
+                        "type": "string",
+                        "description": "* `available` - available\n* `missing` - missing\n* `unavailable` - unavailable",
+                        "x-spec-enum-id": "f2bd4cfe94e31989"
+                    },
+                    "worker": {
+                        "$ref": "#/components/schemas/WorkerHealth"
+                    },
+                    "local_model_available": {
+                        "type": "boolean",
+                        "description": "本地模型已在 Ollama /api/tags 登记；不运行推理。"
+                    }
+                },
+                "required": [
+                    "catalog",
+                    "database_available",
+                    "library_storage",
+                    "local_model_available",
+                    "ready",
+                    "trace_id",
+                    "worker"
+                ]
+            },
+            "WorkerHealth": {
+                "type": "object",
+                "properties": {
+                    "state": {
+                        "enum": [
+                            "unseen",
+                            "recent",
+                            "stale",
+                            "unknown"
+                        ],
+                        "type": "string",
+                        "description": "* `unseen` - unseen\n* `recent` - recent\n* `stale` - stale\n* `unknown` - unknown",
+                        "x-spec-enum-id": "4bc8a8b774f9f776"
+                    },
+                    "last_seen_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "last_seen_at",
+                    "state"
                 ]
             },
             "_CoverageHint": {

@@ -334,6 +334,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workbench_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/indicators": {
         parameters: {
             query?: never;
@@ -1206,6 +1222,7 @@ export interface components {
             /** Format: uuid */
             thread_id: string;
             actor_id: number;
+            trace_id: string;
             layer: string;
             action: string;
             state: string;
@@ -1305,6 +1322,11 @@ export interface components {
         CatalogHead: {
             snapshot_id: number;
             revision: number;
+        };
+        CatalogHealth: {
+            snapshot_id: number;
+            revision: number;
+            empty: boolean;
         };
         ChartsRead: {
             /** Format: int64 */
@@ -2031,6 +2053,7 @@ export interface components {
         JobProgress: {
             /** Format: uuid */
             job_id: string;
+            trace_id: string;
             kind: string;
             status: string;
             stage: string;
@@ -2658,6 +2681,35 @@ export interface components {
             loss: number;
             adjacency: number[];
         };
+        WorkbenchHealth: {
+            trace_id: string;
+            /** @description 数据库、目录头、资料路径和 worker 最近活动可读；不代表分析所需资料已齐备。 */
+            ready: boolean;
+            database_available: boolean;
+            catalog: components["schemas"]["CatalogHealth"] | null;
+            /**
+             * @description * `available` - available
+             *     * `missing` - missing
+             *     * `unavailable` - unavailable
+             * @enum {string}
+             */
+            library_storage: "available" | "missing" | "unavailable";
+            worker: components["schemas"]["WorkerHealth"];
+            /** @description 本地模型已在 Ollama /api/tags 登记；不运行推理。 */
+            local_model_available: boolean;
+        };
+        WorkerHealth: {
+            /**
+             * @description * `unseen` - unseen
+             *     * `recent` - recent
+             *     * `stale` - stale
+             *     * `unknown` - unknown
+             * @enum {string}
+             */
+            state: "unseen" | "recent" | "stale" | "unknown";
+            /** Format: date-time */
+            last_seen_at: string | null;
+        };
         _CoverageHint: {
             /** Format: double */
             default: number;
@@ -3112,7 +3164,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 每个事件含 id、event 和 JSON data。data 的 request_id 为 UUID；delta 含 text；action 含 tool、state、可选 approval；result 含 tool、snapshot_id、run_id、data、可选 selection；error 含 code、message；done 含 status。心跳为无 ID 的注释。 */
+            /** @description 每个事件含 id、event 和 JSON data。data 的 request_id 为 UUID；delta 含 text；action 含 tool、state、可选 approval；result 含 tool、snapshot_id、run_id、data、sources、elapsed_ms、可选 selection；error 含 code、message；action、result 和工具 error 可含 role（历史记录可省略）。done 含 status。心跳为无 ID 的注释。 */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3314,12 +3366,22 @@ export interface operations {
     analysis_run_list: {
         parameters: {
             query?: {
-                /** @description Filter the owned runs by analysis kind. */
+                /** @description Boundary edition contained in the selected snapshot. */
+                boundary_edition_id?: number;
+                /** @description Kind of owned analysis run. */
                 kind?: "expansion" | "intensive" | "association";
+                /** @description Exact registered method version. */
+                method_version?: string;
                 /** @description One-based page number. */
                 page?: number;
+                /** @description Six-digit administrative code. */
+                region_code?: string;
                 /** @description Catalog snapshot. Defaults to the active snapshot for catalog reads. */
                 snapshot_id?: number;
+                /** @description Recorded status of the run's job. */
+                status?: "queued" | "running" | "succeeded" | "failed";
+                /** @description Observation or end year. */
+                year?: number;
             };
             header?: never;
             path?: never;
@@ -3624,14 +3686,13 @@ export interface operations {
     };
     analysis_export: {
         parameters: {
-            query: {
-                /** @description Registered private export format. */
-                export_format: "csv" | "geojson" | "report";
+            query?: {
                 format?: "binary" | "json";
             };
             header?: never;
             path: {
-                export_format: string;
+                /** @description Registered private export format. */
+                export_format: "csv" | "geojson" | "report" | "zip";
                 /** @description ID of a run owned by the session user. */
                 run_id: number;
             };
@@ -3648,6 +3709,7 @@ export interface operations {
                     "text/csv": string;
                     "application/geo+json": components["schemas"]["GeoJSONExport"];
                     "text/markdown": string;
+                    "application/zip": string;
                 };
             };
             400: {
@@ -4074,6 +4136,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnalysisError"];
+                };
+            };
+        };
+    };
+    workbench_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkbenchHealth"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };

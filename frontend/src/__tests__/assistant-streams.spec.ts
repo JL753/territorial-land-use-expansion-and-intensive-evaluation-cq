@@ -41,8 +41,37 @@ it('reconnects with the validated Last-Event-ID over GET and keeps a tool error 
     && req.headers.get('Accept') === 'text/event-stream')).toBe(true)
   expect(new URL(requests[0]!.url).searchParams.get('request_id')).toBe(requestId)
   expect(events.map((event) => event.kind)).toEqual(['action', 'result', 'error', 'delta', 'done'])
+  expect(events[0]).not.toHaveProperty('role')
+  expect(events[1]).not.toHaveProperty('role')
   expect(events[3]).toMatchObject({ text: '未找到该期。' })
   expect(events[4]).toMatchObject({ status: 'succeeded' })
+})
+
+it('keeps declared GIS roles on the existing event stream', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => stream(
+    frame(1, 'action', { tool: 'read_result', state: 'running', role: 'evidence' }),
+    frame(2, 'result', { tool: 'read_result', role: 'evidence', snapshot_id: 4, run_id: 17,
+      data: { rows: [] }, sources: { snapshot_id: 4, run_id: 17, role: 'evidence' }, elapsed_ms: 12 }),
+    frame(3, 'error', { tool: 'propose_management', role: 'data', code: 'role_tool_denied', message: '无权调用' }),
+    frame(4, 'done', { status: 'succeeded' }),
+  )))
+  const events: AgentEvent[] = []
+  await expect(readReplyStream(thread, requestId, { signal: new AbortController().signal,
+    onEvent: (event) => events.push(event) })).resolves.toBe('done')
+  expect(events.slice(0, 3)).toMatchObject([{ role: 'evidence' }, { role: 'evidence' }, { role: 'data' }])
+})
+
+it.each([
+  { role: 'unregistered', sourceRole: 'unregistered' },
+  { role: 'evidence', sourceRole: 'spatial' },
+])('does not advance the cursor when a result has unsupported or conflicting roles: $role/$sourceRole', async ({ role, sourceRole }) => {
+  vi.stubGlobal('fetch', vi.fn(async () => stream(frame(1, 'result', { tool: 'read_result', role,
+    snapshot_id: 4, run_id: 17, data: {}, sources: { snapshot_id: 4, run_id: 17, role: sourceRole }, elapsed_ms: 0 }),
+  frame(2, 'done', { status: 'succeeded' }))))
+  const onEvent = vi.fn()
+  await expect(readReplyStream(thread, requestId, { signal: new AbortController().signal, onEvent }))
+    .rejects.toMatchObject({ code: 'invalid_stream_event' })
+  expect(onEvent).not.toHaveBeenCalled()
 })
 
 it('bounds repeated disconnections and does not treat an empty stream as completion', async () => {

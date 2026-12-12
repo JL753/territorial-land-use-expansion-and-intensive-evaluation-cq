@@ -15,6 +15,7 @@ from apps.analysis.models import AnalysisRun
 from apps.analysis.parameters import validate_parameters
 from apps.jobs.models import Job
 from apps.library.models import CatalogSnapshot
+from config.trace import current_trace_id
 
 
 def get_run(owner: AbstractBaseUser, run_id: int) -> AnalysisRun:
@@ -68,7 +69,7 @@ def _enqueue(*, owner: AbstractBaseUser, snapshot: CatalogSnapshot, kind: str, m
              request_id: UUID, request_digest: str) -> AnalysisRun:
     years = parameters.get("years") or [parameters["year"]]
     span = str(years[0]) if len(years) == 1 else f"{years[0]}—{years[-1]}"
-    job = Job.objects.create(owner=owner, kind=f"analysis.{kind}")
+    job = Job.objects.create(owner=owner, kind=f"analysis.{kind}", trace_id=current_trace_id())
     run = AnalysisRun.objects.create(
         owner=owner, snapshot=snapshot, kind=kind, title=f"{TITLES[kind]} · {span} · {len(fixed_inputs['region_codes'])} 县",
         method_version=method_version, parameters=parameters, fixed_inputs=fixed_inputs,

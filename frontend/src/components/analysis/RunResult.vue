@@ -36,7 +36,7 @@ function select(row: ResultRow) { emit('pick', { regionCode: row.region_code, ye
 </template>
 
 <style scoped>
-.method { margin-top: .7rem; padding-top: .6rem; border-top: 1px solid #315364; }
+.method { margin-top: .7rem; padding-top: .6rem; border-top: 1px solid var(--line); }
 .method summary { cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 20rem; overflow: auto; }
 </style>

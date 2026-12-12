@@ -42,6 +42,6 @@ const statusText = { queued: '排队', running: '进行中', succeeded: '已发�
 <style scoped>
 ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; max-height: 27rem; overflow: auto; }
 li button { width: 100%; display: grid; justify-items: start; text-align: start; gap: .28rem; }
-li button[aria-pressed="true"] { border-color: #70c5d1; background: #183b4a; }
-small { color: #acc9da; }
+li button[aria-pressed="true"] { border-color: var(--brand-500); background: var(--surface-selected); font-weight: 650; }
+small { color: var(--text-muted); }
 </style>

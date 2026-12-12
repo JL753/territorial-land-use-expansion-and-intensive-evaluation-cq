@@ -27,6 +27,7 @@ export interface AuditEntry {
   request_id: string
   thread_id: string
   actor_id: number
+  trace_id?: string
   layer: string
   action: string
   state: string

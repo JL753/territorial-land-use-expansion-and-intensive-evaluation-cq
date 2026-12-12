@@ -44,6 +44,6 @@ function sourceUrl(hash: string) {
 <style scoped>
 .evidence-action { margin-top: .8rem; }
 .sources { padding-inline-start: 1.15rem; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 13rem; overflow: auto; background: #081320; padding: .45rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 13rem; overflow: auto; background: var(--surface-field); padding: .45rem; }
 summary { cursor: pointer; }
 </style>

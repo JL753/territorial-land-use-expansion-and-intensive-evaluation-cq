@@ -7,6 +7,26 @@ from .contracts import AgentProblem
 from .tool_scope import ToolResult
 
 
+def _source(run, rows):
+    return {"evidence_keys": list(dict.fromkeys(row["evidence_key"] for row in rows if row.get("evidence_key"))),
+            "method_version": run.method_version, "boundary_edition_id": run.fixed_inputs["boundary"]["id"]}
+
+
+def _selection(run, row):
+    return {"type": "selection", "snapshot_id": run.snapshot_id, "run_id": run.pk,
+            "region_code": row["region_code"], "year": row["year"], "metric": row["metric"]}
+
+
+def read_result(scope, *, year, region_code, metric):
+    run = scope.require_run()
+    scope.region_codes([region_code])
+    result = results.read_rows(run, year=year, region_code=region_code, metric=metric)
+    rows = result["results"][:8]
+    first = next((row for row in rows if row["value"] is not None and row.get("evidence_key")), None)
+    return ToolResult({"rows": rows, "truncated": result["count"] > len(rows)}, sources=_source(run, rows),
+                      selection=_selection(run, first) if first else None)
+
+
 def ranking(scope, *, year, region_code=None, limit=12):
     run = scope.require_run()
     if year not in run.available_years:
@@ -16,15 +36,9 @@ def ranking(scope, *, year, region_code=None, limit=12):
     charts = results.read_charts(run, region_code=region_code)
     rows = [row for row in charts["ranking"] if row["year"] == year and row["value"] is not None]
     selected = rows[:limit]
-    selection = None
-    if selected:
-        first = selected[0]
-        # Only a persisted result, not model text, can become a map selection.
-        selection = {"type": "selection", "snapshot_id": run.snapshot_id, "run_id": run.pk,
-                     "region_code": first["region_code"], "year": first["year"], "metric": first["metric"]}
+    # Only a persisted result, not model text, can become a map selection.
     return ToolResult({"rows": selected, "truncated": len(rows) > limit, "year": year},
-                      sources={"evidence_keys": list(dict.fromkeys(row["evidence_key"] for row in selected))},
-                      selection=selection)
+                      sources=_source(run, selected), selection=_selection(run, selected[0]) if selected else None)
 
 
 def read_report(scope):

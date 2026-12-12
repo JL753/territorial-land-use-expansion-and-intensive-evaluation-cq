@@ -48,7 +48,7 @@ class ProductionShellTests(SimpleTestCase):
             response.close()
 
     def test_exact_application_paths_serve_the_same_public_document(self):
-        for path in ('/', '/map', '/analysis', '/assistant', '/data', '/login'):
+        for path in ('/', '/map', '/analysis', '/assistant', '/data', '/reports', '/login'):
             with self.subTest(path=path):
                 response = self.client.get(f'{path}?view=fixture')
                 self.assertEqual(response.status_code, 200)

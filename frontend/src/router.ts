@@ -20,6 +20,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
       { path: '/map', name: 'map', meta: { layout: 'map' }, component: () => import('./views/MapPage.vue') },
       { path: '/analysis', name: 'analysis', component: () => import('./views/AnalysisRoom.vue') },
       { path: '/assistant', name: 'assistant', component: () => import('./views/AssistantPage.vue') },
+      { path: '/reports', name: 'reports', component: () => import('./views/ReportCenter.vue') },
       { path: '/login', name: 'login', meta: { public: true }, component: () => import('./views/Login.vue') },
     ],
   })

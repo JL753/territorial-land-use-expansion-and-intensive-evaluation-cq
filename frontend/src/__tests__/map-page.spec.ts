@@ -133,6 +133,42 @@ it('drills into a province, keeps one county layer across 2D and table, and pres
   } finally { close() }
 })
 
+it('lets the layer drawer show pinned boundaries without changing the selected metric or reloading data', async () => {
+  stubWebGL()
+  const descriptors = Object.getOwnPropertyDescriptors(HTMLDialogElement.prototype)
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } },
+  })
+  const { page, calls, router, close } = await openMap({ map: () => Response.json(countyMap) }, '/map?run_id=17&snapshot_id=4&region_code=500102')
+  try {
+    await vi.dynamicImportSettled()
+    const latestLayer = () => mocks.cesium.update.at(-1)?.[0] as { features: { properties: { height: number; tooltip: string } }[] }
+    await vi.waitFor(() => expect(latestLayer()?.features).toHaveLength(2))
+    expect(latestLayer().features[1].properties.height).toBeGreaterThan(0)
+    const before = [...calls]
+    await page.get('[data-action="map-layer-drawer"]').trigger('click')
+    const drawer = page.get('dialog[open]')
+    expect(drawer.text()).toContain('边界 #5')
+    expect(drawer.text()).toContain('快照 #4')
+    expect(drawer.text()).toContain('不加载在线底图')
+    await drawer.get('input[name="thematic-layer"]').setValue(false)
+    expect(latestLayer().features[1].properties).toMatchObject({ height: 0, tooltip: expect.stringContaining('0.0009') })
+    expect(page.find('[aria-label="统一指标图例"]').exists()).toBe(false)
+    expect(router.currentRoute.value.query).toMatchObject({ run_id: '17', snapshot_id: '4', metric: 'net_area_km2', region_code: '500102' })
+    expect(calls).toEqual(before)
+    await drawer.get('input[name="thematic-layer"]').setValue(true)
+    expect(latestLayer().features[1].properties.height).toBeGreaterThan(0)
+    expect(page.find('[aria-label="统一指标图例"]').exists()).toBe(true)
+  } finally {
+    close()
+    for (const key of ['showModal', 'close']) {
+      if (descriptors[key]) Object.defineProperty(HTMLDialogElement.prototype, key, descriptors[key])
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, key)
+    }
+  }
+})
+
 it('reports a mismatched map projection and retries into the pinned county layer', async () => {
   stubWebGL()
   let broken = true

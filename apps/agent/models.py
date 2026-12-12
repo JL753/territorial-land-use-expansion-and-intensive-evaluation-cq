@@ -66,6 +66,7 @@ class AgentAudit(models.Model):
     model = models.CharField(max_length=120, blank=True)
     summary = models.CharField(max_length=240, blank=True)
     sources = models.JSONField(default=dict)
+    trace_id = models.CharField(max_length=32, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

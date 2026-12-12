@@ -49,6 +49,7 @@ from apps.library.raster_catalog import candidate_tile, merge_raster_tiles, refs
 from apps.library.rasters import validate_raster
 from apps.library.uploads import library_root
 from apps.ingest.validators import validate_year
+from config.trace import current_trace_id
 
 RULE_VERSION = "library-import-2"
 RETRY_ATTEMPTS = 5  # 并发重复提交：回滚短事务后有界重查
@@ -450,7 +451,7 @@ def queue_import(*, owner, request_id, request_digest, input_digest, upload_ids,
                 base_revision=head.revision, status="queued",
             )
             batch.job = Job.objects.create(
-                kind=job_kind, owner=owner, payload={"batch_id": batch.pk},
+                kind=job_kind, owner=owner, payload={"batch_id": batch.pk}, trace_id=current_trace_id(),
             )
             batch.save(update_fields=["job"])
         ImportRequest.objects.create(
