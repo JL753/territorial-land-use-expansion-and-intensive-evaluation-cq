@@ -41,8 +41,9 @@ const tiles = computed(() => [
 
 const workflow = computed(() => {
   const snapshot = catalog.head
+  const regionCount = coverage.value?.regions
   const hasPanel = panel.data.value?.snapshot_id === snapshot?.snapshot_id
-    && typeof coverage.value?.regions === 'number' && coverage.value.regions > 0
+    && typeof regionCount === 'number' && regionCount > 0
   const runCount = runs.data.value?.count
   const archiveState: FlowState = catalog.problem ? 'error' : snapshot ? 'ready' : 'loading'
   const qualityState: FlowState = !snapshot ? 'pending'
@@ -63,7 +64,7 @@ const workflow = computed(() => {
       : conflicts.problem.value ? '核对状态读取失败，请重试数据中心。'
         : conflictCount.value === undefined ? '冲突计数与当前修订不一致，暂不沿用旧结果。'
           : conflictCount.value > 0 ? `当前修订有 ${number.format(conflictCount.value)} 组待核对竞值。`
-            : hasPanel ? `无待核对组 · 统计面板覆盖 ${number.format(coverage.value?.regions ?? 0)} 县。`
+            : hasPanel ? `无待核对组 · 统计面板覆盖 ${number.format(typeof regionCount === 'number' ? regionCount : 0)} 县。`
               : '当前快照尚无可用县级统计面板。'
   const analysisDetail = runs.loading.value ? '正在读取当前快照的已发布运行。'
     : runs.problem.value ? '运行目录读取失败，请稍后重试。'
