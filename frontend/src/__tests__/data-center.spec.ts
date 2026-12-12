@@ -48,6 +48,10 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
     const fetches = fetchApi.mock.calls.map(([req]) => new URL(req.url))
     expect(fetches.some((url) => url.pathname === '/api/v1/library/catalog' && url.searchParams.get('kind') === 'panel' && url.searchParams.get('snapshot_id') === '2')).toBe(true)
     expect(head.head?.snapshot_id).toBe(3)
+    await view.setProps({ initialSection: 'catalog' })
+    expect(view.get('#library-catalog-title').exists()).toBe(true)
+    await view.setProps({ initialSection: 'invalid' })
+    expect(view.get('ol[aria-label="资料入库流程"]').isVisible()).toBe(true)
     expect(fetches.every((url) => !url.pathname.startsWith('/api/v1/ingest/'))).toBe(true)
   } finally {
     view.unmount()

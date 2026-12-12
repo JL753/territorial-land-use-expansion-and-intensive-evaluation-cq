@@ -88,6 +88,7 @@ it('keeps a single primary nav, reports entry, current location, and real snapsh
     expect(app.get('a[href="#workspace-content"]').text()).toContain('跳到正文')
     expect(app.get('main#workspace-content').text()).toContain('研究视图')
     expect(app.text()).toContain('快照 #7')
+    expect(app.get('a[aria-label="打开 AI 研究助手"]').attributes('href')).toBe('/assistant')
     await router.push('/reports')
     expect(nav.get('a[aria-current="page"]').attributes('href')).toBe('/reports')
   } finally { close() }
