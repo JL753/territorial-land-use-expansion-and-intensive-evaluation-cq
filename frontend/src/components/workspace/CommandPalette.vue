@@ -50,6 +50,7 @@ function moveActive(delta: number) {
 }
 
 function onSearchKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     moveActive(1)
@@ -64,6 +65,7 @@ function onSearchKeydown(event: KeyboardEvent) {
 }
 
 function onGlobalKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.defaultPrevented) return
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     if (open.value) open.value = false
@@ -132,11 +134,12 @@ onScopeDispose(() => window.removeEventListener('keydown', onGlobalKeydown))
 
         <p class="command-caption">页面与研究模块</p>
         <ul id="workspace-command-results" class="command-list" role="listbox" aria-label="搜索结果">
-          <li v-for="(item, index) in filtered" :key="item.path">
+          <li v-for="(item, index) in filtered" :key="item.path" role="presentation">
             <button
               :id="item.id"
               type="button"
               role="option"
+              tabindex="-1"
               :aria-selected="activeIndex === index"
               :class="{ active: activeIndex === index }"
               @mouseenter="activeIndex = index"

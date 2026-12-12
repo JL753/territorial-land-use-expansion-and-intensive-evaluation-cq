@@ -42,6 +42,8 @@ const labels = { expansion: '扩张', intensive: '集约', association: '关联'
         <p v-if="run.artifacts.report" class="research-muted">原始报告记录所用口径、数据覆盖、缺测与排除原因。</p>
         <p v-else class="research-warning">没有登记报告。可打开同一运行核对结果与缺失说明。</p>
         <RouterLink :to="{ name: 'analysis', query: { run_id: run.run_id, snapshot_id: run.snapshot_id } }">打开固定运行与证据</RouterLink>
+        <div class="research-actions report-links"><RouterLink :to="{ path: '/map', query: { run_id: run.run_id, snapshot_id: run.snapshot_id } }">打开固定成果地图</RouterLink>
+          <span class="research-muted">已登记产物：{{ Object.keys(run.artifacts).filter(key => run.artifacts[key]).join(' / ') || '无' }}</span></div>
         <ReportFigures v-if="run.artifacts.charts" :run="run" />
         <p v-else class="research-muted">该运行没有登记图表。</p>
         <RunExports :key="run.run_id" :run="run" />

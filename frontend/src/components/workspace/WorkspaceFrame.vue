@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useCatalogHeadStore } from '../../stores/catalogHead'
 import { useSessionStore } from '../../stores/session'
 import ThemeSwitcher from '../ui/ThemeSwitcher.vue'
@@ -15,6 +15,8 @@ import '../../styles/shell.css'
 defineProps<{ signingOut: boolean; logoutProblem: string }>()
 defineEmits<{ logout: [] }>()
 const route = useRoute()
+const router = useRouter()
+const hasAssistant = computed(() => router.getRoutes().some((item) => item.path === '/assistant'))
 const catalog = useCatalogHeadStore()
 const session = useSessionStore()
 const title = computed(() => workspaceNavigation.find((item) => item.path === route.path)?.title ?? '研究工作区')
@@ -60,6 +62,10 @@ watch(() => route.path, () => toggleNav(false))
       <p v-if="logoutProblem" class="workspace-logout-problem" role="alert">{{ logoutProblem }}</p>
       <main id="workspace-content" ref="main" class="workspace-content" tabindex="-1"><ToastHost /><slot /></main>
     </div>
+    <RouterLink v-if="hasAssistant && route.path !== '/assistant'" to="/assistant" class="workspace-ai-entry" aria-label="打开 AI 研究助手">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="4"/></svg>
+      <span>AI 研究助手</span>
+    </RouterLink>
     <dialog id="workspace-nav-drawer" ref="drawer" class="workspace-drawer" aria-label="研究导航" @close="drawerOpen = false" @click.self="toggleNav(false)">
       <div class="workspace-drawer-inner">
         <UiButton class="workspace-drawer-close" aria-label="关闭研究导航" autofocus @click="toggleNav(false)"><span aria-hidden="true">×</span></UiButton>

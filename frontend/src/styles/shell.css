@@ -78,3 +78,9 @@
   .workspace-actions { gap: .32rem; }
 }
 @media (max-width: 24rem) { .workspace-crumb { display: none; } }
+
+/* Floating entry is navigation only; the assistant retains its existing scope and consent flow. */
+.workspace-ai-entry { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 13; display: inline-flex; align-items: center; gap: .5rem; padding: .7rem .9rem; border-radius: 999px; border: 1px solid var(--brand-500); background: var(--surface-card); color: var(--text-brand); text-decoration: none; box-shadow: var(--shadow-popover); font-size: .82rem; font-weight: 650; }
+.workspace-ai-entry:hover { background: var(--surface-selected); }
+.workspace-content { padding-bottom: 4.5rem; }
+@media (max-width: 44rem) { .workspace-ai-entry { padding: .65rem; } .workspace-ai-entry span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
