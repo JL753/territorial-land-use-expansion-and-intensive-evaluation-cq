@@ -41,6 +41,6 @@ export function useRenderedChart(host: Ref<HTMLElement | null>, option: Ref<Char
   onScopeDispose(() => { observer?.disconnect(); chart?.off('click', click); try { chart?.dispose() } catch { /* canvas may already be gone */ } })
   return {
     rendered,
-    toPng: () => (rendered.value ? chart?.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#0b1725' }) : null),
+    toPng: () => (rendered.value ? chart?.getDataURL({ type: 'png', pixelRatio: 2 }) : null),
   }
 }

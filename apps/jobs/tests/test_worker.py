@@ -260,9 +260,10 @@ class JobApiTests(JobWorkerTestBase):
         body = response.json()
         self.assertEqual(
             set(body.keys()),
-            {"job_id", "kind", "status", "stage", "completed", "total", "error", "result"},
+            {"job_id", "trace_id", "kind", "status", "stage", "completed", "total", "error", "result"},
         )
         self.assertEqual(body["job_id"], str(job.pk))
+        self.assertEqual(body["trace_id"], "")
         self.assertEqual(body["kind"], worker.TEST_KIND)
         self.assertEqual(body["status"], "queued")
         self.assertEqual(body["stage"], "解析中")

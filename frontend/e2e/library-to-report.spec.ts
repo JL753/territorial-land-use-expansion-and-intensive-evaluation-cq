@@ -1,18 +1,72 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import type { ResultRow, Run } from '../src/api/analysis'
 import { assistantJourney } from './assistant-flow'
-import { AGENT, LIB, loginAt, relogin, syntheticFixtures } from './fixtures'
+import { AGENT, API, LIB, loginAt, relogin, syntheticFixtures } from './fixtures'
 import { head, importBadFile, importBaseline, importMixed, rollbackAndReapply, showHead, verifyDuplicate } from './library-flow'
 import { confirmNumbers, reproduce, runResearch, verifyChartUi, verifyEmpty, verifyExports } from './research-flow'
+
+async function verifyHistoricalReport(page: Page, run: Run, net: ResultRow) {
+  const current = await head(page)
+  expect(current.snapshot_id).not.toBe(run.snapshot_id)
+  await page.goto('/reports')
+  await expect(page.getByRole('heading', { name: '报告中心', level: 1 })).toBeVisible()
+  const filters = page.getByRole('form', { name: '报告筛选' })
+  await filters.getByLabel('研究类型').selectOption(run.kind)
+  await filters.getByLabel('快照 ID').fill(String(run.snapshot_id))
+  await filters.getByLabel('方法版本').fill(run.method_version)
+  await filters.getByRole('button', { name: '筛选报告' }).click()
+  const row = page.locator(`[data-report-run="${run.run_id}"]`)
+  await expect(row).toContainText(`快照 #${run.snapshot_id}`)
+  await row.getByRole('button', { name: '查看成果' }).click()
+  const cover = row.locator('[data-report-cover]')
+  await expect(cover).toContainText(run.title)
+  await expect(cover).toContainText(run.method_version)
+  await expect(cover).toContainText(`快照 #${run.snapshot_id}`)
+  await row.getByRole('button', { name: '展开结果图表' }).click()
+  await row.getByLabel('图表区县').selectOption(net.region_code)
+  const figure = row.getByRole('figure', { name: /趋势折线/ })
+  await expect(figure.getByRole('button', { name: '下载图表 PNG' })).toBeEnabled()
+  await figure.getByText('图表表格视图', { exact: true }).click()
+  const twin = figure.getByRole('table', { name: '趋势表格视图' })
+  await expect(twin.getByRole('cell', { name: net.region_code, exact: true })).toBeVisible()
+  const printed = await twin.locator('tbody td').nth(2).innerText()
+  expect(printed).toContain(net.unit)
+  expect(Number.parseFloat(printed)).toBeCloseTo(Number(net.value), 12)
+  const mapHref = await row.getByRole('link', { name: '在专题地图打开当前选择' }).getAttribute('href')
+  const map = new URL(mapHref ?? '', page.url())
+  expect(map.pathname).toBe('/map')
+  expect(Object.fromEntries(map.searchParams)).toMatchObject({ run_id: String(run.run_id), snapshot_id: String(run.snapshot_id),
+    region_code: net.region_code, metric: net.metric, year: String(net.year) })
+  await row.getByRole('button', { name: '预览报告' }).click()
+  const preview = row.locator('pre[aria-label="原始报告文本"]')
+  await expect(preview).toContainText(`输入快照：${run.snapshot_id}`)
+  await expect(preview).toContainText(run.method_version)
+  const [zip] = await Promise.all([page.waitForEvent('download'), row.getByRole('link', { name: '下载 ZIP' }).click()])
+  expect(await zip.failure()).toBeNull()
+  expect(zip.suggestedFilename()).toMatch(/\.zip$/)
+  expect(readFileSync(await zip.path()).subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 3, 4]))
+  await row.getByRole('link', { name: '打开固定运行与证据' }).click()
+  await expect(page).toHaveURL((url) => url.pathname === '/analysis' && url.searchParams.get('run_id') === String(run.run_id)
+    && url.searchParams.get('snapshot_id') === String(run.snapshot_id))
+}
 
 // This intentionally starts with a real browser navigation, not a localStorage/session mock.
 test('资料页要求真实 Django 会话；空目录不能启动专题；写接口要求 CSRF', async ({ page, request }) => {
   expect((await request.get(`${LIB}/current`)).status()).toBe(401)
   expect((await request.get(`${AGENT}/status`)).status()).toBe(401)
+  expect((await request.get(`${API}/health`)).status()).toBe(401)
   await loginAt(page)
-  await expect(page.getByRole('heading', { name: '数据接入中心', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '数据中心', level: 1 })).toBeVisible()
   const initial = await head(page)
   expect(initial).toMatchObject({ snapshot_id: expect.any(Number), revision: 0 })
   await showHead(page, initial)
+  await page.getByRole('button', { name: '服务状态', exact: true }).click()
+  const health = page.getByRole('dialog', { name: '服务状态' })
+  await expect(health).toContainText('尚无资料')
+  await expect(health).toContainText('有近期心跳')
+  await expect(health).toContainText('模型已登记')
+  await health.getByRole('button', { name: '关闭', exact: true }).click()
   await verifyEmpty(page, initial.snapshot_id)
   expect((await page.request.post(`${AGENT}/threads`, { data: { title: 'x' } })).status()).toBe(403)
 })
@@ -35,6 +89,7 @@ test('合成原件从入库、增量快照、科研、AI 到回滚与复算', as
   await test.step('图表真实渲染、表格视图、区县联动与地图模式', () => verifyChartUi(page, files, runs))
   await test.step('AI 工作台真实工具链、SSE 重放、引文与受控模型失联', () => assistantJourney(page, files, runs))
   await test.step('回滚资料后同一输入须明确重新采用', () => rollbackAndReapply(page, files, edition, mixed, baseline.snapshot_id))
+  await test.step('目录更新后报告仍展示旧快照封面和图表，可预览并下载 ZIP', () => verifyHistoricalReport(page, runs.expansion, net))
   await test.step('退出并重新登录后按原快照复算结果不变', async () => {
     await relogin(page, '/analysis')
     await reproduce(page, runs.expansion, 'net_area_km2')

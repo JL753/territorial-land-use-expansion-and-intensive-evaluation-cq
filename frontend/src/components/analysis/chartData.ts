@@ -11,8 +11,8 @@ export function rankedRows(rows: ResultRow[], year: number | null): ResultRow[] 
     .sort((a, b) => (a.value ?? 0) - (b.value ?? 0))
 }
 
-export function sensitivityExtent(rankRanges: RankRange[] | null, countyCount: number): number {
-  return rankRanges?.reduce((top, item) => Math.max(top, item.max_rank), 1) ?? Math.max(1, countyCount)
+export function sensitivityExtent(rankRanges: RankRange[] | null): number {
+  return rankRanges?.reduce((top, item) => Math.max(top, item.max_rank - item.min_rank + 1), 1) ?? 1
 }
 
 export function transitionTotals(transitions: Transition[]): TransitionTotal[] {
@@ -24,18 +24,6 @@ export function transitionTotals(transitions: Transition[]): TransitionTotal[] {
     else totals.set(key, { from_label: row.from_label, to_label: row.to_label, area_km2: row.area_km2 })
   }
   return [...totals.values()].sort((a, b) => b.area_km2 - a.area_km2)
-}
-
-export function foldedClasses(totals: TransitionTotal[], limit = 8): { label: string; classes: string[] }[] {
-  const byLabel = new Map<string, number>()
-  for (const row of totals) byLabel.set(row.to_label, (byLabel.get(row.to_label) ?? 0) + row.area_km2)
-  const sorted = [...byLabel].sort((a, b) => b[1] - a[1])
-  const kept = sorted.slice(0, limit - 1).map(([label]) => label)
-  const keptSet = new Set(kept)
-  const classes = kept
-  if (sorted.length >= limit) classes.push('其他')
-  return classes.map((label) => ({ label, classes: label === '其他'
-    ? sorted.filter(([name]) => !keptSet.has(name)).map(([name]) => name) : [label] }))
 }
 
 export function zeroInclusiveDomain(min: number, max: number, pad = 1.06): [number, number] {

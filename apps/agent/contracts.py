@@ -4,6 +4,7 @@ from hashlib import sha256
 from uuid import UUID
 
 from apps.api.errors import json_error
+from config.trace import current_trace_id
 
 
 class AgentProblem(Exception):
@@ -44,6 +45,6 @@ def digest(value):
 def record_audit(entry, layer, action, state, *, elapsed_ms=0, model="", summary="", sources=None):
     return entry.audit.create(
         actor_id=entry.thread.owner_id, layer=layer, action=action, state=state,
-        elapsed_ms=elapsed_ms, model=model[:120], summary=summary[:240],
+        elapsed_ms=elapsed_ms, model=model[:120], summary=summary[:240], trace_id=current_trace_id(),
         sources={"snapshot_id": entry.snapshot_id, "run_id": entry.run_id, **(sources or {})},
     )

@@ -3,7 +3,7 @@ import { analysisApi, type MapFilters, type MapPage, type Metric, type RegionsPa
 import type { ResultSelection } from '../../stores/selection'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
 import { periodLabel, resultNumber } from '../analysis/resultText'
-import { emptyLayer, type AtlasFeature, type AtlasLayer } from './atlas'
+import { atlasBoundaryFill, emptyLayer, type AtlasFeature, type AtlasLayer } from './atlas'
 import { metricStyle } from './metricStyle'
 
 async function collectPages<P extends { next: number | null }>(load: (page: number) => Promise<P>, signal: AbortSignal): Promise<P[]> {
@@ -85,7 +85,7 @@ export function useAtlasLayers(run: Ref<Run | null>, focus: () => ResultSelectio
         height: style.height, selected: p.region_code === selected,
         tooltip: `${p.name} · ${p.region_code}\n${periodLabel(p.year, p.start_year)} · ${resultNumber(p.value)}${p.value === null ? '' : ` ${p.unit}`}` } }
     }) : outlines.value.map((item) => ({ ...item, properties: { region_code: item.properties.region_code, name: item.properties.name,
-      level: item.properties.level, fill: '#173b4f', height: 0, selected: false, tooltip: `${item.properties.name} · 点击查看所属区县` } }))
+      level: item.properties.level, fill: atlasBoundaryFill, height: 0, selected: false, tooltip: `${item.properties.name} · 点击查看所属区县` } }))
     return features.length ? { type: 'FeatureCollection', features } : emptyLayer
   })
   const loading = computed(() => provinceQuery.loading.value || cityQuery.loading.value || countyQuery.loading.value)

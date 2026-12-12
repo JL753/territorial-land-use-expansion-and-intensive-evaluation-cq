@@ -3,11 +3,12 @@ import { computed, onScopeDispose, shallowRef, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { isDigest, type ReplyScope } from '../../api/agent'
 import { analysisApi } from '../../api/analysis'
+import { gisRoleLabels } from '../../api/gisRoles'
 import { errorMessage } from '../../api/http'
 import { libraryApi } from '../../api/library'
 import type { ResultEvent } from '../../api/streams'
 import { selectionQuery, useSelectionStore } from '../../stores/selection'
-import { panelPointers, pinnedTo, verifyCitation, verifyPanel, verifyReport, type InputSource } from './citations'
+import { canVerifyOnMap, isEvidenceProof, panelPointers, pinnedTo, verifyCitation, verifyPanel, verifyReport, type InputSource } from './citations'
 import AssistantText from './AssistantText.vue'
 
 const props = defineProps<{ result: ResultEvent; scope: ReplyScope }>()
@@ -21,8 +22,8 @@ const fact = ref<number | null>(panel.value[0]?.fact_id ?? null)
 const busy = ref(false)
 const problem = ref('')
 const inScope = computed(() => pinnedTo(props.result, props.scope))
-const mapCandidate = computed(() => props.result.selection && inScope.value && props.result.selection.snapshot_id === props.scope.snapshot_id
-  && props.result.selection.run_id === props.scope.run_id)
+const mapCandidate = computed(() => canVerifyOnMap(props.result, props.scope))
+const proof = computed(() => isEvidenceProof(props.result, props.scope))
 let controller: AbortController | undefined
 onScopeDispose(() => controller?.abort())
 
@@ -60,8 +61,11 @@ async function openMap() {
 
 <template>
   <div class="assistant-citation">
-    <p class="assistant-mono">快照 #{{ result.snapshotId }}{{ result.runId === null ? '' : ` · 运行 #${result.runId}` }} · {{ result.elapsedMs }} ms</p>
-    <details><summary>工具结果与来源标识</summary><pre>{{ JSON.stringify({ result: result.data, sources: result.sources }, null, 2) }}</pre></details>
+    <p class="assistant-mono">
+      <strong v-if="result.role">{{ gisRoleLabels[result.role] }} · </strong>快照 #{{ result.snapshotId }}{{ result.runId === null ? '' : ` · 运行 #${result.runId}` }} · {{ result.elapsedMs }} ms
+    </p>
+    <p v-if="typeof result.sources.method_version === 'string'" class="assistant-muted">方法 {{ result.sources.method_version }}<template v-if="typeof result.sources.boundary_edition_id === 'number'"> · 边界 #{{ result.sources.boundary_edition_id }}</template></p>
+    <details><summary>{{ proof ? '已核验的结果行与来源标识' : '工具结果与来源标识' }}</summary><pre>{{ JSON.stringify({ result: result.data, sources: result.sources }, null, 2) }}</pre></details>
     <div v-if="mapCandidate" class="assistant-controls">
       <button type="button" data-action="verify-citation" :disabled="busy || citation !== null" @click="inspect('selection')">核对来源</button>
       <button v-if="citation" type="button" data-action="open-map" class="assistant-primary" @click="openMap">上墙到地图</button>
@@ -84,6 +88,7 @@ async function openMap() {
     <p v-if="problem" class="assistant-warning" role="alert">{{ problem }}</p>
     <div v-if="sources" data-testid="assistant-citation-sources">
       <p v-if="citation" class="assistant-mono">{{ citation.focus.regionCode ?? '运行范围' }} · {{ citation.focus.year }} · {{ citation.focus.metric }} · {{ citation.evidence.method_version }}</p>
+      <p v-if="citation" class="assistant-mono">证据 {{ citation.evidence.evidence_key }}</p>
       <p v-if="!sources.length" class="assistant-muted">该结果没有登记原件。</p>
       <ol v-else>
         <li v-for="(source, index) in sources" :key="index">

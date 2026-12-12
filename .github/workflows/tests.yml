@@ -71,16 +71,25 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: npm run test:e2e
+      - name: Research journeys, workspace screenshots and accessibility
+        id: workspace_e2e
+        run: npm run test:e2e
         working-directory: frontend
       # 生产壳断言与离线用例使用同一次构建产物，产物和临时库都不进 Git。
       - run: npm run build
         working-directory: frontend
-      - run: npm run test:e2e -- --production offline.spec.ts
+      - id: offline_e2e
+        run: npm run test:e2e -- --production offline.spec.ts
         working-directory: frontend
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() && steps.workspace_e2e.outputs.report-dir != '' }}
         with:
-          name: playwright-traces
-          path: frontend/test-results/
+          name: workspace-visual-and-axe-results
+          path: ${{ steps.workspace_e2e.outputs.report-dir }}/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() && steps.offline_e2e.outputs.report-dir != '' }}
+        with:
+          name: offline-playwright-traces
+          path: ${{ steps.offline_e2e.outputs.report-dir }}/
           retention-days: 7

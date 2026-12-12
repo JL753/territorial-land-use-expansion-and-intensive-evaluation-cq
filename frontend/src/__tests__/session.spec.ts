@@ -90,8 +90,8 @@ describe('会话和导航', () => {
     expect(router.currentRoute.value.fullPath).toBe('/map?year=2022')
     expect(app.text()).toContain('快照 #7')
     expect(JSON.stringify(state.state.value)).not.toContain('fixture-password')
-    expect(app.get('nav').findAll('a').map((link) => link.text())).toEqual([
-      '指挥中心', '三维专题地图', '数据分析室', 'AI 工作台', '数据接入中心',
+    expect(app.get('nav[aria-label="工作区"]').findAll('a').map((link) => link.attributes('href'))).toEqual([
+      '/', '/map', '/analysis', '/data', '/assistant', '/reports',
     ])
     await app.get('button[aria-label="退出登录"]').trigger('click')
     await flushPromises()

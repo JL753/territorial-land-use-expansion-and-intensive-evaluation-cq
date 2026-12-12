@@ -29,6 +29,7 @@ class Job(models.Model):
     result = models.JSONField(null=True, blank=True)
     lease_token = models.UUIDField(null=True, blank=True)
     lease_until = models.DateTimeField(null=True, blank=True)
+    trace_id = models.CharField(max_length=32, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -36,6 +37,13 @@ class Job(models.Model):
 
     def __str__(self):
         return f"{self.kind}({self.pk})"
+
+
+class WorkerHeartbeat(models.Model):
+    """Singleton latest observed iteration or successful lease renewal (pk=1)."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    seen_at = models.DateTimeField()
 
 
 class JobCheckpoint(models.Model):

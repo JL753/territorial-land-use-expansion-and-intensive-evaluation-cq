@@ -82,7 +82,7 @@ function rerunActive() {
 </template>
 
 <style scoped>
-.repro { border-top: 1px solid #315364; margin-top: .85rem; padding-top: .3rem; }
-.repro-target { border-left: 2px solid #5b8c9d; padding-left: .7rem; }
+.repro { border-top: 1px solid var(--line); margin-top: .85rem; padding-top: .3rem; }
+.repro-target { border-left: 2px solid var(--brand-500); padding-left: .7rem; }
 .repro-target button { margin-top: .45rem; }
 </style>

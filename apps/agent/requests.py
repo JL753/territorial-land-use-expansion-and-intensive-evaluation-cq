@@ -2,6 +2,7 @@ from django.db import IntegrityError, transaction
 
 from apps.jobs.models import Job
 from apps.library.models import CatalogHead, CatalogSnapshot
+from config.trace import current_trace_id
 
 from .contracts import AgentProblem, digest
 from .gateway import cloud_config
@@ -62,9 +63,8 @@ def queue_reply(thread, session_key, validated):
         with transaction.atomic():
             # Write first: SQLite serializes writers and the unique request constraint
             # rolls back the entire losing transaction (including its job/message).
-            job = Job.objects.create(owner_id=thread.owner_id, kind="agent.reply", payload={
-                "thread_id": str(thread.pk), "request_id": str(request_id),
-            })
+            job = Job.objects.create(owner_id=thread.owner_id, kind="agent.reply", trace_id=current_trace_id(),
+                                     payload={"thread_id": str(thread.pk), "request_id": str(request_id)})
             entry = candidates.create(
                 thread=thread, request_id=request_id, request_digest=request_digest,
                 job=job, snapshot_id=snapshot_id, run_id=run_id, provider=validated["provider"],

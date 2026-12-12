@@ -5,6 +5,7 @@ class JobProgressSerializer(serializers.Serializer):
     """总计划进度对象；total 为空表示分母未知，界面显示阶段而不造百分比。"""
 
     job_id = serializers.UUIDField(source="id")
+    trace_id = serializers.CharField(allow_blank=True, max_length=32)
     kind = serializers.CharField()
     status = serializers.CharField()
     stage = serializers.CharField(allow_blank=True)

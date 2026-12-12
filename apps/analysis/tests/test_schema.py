@@ -81,6 +81,7 @@ class AnalysisSchemaTests(SimpleTestCase):
             "regions": {"snapshot_id", "boundary_edition_id", "level", "parent", "page"},
             "observations": {"snapshot_id", "boundary_edition_id", "year", "region_code", "indicator", "page"},
             "indicators": {"snapshot_id", "boundary_edition_id", "year", "region_code", "indicator", "page"},
+            "analysis/runs": {"kind", "snapshot_id", "status", "boundary_edition_id", "year", "region_code", "method_version", "page"},
             f"{prefix}/map": {"year", "metric", "parent", "page"},
             f"{prefix}/rows": {"year", "metric", "region_code", "page"},
             f"{prefix}/evidence": {"evidence_key"},
@@ -97,8 +98,16 @@ class AnalysisSchemaTests(SimpleTestCase):
         self.assertTrue(fields["start_year"]["nullable"])
         self.assertTrue(fields["value"]["nullable"])
         exports = self.operation(f"{prefix}/export/{{export_format}}")
-        self.assertEqual(set(exports["responses"]["200"]["content"]), {"text/csv", "text/markdown", "application/geo+json"})
-        self.assertEqual(self.response(exports, media_type="text/csv")["format"], "binary")
+        self.assertEqual(set(exports["responses"]["200"]["content"]),
+                         {"text/csv", "text/markdown", "application/geo+json", "application/zip"})
+        for media_type in ("text/csv", "application/zip"):
+            self.assertEqual(self.response(exports, media_type=media_type)["format"], "binary")
+        formats = [parameter for parameter in exports["parameters"] if parameter["name"] == "export_format"]
+        self.assertEqual(len(formats), 1)
+        [export_format] = formats
+        self.assertEqual(export_format["in"], "path")
+        self.assertTrue(export_format["required"])
+        self.assertEqual(set(export_format["schema"]["enum"]), {"csv", "geojson", "report", "zip"})
         self.assert_fields(self.response(exports, media_type="application/geo+json"), "type", "features", "run_id", "snapshot_id", "method_version")
         for status in ("401", "403", "404", "409"):
             self.assert_fields(self.response(exports, status), "code", "message", "fields")

@@ -72,6 +72,7 @@ class AuditRead(serializers.Serializer):
     request_id = serializers.UUIDField(source="request.request_id")
     thread_id = serializers.UUIDField(source="request.thread_id")
     actor_id = serializers.IntegerField()
+    trace_id = serializers.CharField(allow_blank=True, max_length=32)
     layer = serializers.CharField()
     action = serializers.CharField()
     state = serializers.CharField()

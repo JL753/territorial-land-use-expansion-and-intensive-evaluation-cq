@@ -91,7 +91,11 @@ export interface SchemeInput { name: string; kind: RunKind; parameters: RunParam
 export interface Scheme extends SchemeInput { id: number; version: number }
 export type ReplacementRuns = Partial<Record<'area_run_id' | 'expansion_run_id' | 'intensive_run_id', number>>
 export type ExportFormat = 'csv' | 'geojson' | 'report' | 'zip'
-export interface RunReceipt { run_id: number; job_id: string }
+export type RunReceipt = { run_id: number; job_id: string }
+export interface RunListFilters {
+  kind?: RunKind; snapshot_id?: number; status?: RunStatus; page?: number
+  boundary_edition_id?: number; year?: number; region_code?: string; method_version?: string
+}
 export type RowFilters = { year?: number; metric?: string; region_code?: string; page?: number }
 export type RegionLevel = 'province' | 'city' | 'county'
 export type RegionShape = Polygon | MultiPolygon
@@ -137,8 +141,8 @@ export const analysisApi = {
   templates: (signal?: AbortSignal) => requestJson<{ results: Template[] }>('/analysis/templates', { signal }),
   availability: (snapshotId: number, signal?: AbortSignal) =>
     requestJson<Availability>(`/analysis/availability${apiQuery({ snapshot_id: snapshotId })}`, { signal }),
-  list: (filters: { kind?: RunKind; snapshot_id?: number; page?: number } = {}, signal?: AbortSignal) =>
-    requestJson<Page<Run>>(`${runs}${apiQuery(filters)}`, { signal }),
+  list: (filters: RunListFilters = {}, signal?: AbortSignal) =>
+    requestJson<Page<Run>>(`${runs}${apiQuery({ ...filters })}`, { signal }),
   run: (runId: number, signal?: AbortSignal) => requestJson<Run>(`${runs}/${runId}`, { signal }),
   rows: (runId: number, filters: RowFilters, signal?: AbortSignal) =>
     requestJson<Page<ResultRow>>(`${runs}/${runId}/rows${apiQuery(filters)}`, { signal }),

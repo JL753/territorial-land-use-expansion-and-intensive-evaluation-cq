@@ -15,10 +15,10 @@ const marks = computed(() => legendMarks(props.metric))
 </template>
 
 <style scoped>
-.map-legend { display: grid; gap: .4rem; padding: .65rem; border-top: 1px solid #315364; }
+.map-legend { display: grid; gap: .4rem; padding: .65rem; border-top: 1px solid var(--line); }
 p, ul { margin: 0; }
 p span { margin-left: .35rem; }
 ul { display: flex; flex-wrap: wrap; gap: .35rem .9rem; padding: 0; list-style: none; }
 li { display: inline-flex; gap: .35rem; align-items: center; font-variant-numeric: tabular-nums; }
-.swatch { width: .95rem; height: .7rem; outline: 1px solid #7192a1; }
+.swatch { width: .95rem; height: .7rem; outline: 1px solid var(--line-strong); }
 </style>

@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { libraryApi, type Inspection } from '../api/library'
 import * as uploads from '../api/uploadFile'
 import UploadPanel from '../components/library/UploadPanel.vue'
+import { useToastStore } from '../stores/toasts'
 
 const ready = '00000000-0000-4000-8000-000000000001'
 const pending = '00000000-0000-4000-8000-000000000002'
@@ -36,6 +37,7 @@ it('同次选择中缺少声明的原件留待核对，不阻止独立且声明�
     expect(Object.keys(manifest.declarations)).toEqual([ready])
     expect(manifest.declarations[ready]).toMatchObject({ kind: 'boundary', edition_label: '合成区划版' })
     expect(page.emitted('queued')).toEqual([[{ batch_id: 23, job_id: null }]])
+    expect(useToastStore(pinia).notice).toMatchObject({ tone: 'success', text: expect.stringContaining('已受理批次 #23') })
     expect(page.text()).toContain(unknown.name)
   } finally {
     page.unmount()

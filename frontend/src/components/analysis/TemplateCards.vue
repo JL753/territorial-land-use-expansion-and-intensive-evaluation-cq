@@ -20,6 +20,6 @@ defineEmits<{ select: [kind: RunKind] }>()
 <style scoped>
 .template-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .65rem; }
 .template-list button { display: grid; text-align: start; gap: .35rem; padding: .75rem 1rem; border-left-width: 3px; }
-.template-list button[aria-pressed="true"] { border-color: #6bccdc; background: #163543; }
-small, .ordinal { font: .76rem Consolas, monospace; color: #a4c5d5; }
+.template-list button[aria-pressed="true"] { border-color: var(--brand-500); background: var(--surface-selected); }
+small, .ordinal { font: .76rem var(--font-mono); color: var(--text-muted); }
 </style>

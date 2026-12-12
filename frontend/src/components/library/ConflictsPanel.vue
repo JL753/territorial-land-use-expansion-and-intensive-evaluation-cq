@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onScopeDispose, ref } from 'vue'
+import { nextTick, onScopeDispose, ref, watch } from 'vue'
 import { ApiError, errorMessage } from '../../api/http'
-import { libraryApi, type Conflict } from '../../api/library'
+import { libraryApi, type Candidate, type Conflict } from '../../api/library'
+import UiButton from '../ui/UiButton.vue'
+import UiDialog from '../ui/UiDialog.vue'
 import { useLibraryPage } from './useLibraryPage'
 import EvidenceDetails from './EvidenceDetails.vue'
 import PageControls from './PageControls.vue'
@@ -12,40 +14,56 @@ const { data, page, busy, problem, refresh } = useLibraryPage((page, signal) => 
   void props.epoch
   return libraryApi.conflicts(page, signal)
 })
-const selected = ref<{ conflict: number; fact: number } | null>(null)
+const selected = ref<{ item: Conflict; candidate: Candidate; revision: number } | null>(null)
+const heading = ref<HTMLElement>()
+const reviewing = ref(false)
 const reason = ref('')
 const saving = ref(false)
 const notice = ref('')
 const failed = ref(false)
 const lifetime = new AbortController()
 onScopeDispose(() => lifetime.abort())
+watch(reviewing, (open) => { if (!open) { selected.value = null; reason.value = '' } })
 
-function choose(conflict: number, fact: number) {
-  selected.value = { conflict, fact }; reason.value = ''; notice.value = ''
+function choose(item: Conflict, candidate: Candidate) {
+  if (!data.value || !item.applicable || saving.value || candidate.value_text === null) return
+  selected.value = { item, candidate, revision: data.value.revision }
+  reason.value = ''; notice.value = ''; failed.value = false
+  reviewing.value = true
 }
 
-async function resolve(item: Conflict, decision: 'accept' | 'exclude') {
-  if (!data.value || !item.applicable || !reason.value.trim() || selected.value?.conflict !== item.conflict_id || saving.value) return
+async function updateAfterDecision() {
+  reviewing.value = false
+  emit('changed')
+  refresh()
+  await nextTick()
+  heading.value?.focus()
+}
+
+async function resolve(decision: 'accept' | 'exclude') {
+  const review = selected.value
+  if (!review || !reason.value.trim() || saving.value) return
+  if (data.value?.revision !== review.revision) {
+    failed.value = true
+    notice.value = '比较依据已更新，请重新选择；不会自动重提。'
+    await updateAfterDecision()
+    return
+  }
   saving.value = true; notice.value = ''; failed.value = false
   try {
-    await libraryApi.resolve(item.conflict_id, { decision, candidate_id: selected.value.fact,
-      reason: reason.value.trim(), expected_revision: data.value.revision,
+    await libraryApi.resolve(review.item.conflict_id, { decision, candidate_id: review.candidate.fact_id,
+      reason: reason.value.trim(), expected_revision: review.revision,
     }, lifetime.signal)
-    selected.value = null
-    reason.value = ''
-    emit('changed')
-    refresh()
+    if (lifetime.signal.aborted) return
     notice.value = decision === 'accept' ? '已采用候选并发布新快照；历史值仍可查。' : '已记录排除理由，当前选值未改变。'
+    await updateAfterDecision()
   } catch (error) {
     if (lifetime.signal.aborted) return
     failed.value = true
     notice.value = errorMessage(error)
     if (error instanceof ApiError && error.status === 409) {
       notice.value += ' 已刷新比较依据；请重新选择，不会自动重提。'
-      selected.value = null
-      reason.value = ''
-      emit('changed')
-      refresh()
+      await updateAfterDecision()
     }
   } finally { saving.value = false }
 }
@@ -53,11 +71,11 @@ async function resolve(item: Conflict, decision: 'accept' | 'exclude') {
 
 <template>
   <section aria-labelledby="conflicts-title">
-    <h2 id="conflicts-title">候选值核对</h2>
-    <p class="muted">采用或排除前请核对统计范围与原件；写入绑定下方修订，不修改旧快照。</p>
-    <p v-if="notice" :role="failed ? 'alert' : 'status'" :class="{ 'library-warning': failed }">{{ notice }}</p>
+    <h2 id="conflicts-title" ref="heading" tabindex="-1">候选值核对</h2>
+    <p class="muted">采用或排除前请核对统计范围与原件；写入绑定所选修订，不修改旧快照。</p>
+    <p v-if="notice && !reviewing" :role="failed ? 'alert' : 'status'" :class="{ 'library-warning': failed }">{{ notice }}</p>
     <p v-if="busy" role="status">正在读取核对队列…</p>
-    <p v-else-if="problem" role="alert" class="library-warning">{{ problem }} <button @click="refresh">重试</button></p>
+    <p v-else-if="problem" role="alert" class="library-warning">{{ problem }} <button type="button" @click="refresh">重试</button></p>
     <template v-else-if="data">
       <p class="library-tag">快照 #{{ data.snapshot_id }} · 修订 {{ data.revision }}</p>
       <p v-if="!data.results.length" class="muted">没有待处理的竞值记录；缺口径等问题在批次记录中。</p>
@@ -69,18 +87,25 @@ async function resolve(item: Conflict, decision: 'accept' | 'exclude') {
           <article v-for="candidate in item.candidates" :key="candidate.fact_id">
             <h3>候选 · {{ candidate.value_text ?? '无法读取' }} {{ item.unit }}</h3>
             <EvidenceDetails :items="candidate.evidence" />
-            <button type="button" :disabled="!item.applicable || saving || candidate.value_text === null" @click="choose(item.conflict_id, candidate.fact_id)">核对这条候选</button>
+            <button type="button" :disabled="!item.applicable || saving || candidate.value_text === null" @click="choose(item, candidate)">核对这条候选</button>
           </article>
         </div>
-        <fieldset v-if="selected?.conflict === item.conflict_id" :disabled="saving">
-          <legend>候选事实 #{{ selected.fact }}</legend>
-          <label>核对理由<input v-model="reason" maxlength="255" placeholder="记录原件位置和取舍原因"></label>
-          <div class="library-actions"><button type="button" class="primary" :disabled="!reason.trim()" @click="resolve(item, 'accept')">采用修订值</button>
-            <button type="button" :disabled="!reason.trim()" @click="resolve(item, 'exclude')">排除并保留证据</button>
-          </div>
-        </fieldset>
       </details>
       <PageControls v-model:page="page" :count="data.count" :next="data.next" />
     </template>
+    <UiDialog v-model="reviewing" title="核对统计候选值" :locked="saving">
+      <template v-if="selected">
+        <p class="library-tag">候选事实 #{{ selected.candidate.fact_id }} · 修订 {{ selected.revision }}</p>
+        <p>{{ selected.item.region_code }} · {{ selected.item.year }} 年 · {{ selected.item.indicator_key }}</p>
+        <p>当前值：{{ selected.item.current?.value_text ?? '未选定' }}；候选值：{{ selected.candidate.value_text }} {{ selected.item.unit }}</p>
+        <EvidenceDetails :items="selected.candidate.evidence" />
+        <label class="library-fields">核对理由<input v-model="reason" :disabled="saving" maxlength="255" placeholder="记录原件位置和取舍原因"></label>
+        <p v-if="notice && failed" role="alert" class="library-warning">{{ notice }}</p>
+        <div class="library-actions">
+          <UiButton variant="primary" data-decision="accept" :disabled="!reason.trim()" :loading="saving" @click="resolve('accept')">采用修订值</UiButton>
+          <UiButton data-decision="exclude" :disabled="!reason.trim() || saving" @click="resolve('exclude')">排除并保留证据</UiButton>
+        </div>
+      </template>
+    </UiDialog>
   </section>
 </template>

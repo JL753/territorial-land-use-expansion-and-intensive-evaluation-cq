@@ -96,8 +96,8 @@ class EventStreamView(APIView):
                          description="本请求已接收的最后一个事件编号（缺省从头读取）。"),
     ], responses={(200, "text/event-stream"): OpenApiResponse(OpenApiTypes.STR, description=(
         "每个事件含 id、event 和 JSON data。data 的 request_id 为 UUID；"
-        "delta 含 text；action 含 tool、state、可选 approval；result 含 tool、snapshot_id、run_id、data、可选 selection；"
-        "error 含 code、message；done 含 status。心跳为无 ID 的注释。"
+        "delta 含 text；action 含 tool、state、可选 approval；result 含 tool、snapshot_id、run_id、data、sources、elapsed_ms、可选 selection；"
+        "error 含 code、message；action、result 和工具 error 可含 role（历史记录可省略）。done 含 status。心跳为无 ID 的注释。"
     )), 204: None, **AUTH_ERROR, 400: schema.AgentErrorRead, 404: schema.AgentErrorRead})
     @handle_problem
     def get(self, request, thread_id):

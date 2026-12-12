@@ -7,5 +7,5 @@ const session = useSessionStore()
 
 <template>
   <AssistantWorkbench v-if="session.authenticated" />
-  <p v-else role="status">请登录后使用 AI 工作台。</p>
+  <p v-else role="status">请登录后使用 AI 研究助手。</p>
 </template>

@@ -36,7 +36,7 @@ async function uiRun(page: Page, action: Locator = submit(page), path = RUNS) {
 
 export async function verifyEmpty(page: Page, snapshot: number) {
   await page.goto('/analysis')
-  await expect(page.getByRole('heading', { name: '数据分析室' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '分析实验室', level: 1 })).toBeVisible()
   const availability = await json<Availability>(await page.request.get(`${API}/analysis/availability`, { params: { snapshot_id: snapshot } }))
   expect(availability.templates).toHaveLength(3)
   expect(availability.templates.every((item) => !item.available && item.reasons.length > 0)).toBe(true)

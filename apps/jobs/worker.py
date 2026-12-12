@@ -7,6 +7,7 @@ select_for_update，不要用它。
 import hashlib
 import logging
 from datetime import timedelta
+from time import monotonic
 from uuid import UUID, uuid4
 
 from django.conf import settings
@@ -15,7 +16,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.jobs.handlers import registry
+from apps.jobs.heartbeat import pulse
 from apps.jobs.models import Job, JobCheckpoint
+from config.trace import bind_trace, log_worker
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +129,11 @@ def renew_lease(job, *, now=None) -> bool:
     """用任务当前持有的 token 续租；handler 在每个可续租单元之间调用。"""
     if job.lease_token is None:
         return False
-    return renew(job.pk, job.lease_token, now or timezone.now())
+    now = now or timezone.now()
+    renewed = renew(job.pk, job.lease_token, now)
+    if renewed:
+        transaction.on_commit(lambda: pulse(now))
+    return renewed
 
 
 def sanitize_error_message(message) -> str:
@@ -182,28 +189,41 @@ def run_job(job_id: UUID, *, now_fn=None) -> bool:
     job = Job.objects.filter(pk=job_id, status="running", lease_token=token, lease_until__gt=now_fn()).first()
     if job is None:
         return True  # A replaced claim must never adopt the replacement's token.
+    with bind_trace(job.trace_id):
+        start = monotonic()
+        outcome = "interrupted"
+        try:
+            outcome = _execute_claim(job, token, now_fn)
+        finally:
+            log_worker(job_id, outcome, start)
+    return True
+
+
+def _execute_claim(job, token, now_fn):
     handler = registry.get(job.kind)
     if handler is None:
-        fail(job_id, token, "unknown_kind", f"未注册的任务类型：{job.kind}", now_fn())
-        return True
-    try:
-        result = handler(job, job.payload)
-    except JobFailure as exc:
-        fail(job_id, token, exc.code, sanitize_error_message(exc.message), now_fn())
-    except Exception as exc:  # 兜底：未预期异常同样按 {code,message} 落库
-        # 完整堆栈进日志；数据库只存已消毒的 {code,message}，不含主机路径
-        logger.exception("job %s 处理异常", job_id)
-        fail(job_id, token, "job_failed", sanitize_error_message(f"{type(exc).__name__}: {exc}"), now_fn())
+        changed = fail(job.pk, token, "unknown_kind", f"未注册的任务类型：{job.kind}", now_fn())
     else:
-        if result is not None:
-            finish(job_id, token, result, now_fn())
-    return True
+        try:
+            result = handler(job, job.payload)
+        except JobFailure as exc:
+            changed = fail(job.pk, token, exc.code, sanitize_error_message(exc.message), now_fn())
+        except Exception as exc:  # 兜底：未预期异常同样按 {code,message} 落库
+            logger.exception("job %s 处理异常", job.pk)
+            changed = fail(job.pk, token, "job_failed", sanitize_error_message(f"{type(exc).__name__}: {exc}"), now_fn())
+        else:
+            if result is None:
+                return "handler_managed"  # The handler already finalized under its own fencing checks.
+            return "succeeded" if finish(job.pk, token, result, now_fn()) else "lease_lost"
+    return "failed" if changed else "lease_lost"
 
 
 def process_one(*, now_fn=None) -> bool:
     """认领并处理当前最早可用的一条任务；没有可用任务返回 False。"""
     now_fn = now_fn or timezone.now
-    available = Q(status="queued") | Q(status="running", lease_until__lte=now_fn())
+    now = now_fn()
+    pulse(now)
+    available = Q(status="queued") | Q(status="running", lease_until__lte=now)
     job_id = (
         Job.objects.filter(available).order_by("created_at")
         .values_list("pk", flat=True).first()

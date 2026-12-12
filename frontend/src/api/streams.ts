@@ -1,13 +1,15 @@
 import { isId, isObject, readApproval, readSelection, streamPath, type Approval, type ResultSelection } from './agent'
+import { isGISRole, type GISRole } from './gisRoles'
 import { ApiError, requestRaw } from './http'
 
 interface EventBase { sequence: number; requestId: string }
-export interface ActionEvent extends EventBase { kind: 'action'; tool: string; state: 'running' | 'pending_approval'; approval: Approval | null }
-export interface ResultEvent extends EventBase {
+interface ToolEvent extends EventBase { role?: GISRole }
+export interface ActionEvent extends ToolEvent { kind: 'action'; tool: string; state: 'running' | 'pending_approval'; approval: Approval | null }
+export interface ResultEvent extends ToolEvent {
   kind: 'result'; tool: string; snapshotId: number; runId: number | null; elapsedMs: number
   data: Record<string, unknown>; sources: Record<string, unknown>; selection?: ResultSelection | null
 }
-export interface ErrorEvent extends EventBase { kind: 'error'; tool?: string; code: string; message: string }
+export interface ErrorEvent extends ToolEvent { kind: 'error'; tool?: string; code: string; message: string }
 export type DoneEvent = EventBase & { kind: 'done' } & (
   { status: 'succeeded' } | { status: 'failed'; code: string; message: string }
 )
@@ -21,29 +23,33 @@ const nonnegative = (value: unknown): value is number => value === 0 || isId(val
 
 function decode(base: EventBase, kind: string, data: unknown): AgentEvent {
   if (!isObject(data) || data.request_id !== base.requestId) throw invalidFrame()
-  const { text, tool, state, approval, snapshot_id, run_id, elapsed_ms, sources, code, message, status } = data
+  const { text, tool, state, approval, snapshot_id, run_id, elapsed_ms, sources, code, message, status, role } = data
+  if (role !== undefined && !isGISRole(role)) throw invalidFrame()
+  const toolEvent = role === undefined ? base : { ...base, role }
   switch (kind) {
     case 'delta':
       if (typeof text === 'string' && text.length <= 1100) return { ...base, kind, text }
       break
     case 'action': {
-      if (typeof tool !== 'string' || !['running', 'pending_approval'].includes(String(state))) break
-      if (state !== 'running' && state !== 'pending_approval') break
-      const proposal = tool === 'propose_management' && state === 'pending_approval' ? readApproval(approval) : null
+      if (typeof tool !== 'string' || (state !== 'running' && state !== 'pending_approval')) break
+      const pending = state === 'pending_approval'
+      if (pending && (tool !== 'propose_management' || (role !== undefined && role !== 'governance'))) break
+      // Older rows have no role. In either case the server must project the approval for this session.
+      const proposal = pending ? readApproval(approval) : null
       if (approval !== undefined && !proposal) throw invalidFrame()
-      return { ...base, kind, tool, state, approval: proposal }
+      return { ...toolEvent, kind, tool, state, approval: proposal }
     }
     case 'result':
       if (typeof tool === 'string' && isId(snapshot_id) && (run_id === null || isId(run_id))
         && nonnegative(elapsed_ms) && isObject(data.data) && isObject(sources)
-        && sources.snapshot_id === snapshot_id && sources.run_id === run_id) {
-        return { ...base, kind, tool, snapshotId: snapshot_id, runId: run_id, elapsedMs: elapsed_ms,
+        && sources.snapshot_id === snapshot_id && sources.run_id === run_id && sources.role === role) {
+        return { ...toolEvent, kind, tool, snapshotId: snapshot_id, runId: run_id, elapsedMs: elapsed_ms,
           data: data.data, sources, selection: data.selection === undefined ? undefined : readSelection(data.selection) }
       }
       break
     case 'error':
       if (typeof code === 'string' && typeof message === 'string' && (tool === undefined || typeof tool === 'string')) {
-        return { ...base, kind, tool, code, message }
+        return { ...toolEvent, kind, tool, code, message }
       }
       break
     case 'done':

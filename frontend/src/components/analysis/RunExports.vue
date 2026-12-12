@@ -13,12 +13,12 @@ const formats: { format: ExportFormat; label: string }[] = [
 </script>
 
 <template>
-  <section v-if="run.status === 'succeeded' && run.metrics.length" class="exports" aria-label="固定运行的成果导出">
+  <section v-if="run.status === 'succeeded'" class="exports" aria-label="固定运行的成果导出">
     <div class="research-actions">
       <template v-for="item in formats" :key="item.format">
-        <a v-if="run.artifacts[item.format]" :data-export="item.format" :href="analysisApi.exportUrl(run.run_id, item.format)" download>{{ item.label }}</a>
+        <a v-if="run.artifacts[item.format === 'zip' ? 'report' : item.format]" :data-export="item.format" :href="analysisApi.exportUrl(run.run_id, item.format)" download>{{ item.label }}</a>
       </template>
-      <button v-if="run.artifacts.report" type="button" :aria-expanded="preview" @click="preview = !preview">{{ preview ? '关闭报告' : '预览报告' }}</button>
+      <button v-if="run.artifacts.report" type="button" data-action="preview-report" :aria-expanded="preview" @click="preview = !preview">{{ preview ? '关闭报告' : '预览报告' }}</button>
     </div>
     <p v-if="loading" role="status">正在读取固定运行的报告…</p>
     <p v-else-if="problem" class="research-warning" role="alert">{{ problem }} <button type="button" @click="reload">重试</button></p>
@@ -27,7 +27,7 @@ const formats: { format: ExportFormat; label: string }[] = [
 </template>
 
 <style scoped>
-.exports { margin-top: .75rem; border-top: 1px solid #315364; }
+.exports { margin-top: .75rem; border-top: 1px solid var(--line); }
 a { padding: .28rem .42rem; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow: auto; background: #091221; padding: .85rem; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow: auto; background: var(--surface-field); padding: .85rem; }
 </style>

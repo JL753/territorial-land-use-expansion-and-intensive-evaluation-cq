@@ -29,8 +29,8 @@ const formats = new Intl.NumberFormat('zh-CN', { maximumSignificantDigits: 12 })
 <style scoped>
 .rows-scroll { max-height: 18rem; overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: left; }
-caption { text-align: left; padding: .4rem .5rem; color: #a9c7d8; }
-th, td { border-bottom: 1px solid #254254; padding: .4rem .5rem; }
-th { position: sticky; top: 0; background: #152839; }
-tr.selected { background: #1b3948; }
+caption { text-align: left; padding: .4rem .5rem; color: var(--text-muted); }
+th, td { border-bottom: 1px solid var(--line); padding: .4rem .5rem; }
+th { position: sticky; top: 0; background: var(--surface-inset); }
+tr.selected { background: var(--surface-selected); }
 </style>

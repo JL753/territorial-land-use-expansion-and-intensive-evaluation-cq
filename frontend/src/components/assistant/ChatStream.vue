@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { AgentPage, Message, ReplyScope } from '../../api/agent'
 import type { ReplyPhase, ReplyView } from './useAssistantReply'
 import AssistantText from './AssistantText.vue'
+import { isEvidenceProof } from './citations'
 
 const props = defineProps<{ history: AgentPage<Message> | null; active: ReplyView | null; loading: boolean; problem: string; latest: number }>()
 const page = defineModel<number>('page', { required: true })
@@ -16,6 +17,10 @@ const phases: Record<ReplyPhase, string> = {
   succeeded: '回复完成', failed: '回复失败', interrupted: '读取中断',
 }
 const rows = computed(() => (props.history?.results ?? []).filter((row) => row.request_id !== props.active?.id || props.active.question === null))
+const proof = computed(() => {
+  const reply = props.active
+  return reply?.events.some((event) => event.kind === 'result' && isEvidenceProof(event, reply.scope)) ?? false
+})
 const pane = ref<HTMLElement | null>(null)
 watch(() => props.active?.id, () => {
   if (props.active?.question !== null && pane.value) pane.value.scrollTop = pane.value.scrollHeight
@@ -30,7 +35,7 @@ watch(() => props.active?.id, () => {
     <ol v-if="rows.length" class="assistant-messages">
       <li v-for="row in rows" :key="row.id" :data-role="row.role">
         <div class="assistant-message-meta">
-          <strong>{{ row.role === 'user' ? '研究员' : '助理' }}</strong><span>{{ scopeLabel(row) }}</span>
+          <strong>{{ row.role === 'user' ? '研究员' : row.request_id === active?.id && proof ? '已核验证据摘要' : '助理回复 · 核验见调用记录' }}</strong><span>{{ scopeLabel(row) }}</span>
         </div>
         <AssistantText v-if="row.role === 'assistant'" :text="row.text" />
         <p v-else class="assistant-text">{{ row.text }}</p>
@@ -55,7 +60,7 @@ watch(() => props.active?.id, () => {
       <p v-if="active.problem" class="assistant-warning" role="alert">{{ active.problem }}</p>
       <button v-if="active.phase === 'interrupted'" type="button" data-action="resume-stream" @click="emit('resume')">继续读取（不重发）</button>
       <div v-if="active.text && (active.question !== null || !rows.some((item) => item.request_id === active?.id && item.role === 'assistant'))" class="assistant-answer">
-        <strong>助理</strong><AssistantText :text="active.text" data-testid="assistant-reply-text" />
+        <strong>{{ proof ? '已核验证据摘要' : '模型说明 · 非已核验结论' }}</strong><AssistantText :text="active.text" data-testid="assistant-reply-text" />
       </div>
     </div>
   </section>

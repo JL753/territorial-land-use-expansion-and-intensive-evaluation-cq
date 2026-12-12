@@ -3,7 +3,7 @@ import json
 
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.decorators import api_view, renderer_classes
 from rest_framework.renderers import BaseRenderer, JSONRenderer
 from rest_framework.request import Request
@@ -11,6 +11,7 @@ from rest_framework.response import Response
 
 from apps.analysis.contracts import AnalysisProblem, handle_problem, query_int
 from apps.analysis.evidence_serializers import EvidenceRead
+from apps.analysis.export_bundle import bundle_exports
 from apps.analysis.result_serializers import ChartsRead, GeoJSONExport, MapCollection, ResultPage
 from apps.analysis.results import artifact_path, read_charts, read_evidence, read_map, read_rows
 from apps.analysis.runs import get_run
@@ -19,7 +20,7 @@ from apps.analysis.serializers import (
 )
 
 EXPORTS = {"csv": ("csv", "text/csv; charset=utf-8"), "geojson": ("geojson", "application/geo+json"),
-           "report": ("md", "text/markdown; charset=utf-8")}
+           "report": ("md", "text/markdown; charset=utf-8"), "zip": ("zip", "application/zip")}
 METRIC_QUERY = query("metric", {"type": "string"}, "Registered metric key of the run.")
 MAP_YEAR = query("year", {"type": "integer", "minimum": 1, "maximum": 9999}, "End year of the selected metric.", required=True)
 MAP_METRIC = query("metric", {"type": "string"}, "Registered metric key with values for the selected year.", required=True)
@@ -86,12 +87,14 @@ def evidence(request: Request, run_id: int) -> Response:
                                                request.query_params.get("evidence_key", ""))).data)
 
 
-@extend_schema(operation_id="analysis_export", parameters=[RUN_ID, query("export_format",
-               {"type": "string", "enum": sorted(EXPORTS)}, "Registered private export format.", required=True)],
+@extend_schema(operation_id="analysis_export", parameters=[RUN_ID, OpenApiParameter("export_format",
+               OpenApiTypes.STR, OpenApiParameter.PATH, required=True, enum=sorted(EXPORTS),
+               description="Registered private export format.")],
                description="Downloads the run's own registered artifact with the requested media type; never a foreign or unregistered file.",
                responses={(200, "text/csv"): OpenApiResponse(OpenApiTypes.BINARY, description="Registered CSV of the same rows."),
                           (200, "application/geo+json"): GeoJSONExport,
                           (200, "text/markdown"): OpenApiResponse(OpenApiTypes.STR, description="Markdown report with methods, coverage and limits."),
+                          (200, "application/zip"): OpenApiResponse(OpenApiTypes.BINARY, description="Bundle of the run's registered report and available exports."),
                           **EXPORT_ERRORS})
 @api_view(["GET"])
 @renderer_classes([JSONRenderer, _BinaryRenderer])
@@ -102,7 +105,7 @@ def export(request: Request, run_id: int, export_format: str) -> FileResponse:
         raise AnalysisProblem("unknown_export", "不支持此成果下载格式。", status=404)
     suffix, content_type = EXPORTS[export_format]
     try:
-        source = artifact_path(run, export_format).open("rb")
+        source = bundle_exports(run) if export_format == "zip" else artifact_path(run, export_format).open("rb")
     except OSError as exc:
         raise AnalysisProblem("artifact_unavailable", "无法读取运行的已登记产物。", status=409) from exc
     response = FileResponse(source, as_attachment=True, filename=f"analysis-{run.pk}.{suffix}", content_type=content_type)

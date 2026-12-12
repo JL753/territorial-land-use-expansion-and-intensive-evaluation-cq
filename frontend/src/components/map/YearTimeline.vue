@@ -32,7 +32,7 @@ watchEffect((clean) => {
 </template>
 
 <style scoped>
-.map-timeline { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; padding: .65rem; border-top: 1px solid #315364; }
+.map-timeline { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; padding: .65rem; border-top: 1px solid var(--line); }
 .map-timeline label { display: inline-flex; align-items: center; gap: .45rem; }
 .map-timeline span { font-size: .83rem; }
 </style>

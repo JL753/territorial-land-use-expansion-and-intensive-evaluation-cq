@@ -4,6 +4,8 @@ import type { BatchTicket } from '../api/library'
 import CatalogTable from '../components/library/CatalogTable.vue'
 import ConflictsPanel from '../components/library/ConflictsPanel.vue'
 import ImportHistory from '../components/library/ImportHistory.vue'
+import ImportSteps from '../components/library/ImportSteps.vue'
+import PageHeading from '../components/ui/PageHeading.vue'
 import JobProgress from '../components/library/JobProgress.vue'
 import UploadPanel from '../components/library/UploadPanel.vue'
 import VersionsPanel from '../components/library/VersionsPanel.vue'
@@ -49,19 +51,15 @@ function reopen(id: string) {
 
 <template>
   <div class="library-workspace">
-    <header class="library-mast">
-      <div>
-        <p class="library-kicker">资料库 <span aria-hidden="true">/</span> ARCHIVE &amp; LINEAGE</p>
-        <h1>数据接入中心</h1>
-        <p>归档原件、追加可用事实、复核来源。任何新资料都不覆盖旧原件和历史成果。</p>
-      </div>
-      <div class="library-head-state">
-        <span>工作区</span>
-        <strong v-if="catalog.head">快照 #{{ catalog.head.snapshot_id }} · 修订 {{ catalog.head.revision }}</strong>
-        <span v-else-if="!catalog.problem" role="status">正在读取当前目录…</span>
-        <template v-else><span role="alert" class="library-warning">{{ catalog.problem }}</span><button type="button" @click="changed">重新读取快照</button></template>
-      </div>
-    </header>
+    <PageHeading kicker="ARCHIVE & LINEAGE / 03" title="数据中心" description="归档原件、追加可用事实并复核来源。新资料不会覆盖历史原件和成果。">
+      <template #actions>
+        <div class="library-head-state">
+          <strong v-if="catalog.head">快照 #{{ catalog.head.snapshot_id }} · 修订 {{ catalog.head.revision }}</strong>
+          <span v-else-if="!catalog.problem" role="status">正在读取当前目录…</span>
+          <template v-else><span role="alert" class="library-warning">{{ catalog.problem }}</span><button type="button" @click="changed">重新读取快照</button></template>
+        </div>
+      </template>
+    </PageHeading>
     <nav aria-label="资料库功能" class="library-tabs">
       <button v-for="(item, index) in sections" :key="item.id" type="button" :aria-pressed="section === item.id" @click="section = item.id">
         <span aria-hidden="true">0{{ index + 1 }}</span> {{ item.name }}
@@ -69,6 +67,7 @@ function reopen(id: string) {
     </nav>
 
     <div v-show="section === 'imports'" class="library-panel library-imports">
+      <ImportSteps />
       <div class="library-inputs">
         <p v-if="editionsBusy" role="status" class="muted">正在读取当前区划版本…</p>
         <p v-if="editionsProblem" class="library-warning" role="alert">{{ editionsProblem }} <button type="button" @click="refreshEditions">重试区划清单</button></p>

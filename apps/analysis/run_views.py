@@ -5,20 +5,15 @@ from rest_framework.parsers import JSONParser
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from apps.analysis.contracts import handle_problem, invalid, next_page, page_slice, query_int
-from apps.analysis.methods import CURRENT_METHODS
-from apps.analysis.models import AnalysisRun
+from apps.analysis.contracts import handle_problem, next_page, page_slice, query_int
 from apps.analysis.parameter_serializers import CREATE_RUN, CreateRun, RerunRequest
+from apps.analysis.run_filters import RUN_FILTERS, owned_runs
 from apps.analysis.run_serializers import RUN_BY_KIND, RUN_READ, RunPage, RunReceipt
 from apps.analysis.runs import create_run, describe_run, get_run, rerun
-from apps.analysis.serializers import (
-    BAD_QUERY, CSRF_HEADER, KIND_VALUES, OWNED_ERRORS, PAGE, RUN_ID, SNAPSHOT, WRITE_ERRORS, AnalysisError, parse_envelope, query,
-)
-
-KIND_QUERY = query("kind", {"type": "string", "enum": list(KIND_VALUES)}, "Filter the owned runs by analysis kind.")
+from apps.analysis.serializers import BAD_QUERY, CSRF_HEADER, OWNED_ERRORS, RUN_ID, WRITE_ERRORS, AnalysisError, parse_envelope
 
 
-@extend_schema(methods=["GET"], operation_id="analysis_run_list", parameters=[KIND_QUERY, SNAPSHOT, PAGE],
+@extend_schema(methods=["GET"], operation_id="analysis_run_list", parameters=RUN_FILTERS,
                description="Lists only the session user's runs. Freshness is computed on detail, not in the list.",
                responses={200: RunPage, **BAD_QUERY})
 @extend_schema(methods=["POST"], operation_id="analysis_run_create", parameters=[CSRF_HEADER], request=CREATE_RUN,
@@ -33,15 +28,7 @@ def run_collection(request: Request) -> Response:
         return Response(RunReceipt({"run_id": run.pk, "job_id": run.job_id}).data, status=202)
     params = request.query_params
     page = query_int(params, "page", default=1)
-    kind = params.get("kind")
-    snapshot = query_int(params, "snapshot_id")
-    items = AnalysisRun.objects.filter(owner=request.user).select_related("job")
-    if kind is not None:
-        if kind not in CURRENT_METHODS:
-            raise invalid("kind", "未知分析模板。")
-        items = items.filter(kind=kind)
-    if snapshot is not None:
-        items = items.filter(snapshot_id=snapshot)
+    items = owned_runs(request.user, params)
     count = items.count()
     payload = {"count": count, "next": next_page(page, count),
                "results": [describe_run(run, include_freshness=False) for run in items[page_slice(page)]]}

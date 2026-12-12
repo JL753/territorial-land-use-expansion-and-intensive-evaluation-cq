@@ -10,6 +10,7 @@ import AuditPanel from './AuditPanel.vue'
 import ChatStream from './ChatStream.vue'
 import ReplyComposer from './ReplyComposer.vue'
 import ThreadSidebar from './ThreadSidebar.vue'
+import PageHeading from '../ui/PageHeading.vue'
 import './assistant.css'
 
 const showAudit = ref(false)
@@ -24,18 +25,13 @@ const { data: status, loading: checkingStatus, problem: statusProblem } = servic
 </script>
 
 <template>
-  <section class="assistant-ui" aria-label="AI 工作台">
-    <header class="assistant-banner">
-      <div>
-        <p class="assistant-kicker">COUNTY LAND OBSERVATORY / 03</p>
-        <h2>AI 工作台</h2>
-        <p>固定资料范围 · 查看执行过程 · 核对成果来源</p>
-      </div>
-      <div class="assistant-controls assistant-header-actions">
+  <section class="assistant-ui" aria-label="AI 研究助手">
+    <PageHeading kicker="RESEARCH ASSISTANT / 04" title="AI 研究助手" description="固定资料范围，查看执行过程，逐条核对成果来源。">
+      <template #actions>
         <button type="button" data-action="refresh-agent-status" :disabled="checkingStatus" @click="refresh">刷新服务与范围</button>
         <button type="button" data-action="open-audit" :aria-expanded="showAudit" @click="showAudit = !showAudit">{{ showAudit ? '关闭 AI 审计' : '查看 AI 审计' }}</button>
-      </div>
-    </header>
+      </template>
+    </PageHeading>
     <div class="assistant-telemetry" aria-label="工作区与模型状态">
       <span v-if="current" class="assistant-mono" data-testid="assistant-current-version">活动快照 #{{ current.snapshot_id }} · 目录修订 {{ current.revision }}</span>
       <span v-else class="assistant-muted">当前目录未核实</span>
@@ -46,7 +42,7 @@ const { data: status, loading: checkingStatus, problem: statusProblem } = servic
     </div>
     <div v-if="statusProblem || status && !status.local_available" class="assistant-service-note">
       <p class="assistant-warning" role="status">{{ statusProblem || status?.reason }}</p>
-      <div class="assistant-controls"><RouterLink to="/data">数据接入中心</RouterLink><RouterLink to="/analysis">数据分析室</RouterLink></div>
+      <div class="assistant-controls"><RouterLink to="/data">数据中心</RouterLink><RouterLink to="/analysis">分析实验室</RouterLink></div>
     </div>
     <AuditPanel v-if="showAudit" />
     <div class="assistant-grid">

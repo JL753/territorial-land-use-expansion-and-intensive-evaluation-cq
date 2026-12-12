@@ -10,7 +10,7 @@ const question = '请查询所选运行 2020 年的集约利用排名并核对�
 
 export async function assistantJourney(page: Page, files: SyntheticFixtures, runs: Research) {
   await page.goto('/assistant')
-  await expect(page.getByRole('heading', { name: 'AI 工作台', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'AI 研究助手', level: 1 })).toBeVisible()
   await expect(page.getByTestId('assistant-local-status')).toHaveAttribute('data-state', 'available')
   const head = await json<{ snapshot_id: number; revision: number }>(await page.request.get(`${API}/library/current`))
   await expect(page.getByTestId('assistant-current-version'))
@@ -30,7 +30,9 @@ export async function assistantJourney(page: Page, files: SyntheticFixtures, run
   await expect(page.getByTestId('assistant-reply-text')).toContainText(SUCCESS_ANSWER)
   await expect(trace(page)).toHaveCount(3)
   await expect(trace(page).nth(0)).toContainText('ranking')
+  await expect(trace(page).nth(0)).toContainText('空间研究')
   await expect(trace(page).nth(1)).toContainText('已返回')
+  await expect(trace(page).nth(1)).toContainText(runs.intensive.method_version)
   await expect(trace(page).nth(2)).toContainText('后台已完成')
 
   await page.locator('[data-action=verify-citation]').click()
@@ -39,7 +41,7 @@ export async function assistantJourney(page: Page, files: SyntheticFixtures, run
   await expect(sources).toContainText('2020 · topsis_rank · ' + runs.intensive.method_version)
   await expect(sources.getByRole('link', { name: /^下载原件 / })).not.toHaveCount(0)
   await page.locator('[data-action=open-map]').click()
-  await expect(page.getByRole('heading', { name: '三维专题地图', level: 2 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '三维空间', level: 1 })).toBeVisible()
   await page.getByRole('button', { name: '结果表', exact: true }).click()
   const mapRows = page.getByRole('region', { name: '分析结果表' }).locator('tbody tr')
   await expect(mapRows).toHaveCount(3)

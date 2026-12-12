@@ -11,10 +11,16 @@ const jobId = '33333333-3333-4333-8333-333333333333'
 const approvalId = '44444444-4444-4444-8444-444444444444'
 const created_at = '2026-11-28T00:00:00Z'
 const info = { id: thread, title: '研究会话', created_at }
-const run = { run_id: 17, snapshot_id: 4, title: '合成集约评价', status: 'succeeded', method_version: 'topsis-v1',
+const run = { run_id: 17, snapshot_id: 4, boundary_edition_id: 3, title: '合成集约评价', status: 'succeeded', method_version: 'topsis-v1',
   available_years: [2020], region_codes: ['500101'], metrics: [{ key: 'topsis_rank', label: '排名', unit: '名', years: [2020], min: 1, max: 1 }] }
 const selection = { type: 'selection', snapshot_id: 4, run_id: 17, year: 2020, region_code: '500101', metric: 'topsis_rank' }
 const evidenceKey = 'e'.repeat(64)
+const evidenceRow = { ...selection, value: 1, start_year: null, unit: '名', evidence_key: evidenceKey }
+const evidenceSources = { snapshot_id: 4, run_id: 17, role: 'evidence', method_version: 'topsis-v1', boundary_edition_id: 3, evidence_keys: [evidenceKey] }
+const evidenceBody = { run_id: 17, snapshot_id: 4, evidence_key: evidenceKey, method_version: 'topsis-v1',
+  details: { year: 2020, region_code: '500101', start_year: null }, links: [], inputs: [
+    { asset_sha256: 'a'.repeat(64), location: { sheet: '合成来源', row: 2 }, conversion: '原值转换' },
+  ] }
 let page: VueWrapper | undefined
 let pinia: Pinia | undefined
 
@@ -50,11 +56,8 @@ async function open(options: {
       case '/library/versions': return Response.json({ ...items({ snapshot_id: 4, revision: 2, summary: '合成基准', created_at }), snapshot_id: 4, revision: 2 })
       case '/analysis/runs': return Response.json(items(run))
       case '/analysis/runs/17': return Response.json(run)
-      case '/analysis/runs/17/rows': return Response.json(items({ ...selection, value: 1, evidence_key: evidenceKey }))
-      case '/analysis/runs/17/evidence': return Response.json({ run_id: 17, snapshot_id: 4, evidence_key: evidenceKey,
-        method_version: 'topsis-v1', details: { year: 2020, region_code: '500101' }, links: [], inputs: [
-          { asset_sha256: 'a'.repeat(64), location: { sheet: '合成来源', row: 2 }, conversion: '原值转换' },
-        ] })
+      case '/analysis/runs/17/rows': return Response.json(items(evidenceRow))
+      case '/analysis/runs/17/evidence': return Response.json(evidenceBody)
       case '/agent/status': return Response.json({ local_available: !options.offline, cloud_enabled: true, sandbox_available: false,
         reason: options.offline ? '本地 Ollama 不可用，未调用云端。' : '研究代码执行已禁用。' })
       case '/agent/threads': return Response.json(request.method === 'POST' ? info : items(info), { status: request.method === 'POST' ? 201 : 200 })
@@ -159,10 +162,23 @@ it('does not surface approval buttons for projected events in a different sessio
   expect(page.text()).not.toContain('已保存问题')
 })
 
+it('never offers a human decision from a non-governance role', async () => {
+  const { page, calls } = await open({ historical: true, intercept: (request) => {
+    if (new URL(request.url).pathname.endsWith('/stream')) return sse(
+      frame(1, 'action', { tool: 'propose_management', role: 'data', state: 'pending_approval', approval: approval() }),
+      frame(2, 'done', { status: 'succeeded' }),
+    )
+  } })
+  await page.get('[data-action="read-turn"]').trigger('click')
+  await flushPromises()
+  expect(page.find('[data-decision]').exists()).toBe(false)
+  expect(calls.mock.calls.every(([request]) => !request.url.includes('/decision'))).toBe(true)
+})
+
 it.each([true, false])('only links a verified result to the real map (in scope: %s)', async (valid) => {
   const { page, router } = await open({ historical: true, intercept: (request) => {
     if (new URL(request.url).pathname.endsWith('/stream')) return sse(frame(1, 'result', { tool: 'ranking', snapshot_id: 4,
-      run_id: 17, elapsed_ms: 8, data: { rows: [{ ...selection, value: 1, evidence_key: evidenceKey }] },
+      run_id: 17, elapsed_ms: 8, data: { rows: [evidenceRow] },
       sources: { snapshot_id: 4, run_id: 17, evidence_keys: [evidenceKey] },
       selection: { ...selection, region_code: valid ? '500101' : '500102' },
     }), frame(2, 'done', { status: 'succeeded' }))
@@ -181,6 +197,46 @@ it.each([true, false])('only links a verified result to the real map (in scope: 
   await flushPromises()
   expect(router.currentRoute.value.path).toBe('/map')
   expect(router.currentRoute.value.query).toEqual({ snapshot_id: '4', run_id: '17', region_code: '500101', year: '2020', metric: 'topsis_rank' })
+})
+
+it.each(['read_result', 'verify_evidence'])('shows role and verifies registered rows for %s', async (tool) => {
+  const { page } = await open({ historical: true, intercept: (request) => {
+    if (new URL(request.url).pathname.endsWith('/stream')) return sse(
+      frame(1, 'result', { tool, role: 'evidence', snapshot_id: 4, run_id: 17, elapsed_ms: 8,
+        data: { rows: [evidenceRow] }, sources: evidenceSources, selection }),
+      frame(2, 'delta', { text: '合成结果回复' }), frame(3, 'done', { status: 'succeeded' }),
+    )
+  } })
+  await page.get('[data-action="read-turn"]').trigger('click')
+  await flushPromises()
+  const trace = page.get('[data-event="result"]')
+  expect(trace.text()).toContain('证据核验')
+  expect(trace.text()).toContain('topsis-v1')
+  expect(trace.text()).toContain('8 ms')
+  expect(page.text()).toContain(tool === 'verify_evidence' ? '已核验证据摘要' : '模型说明')
+  await trace.get('[data-action="verify-citation"]').trigger('click')
+  await flushPromises()
+  expect(trace.text()).toContain('合成来源')
+  expect(trace.find('[data-action="open-map"]').exists()).toBe(true)
+})
+
+it.each(['method', 'row'])('leaves the map unlinked when an evidence citation fails the %s check', async (mismatch) => {
+  const { page, calls } = await open({ historical: true, intercept: (request) => {
+    const path = new URL(request.url).pathname
+    if (path.endsWith('/evidence') && mismatch === 'method') return Response.json({ ...evidenceBody, method_version: 'other' })
+    if (path.endsWith('/stream')) return sse(
+      frame(1, 'result', { tool: 'verify_evidence', role: 'evidence', snapshot_id: 4, run_id: 17, elapsed_ms: 8,
+        data: { rows: [mismatch === 'row' ? { ...evidenceRow, value: 2 } : evidenceRow] }, sources: evidenceSources, selection }),
+      frame(2, 'done', { status: 'succeeded' }),
+    )
+  } })
+  await page.get('[data-action="read-turn"]').trigger('click')
+  await flushPromises()
+  await page.get('[data-action="verify-citation"]').trigger('click')
+  await flushPromises()
+  expect(page.get('[data-event="result"] [role="alert"]').text()).toContain(mismatch === 'method' ? '来源' : '结果行')
+  expect(page.find('[data-action="open-map"]').exists()).toBe(false)
+  if (mismatch === 'row') expect(calls.mock.calls.every(([request]) => !new URL(request.url).pathname.endsWith('/evidence'))).toBe(true)
 })
 
 it('renders model formatting without interpreting HTML or model-supplied links', async () => {

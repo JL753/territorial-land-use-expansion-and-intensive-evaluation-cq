@@ -35,7 +35,10 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
   }
   try {
     await flushPromises()
-    expect(view.get('h1').text()).toBe('数据接入中心')
+    expect(view.get('h1').text()).toBe('数据中心')
+    const steps = view.get('ol[aria-label="资料入库流程"]')
+    expect(steps.findAll('li strong').map((step) => step.text())).toEqual(['上传原件', '声明口径', '预览质检', '冲突核对', '发布快照'])
+    expect(steps.find('[aria-current="step"]').exists()).toBe(false)
     expect(history).toHaveBeenCalledWith(1, expect.any(AbortSignal))
     await click('查看批次 #17')
     expect(detail).toHaveBeenCalledWith(17, expect.any(AbortSignal))

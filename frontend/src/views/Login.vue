@@ -32,7 +32,7 @@ async function signIn() {
 <template>
   <div class="access">
     <section class="survey" aria-labelledby="system-title">
-      <p class="eyebrow">LAND OBSERVATORY <span aria-hidden="true">/</span> 县域研究</p>
+      <p class="eyebrow">山城地研 <span aria-hidden="true">/</span> GIS RESEARCH</p>
       <h1 id="system-title">国土空间<br><em>数据研究平台</em></h1>
       <p class="lead">建设用地扩张与集约利用评价</p>
       <div class="survey-grid" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -65,32 +65,32 @@ async function signIn() {
   margin: auto; padding: 2rem clamp(1.25rem, 6vw, 4rem); box-sizing: border-box;
 }
 .survey { position: relative; align-self: center; isolation: isolate; padding-block: 2rem; }
-.eyebrow { color: #91b9c9; font: 600 .73rem/1.6 Consolas, monospace; letter-spacing: .17em; margin: 0 0 1.3rem; }
+.eyebrow { color: var(--text-muted); font: 600 .73rem/1.6 var(--font-mono); letter-spacing: .17em; margin: 0 0 1.3rem; }
 .eyebrow span:not(.light) { margin-inline: .6rem; color: var(--holo-primary); }
-h1 { margin: 0; font-size: clamp(2.4rem, 5.3vw, 4.75rem); line-height: 1.14; letter-spacing: -.06em; }
-h1 em { color: #89ecf6; font-style: normal; }
-.lead { margin-block: 1.5rem 2.8rem; font-size: 1.05rem; color: #adc3d7; }
+h1 { margin: 0; font-family: var(--font-display); color: var(--text-heading); font-size: clamp(2.4rem, 5.3vw, 4.75rem); line-height: 1.14; letter-spacing: -.06em; }
+h1 em { color: var(--text-brand); font-style: normal; }
+.lead { margin-block: 1.5rem 2.8rem; font-size: 1.05rem; color: var(--text-muted); }
 .survey-grid {
-  position: absolute; inset: 16% -6% -5% -9%; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(#38536533 1px, transparent 1px), linear-gradient(90deg, #38536533 1px, transparent 1px);
+  position: absolute; inset: 16% 0 0 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 30px 30px; mask-image: linear-gradient(135deg, transparent 8%, black 44%, transparent 88%);
-  transform: perspective(460px) rotateX(48deg) rotateZ(-11deg) translateY(12%);
+  transform: perspective(460px) rotateX(48deg) rotateZ(-5deg);
 }
-.survey-grid i { position: absolute; border: 1px solid #4ee1f369; inset: 29% 21%; }
+.survey-grid i { position: absolute; border: 1px solid var(--line-strong); inset: 29% 21%; }
 .survey-grid i:nth-child(2) { inset: 37% 12%; }
 .survey-grid i:nth-child(3) { inset: 18% 36%; }
-.research-path { list-style: none; margin: 0; padding: .9rem 0; display: flex; flex-wrap: wrap; gap: .9rem 1.2rem; border-top: 1px solid #264358; color: #c2d6e4; font-size: .81rem; }
-.research-path span { color: #73dce9; font: .74rem Consolas, monospace; margin-right: .35rem; }
-.access-form { border: 1px solid #294657; border-top: 2px solid #67d9e4; background: #0c1929; padding: clamp(1.4rem, 3.4vw, 2.6rem); box-shadow: 0 20px 70px #0006; }
-.light { display: inline-block; width: .45rem; height: .45rem; background: #80ebf3; margin-right: .55rem; transform: rotate(45deg); }
+.research-path { list-style: none; margin: 0; padding: .9rem 0; display: flex; flex-wrap: wrap; gap: .9rem 1.2rem; border-top: 1px solid var(--line); color: var(--text-body); font-size: .81rem; }
+.research-path span { color: var(--text-brand); font: .74rem var(--font-mono); margin-right: .35rem; }
+.access-form { border: 1px solid var(--line); border-top: 2px solid var(--brand-500); border-radius: var(--radius-lg); background: var(--surface-card); padding: clamp(1.4rem, 3.4vw, 2.6rem); box-shadow: var(--shadow-card); }
+.light { display: inline-block; width: .45rem; height: .45rem; background: var(--brand-500); margin-right: .55rem; transform: rotate(45deg); }
 h2 { font-size: 1.48rem; margin: .4rem 0 .6rem; }
-.instruction { margin: 0 0 1.5rem; line-height: 1.75; color: #b4c6d8; font-size: .9rem; }
+.instruction { margin: 0 0 1.5rem; line-height: 1.75; color: var(--text-muted); font-size: .9rem; }
 form { display: grid; gap: .55rem; }
 label { font-size: .87rem; font-weight: 600; }
-input { padding: .75rem; color: #e7f6ff; border: 1px solid #3b5369; border-radius: 4px; background: #060e19; font: inherit; min-width: 0; margin-bottom: .65rem; }
-button { display: flex; justify-content: space-between; padding: .74rem .92rem; border: 0; border-radius: 3px; background: #7be8f1; color: #091522; font: inherit; font-weight: 700; cursor: pointer; }
+input { padding: .75rem; color: var(--text-body); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface-field); font: inherit; min-width: 0; margin-bottom: .65rem; }
+button { display: flex; justify-content: space-between; padding: .74rem .92rem; border: 0; border-radius: var(--radius-sm); background: var(--brand-500); color: var(--text-on-brand); font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: .55; cursor: progress; }
-button:focus-visible, input:focus-visible { outline: 2px solid #defffb; outline-offset: 3px; }
-.message { color: #ffcc81; line-height: 1.5; margin: .3rem 0; font-size: .88rem; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.message { color: var(--warning); line-height: 1.5; margin: .3rem 0; font-size: .88rem; }
 @media (max-width: 730px) { .access { grid-template-columns: 1fr; gap: .7rem; min-height: 0; } .survey { padding-block: .6rem; } .lead { margin-bottom: 1.4rem; } }
 </style>

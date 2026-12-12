@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -147,6 +147,9 @@ async function main() {
   const root = mkdtempSync(join(temporary, 'land-e2e-'))
   try {
     const report = mkdtempSync(join(temporary, 'land-e2e-report-'))
+    if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, `report-dir=${report}\n`)
+    }
     const baseUrl = `http://${host}:${production ? backend : vite}`
     const env = environment(root, report, { production, baseUrl, backend, vite, model })
     const venv = join(repository, '.venv', windows ? 'Scripts/python.exe' : 'bin/python')

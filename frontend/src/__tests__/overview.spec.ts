@@ -1,0 +1,78 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, disposePinia } from 'pinia'
+import { useCatalogHeadStore } from '../stores/catalogHead'
+import Home from '../views/Home.vue'
+
+function openOverview(respond: (url: URL) => Response | Promise<Response>) {
+  const fetchApi = vi.fn((request: Request) => respond(new URL(request.url)))
+  vi.stubGlobal('fetch', fetchApi)
+  const pinia = createPinia()
+  const head = useCatalogHeadStore(pinia)
+  head.head = { snapshot_id: 11, revision: 4 }
+  const view = mount(Home, { global: { plugins: [pinia], stubs: { GeoScene: true, RouterLink: true } } })
+  return { view, head, urls: () => fetchApi.mock.calls.map(([request]) => new URL(request.url)), close() {
+    view.unmount()
+    disposePinia(pinia)
+    vi.unstubAllGlobals()
+  } }
+}
+
+it('首页以活动快照的完整统计口径展示面板覆盖、已发布成果与待核对组', async () => {
+  const overview = openOverview((url) => {
+    if (url.pathname.endsWith('/catalog')) return Response.json({ snapshot_id: 11, count: 48, coverage: { regions: 6, years: [2015, 2020] }, results: [], next: 2 })
+    if (url.pathname.endsWith('/runs')) return Response.json({ count: 23, results: [], next: 2 })
+    if (url.pathname.endsWith('/conflicts')) return Response.json({ count: 2, snapshot_id: 11, revision: 4, results: [], next: null })
+    throw new Error(`Unexpected request: ${url.pathname}`)
+  })
+  try {
+    await flushPromises()
+    expect(overview.view.get('h1').text()).toBe('研究总览')
+    expect(overview.view.get('[data-overview="coverage"] dd').text()).toBe('6 县')
+    expect(overview.view.get('[data-overview="coverage"]').text()).toContain('2015、2020')
+    expect(overview.view.get('[data-overview="reports"] dd').text()).toBe('23 项')
+    expect(overview.view.get('[data-overview="conflicts"] dd').text()).toBe('2 组')
+    expect(overview.urls().find((url) => url.pathname.endsWith('/catalog'))?.searchParams.get('snapshot_id')).toBe('11')
+    const reports = overview.urls().find((url) => url.pathname.endsWith('/runs'))?.searchParams
+    expect(reports?.get('status')).toBe('succeeded')
+    expect(reports?.get('snapshot_id')).toBe('11')
+  } finally { overview.close() }
+})
+
+it('区分缺件、真实空结果、服务失败与其他修订的冲突计数', async () => {
+  const overview = openOverview((url) => {
+    if (url.pathname.endsWith('/catalog')) return Response.json({ snapshot_id: 11, coverage: { regions: 0, years: [] }, count: 0, results: [], next: null })
+    if (url.pathname.endsWith('/runs')) return new Response(null, { status: 503 })
+    if (url.pathname.endsWith('/conflicts')) return Response.json({ count: 99, snapshot_id: 11, revision: 5, results: [], next: null })
+    throw new Error(`Unexpected request: ${url.pathname}`)
+  })
+  try {
+    await flushPromises()
+    expect(overview.view.get('[data-overview="coverage"] dd').text()).toBe('缺件')
+    expect(overview.view.get('[data-overview="reports"] dd').text()).toBe('读取失败')
+    expect(overview.view.get('[data-overview="conflicts"] dd').text()).toBe('修订已变化')
+    expect(overview.view.text()).not.toContain('99 组')
+  } finally { overview.close() }
+})
+
+it('切换快照时清空旧统计，忽略迟到的旧响应', async () => {
+  let reply: (response: Response) => void = () => { throw new Error('missing request') }
+  const delayed = new Promise<Response>((resolve) => { reply = resolve })
+  const overview = openOverview((url) => {
+    const snapshot = Number(url.searchParams.get('snapshot_id'))
+    if (url.pathname.endsWith('/catalog')) return snapshot === 11 ? delayed : Response.json({ snapshot_id: 12, coverage: { regions: 3, years: [2022] } })
+    if (url.pathname.endsWith('/runs')) return Response.json({ count: 0, results: [], next: null })
+    if (url.pathname.endsWith('/conflicts')) return Response.json({ count: 0, snapshot_id: 12, revision: 5, results: [], next: null })
+    throw new Error(`Unexpected request: ${url.pathname}`)
+  })
+  try {
+    await flushPromises()
+    expect(overview.view.get('[data-overview="coverage"] dd').text()).toBe('读取中…')
+    overview.head.head = { snapshot_id: 12, revision: 5 }
+    await flushPromises()
+    reply(Response.json({ snapshot_id: 11, coverage: { regions: 900 } }))
+    await flushPromises()
+    expect(overview.view.get('[data-overview="coverage"] dd').text()).toBe('3 县')
+    expect(overview.view.get('[data-overview="reports"] dd').text()).toBe('暂无成果')
+    expect(overview.view.get('[data-overview="conflicts"] dd').text()).toBe('无待核对')
+  } finally { overview.close() }
+})
