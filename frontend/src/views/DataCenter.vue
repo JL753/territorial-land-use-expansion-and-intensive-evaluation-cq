@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { BatchTicket } from '../api/library'
 import CatalogTable from '../components/library/CatalogTable.vue'
 import ConflictsPanel from '../components/library/ConflictsPanel.vue'
@@ -18,7 +18,11 @@ const sections = [
   { id: 'imports', name: '导入与任务' }, { id: 'catalog', name: '资料目录' },
   { id: 'conflicts', name: '冲突核对' }, { id: 'versions', name: '快照管理' },
 ] as const
-const section = ref<(typeof sections)[number]['id']>('imports')
+type Section = (typeof sections)[number]['id']
+const props = defineProps<{ initialSection?: string }>()
+function validSection(value: unknown): Section { return sections.find((item) => item.id === value)?.id ?? 'imports' }
+const section = ref<Section>(validSection(props.initialSection))
+watch(() => props.initialSection, (value) => { section.value = validSection(value) })
 const uploads = ref<InstanceType<typeof UploadPanel>>()
 const activeBatch = ref<number | null>(null)
 const inspectedSnapshot = ref<number | null>(null)
@@ -66,6 +70,7 @@ function reopen(id: string) {
       </button>
     </nav>
 
+    <p class="library-section-note">{{ section === 'imports' ? '保留原件与真实批次进度' : section === 'catalog' ? '按资料类型与年份核查已选值及来源' : section === 'conflicts' ? '比较竞值并人工核对' : '查看、比对与切换资料版本' }}</p>
     <div v-show="section === 'imports'" class="library-panel library-imports">
       <ImportSteps />
       <div class="library-inputs">

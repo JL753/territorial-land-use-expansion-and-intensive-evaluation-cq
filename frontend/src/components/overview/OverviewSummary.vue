@@ -105,7 +105,7 @@ async function refresh() {
         <dt>{{ tile.label }}</dt>
         <dd class="basis-value">{{ tile.query.loading.value ? '读取中…' : tile.query.problem.value ? '读取失败' : tile.value }}</dd>
         <dd class="basis-detail">{{ tile.detail }}</dd>
-        <dd><RouterLink :to="tile.path">{{ tile.link }} <span aria-hidden="true">↗</span></RouterLink></dd>
+        <dd><RouterLink :to="tile.id === 'coverage' ? { path: '/data', query: { section: 'catalog' } } : tile.id === 'conflicts' ? { path: '/data', query: { section: 'conflicts' } } : tile.path">{{ tile.link }} <span aria-hidden="true">↗</span></RouterLink></dd>
       </div>
     </dl>
 
@@ -126,7 +126,7 @@ async function refresh() {
           </div>
           <h4>{{ step.title }}</h4>
           <p>{{ step.detail }}</p>
-          <RouterLink :to="step.path">{{ step.action }} <span aria-hidden="true">↗</span></RouterLink>
+          <RouterLink :to="step.id === 'quality' ? { path: '/data', query: { section: 'conflicts' } } : step.path">{{ step.action }} <span aria-hidden="true">↗</span></RouterLink>
         </li>
       </ol>
     </section>

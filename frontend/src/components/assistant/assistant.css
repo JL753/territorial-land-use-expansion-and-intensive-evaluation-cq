@@ -112,3 +112,9 @@
   .assistant-thread-list { max-height: 9rem; }
 }
 @media (max-width: 26rem) { .assistant-range-fields { grid-template-columns: minmax(0, 1fr); } }
+
+.assistant-panel { border-radius: var(--radius-md); box-shadow: var(--shadow-card); }
+.assistant-telemetry { border: 1px solid var(--line); border-radius: var(--radius-md); margin-block: .6rem; }
+.assistant-prompts button { color: var(--text-brand); border-radius: 999px; font-size: .8rem; }
+.assistant-compose textarea { min-height: 7rem; resize: vertical; }
+.assistant-trace-list { overflow-wrap: anywhere; }
