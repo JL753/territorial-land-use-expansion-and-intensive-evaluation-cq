@@ -6,6 +6,7 @@ import { useSessionStore } from '../../stores/session'
 import ThemeSwitcher from '../ui/ThemeSwitcher.vue'
 import ToastHost from '../ui/ToastHost.vue'
 import UiButton from '../ui/UiButton.vue'
+import CommandPalette from './CommandPalette.vue'
 import ServiceStatus from './ServiceStatus.vue'
 import WorkspaceNav from './WorkspaceNav.vue'
 import { workspaceNavigation } from './navigation'
@@ -46,6 +47,7 @@ watch(() => route.path, () => toggleNav(false))
       <header class="workspace-toolbar">
         <UiButton class="workspace-menu" variant="ghost" aria-label="打开研究导航" aria-controls="workspace-nav-drawer" :aria-expanded="drawerOpen" @click="toggleNav(true)"><span aria-hidden="true">☰</span></UiButton>
         <div class="workspace-crumb"><span>国土空间研究 /</span> <strong>{{ title }}</strong></div>
+        <CommandPalette />
         <div class="workspace-actions">
           <span v-if="catalog.head" class="workspace-snapshot" :title="`目录修订 ${catalog.head.revision}`">快照 #{{ catalog.head.snapshot_id }}</span>
           <span v-else class="workspace-snapshot" role="status">{{ catalog.problem ? '快照读取失败' : '读取资料目录…' }}</span>
