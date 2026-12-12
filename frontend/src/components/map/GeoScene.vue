@@ -34,6 +34,12 @@ const requestedMap = computed(() => mode.value !== 'table' && !linkProblem.value
 const { province, city, area, provinces, cities, layer, names, loading: layerLoading, problem: layerProblem, reload: reloadLayer }
   = useAtlasLayers(result, () => selection.state, metric, requestedMap)
 const thematic = ref(true)
+const showCharts = ref(false)
+const countySearch = ref('')
+const countyOptions = computed(() => {
+  const term = countySearch.value.trim().toLocaleLowerCase()
+  return (result.value?.region_codes ?? []).filter((code) => !term || code.includes(term) || (names.value[code] ?? '').toLocaleLowerCase().includes(term))
+})
 const countyLayer = computed(() => Boolean(area.value && metric.value))
 // Hiding the thematic layer is display-only: the API data, tooltips and selection stay pinned.
 const displayLayer = computed<AtlasLayer>(() => !countyLayer.value || thematic.value ? layer.value : {
@@ -123,6 +129,13 @@ function rendererFailed() {
           <label>指标 <select name="metric" :value="selection.metric" @change="pick({ metric: ($event.target as HTMLSelectElement).value })">
             <option v-for="item in result.metrics" :key="item.key" :value="item.key">{{ item.label }}（{{ item.unit }}）</option>
           </select></label>
+          <label>区县检索 <input v-model="countySearch" type="search" placeholder="区划代码或已加载名称" /></label>
+          <label>定位区县 <select name="county-focus" :value="selection.regionCode ?? ''" @change="pick({ regionCode: ($event.target as HTMLSelectElement).value || null })">
+            <option value="">未选择区县</option>
+            <option v-if="selection.regionCode && !countyOptions.includes(selection.regionCode)" :value="selection.regionCode">{{ names[selection.regionCode] || selection.regionCode }}</option>
+            <option v-for="code in countyOptions" :key="code" :value="code">{{ names[code] ? names[code] + ' · ' : '' }}{{ code }}</option>
+          </select></label>
+          <button v-if="!overview && result.artifacts.charts" type="button" :aria-expanded="showCharts" data-action="map-charts" @click="showCharts = !showCharts">{{ showCharts ? '收起联动图表' : '打开联动图表' }}</button>
           <p v-if="requestedMap" class="research-muted scene-scope">行政范围与图层在「图层与范围」中设置。</p>
         </div>
         <template v-if="requestedMap && mode !== 'table'">
@@ -151,7 +164,7 @@ function rendererFailed() {
         </details>
       </aside>
     </div>
-    <div v-if="overview && result" class="research-panel scene-charts">
+    <div v-if="result && (overview || showCharts)" class="research-panel scene-charts">
       <h2>同一运行的研究图表</h2>
       <ResultCharts :key="result.run_id" :run="result" :focus="selection.state" :names="names" @pick="pick" />
     </div>
@@ -165,7 +178,9 @@ function rendererFailed() {
 .scene-title p { margin: .35rem 0 0; }
 .scene-grid { display: grid; grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr) minmax(10rem, 13rem); gap: .65rem; margin-top: .75rem; align-items: start; }
 .scene-side details > a { display: block; margin-top: .7rem; }
-.scene-toolbar, .scene-filters { padding: .35rem .65rem; }
+.scene-toolbar, .scene-filters { padding: .55rem .75rem; }
+.scene-filters input, .scene-filters select { width: min(100%, 16rem); }
+.scene-side { border-top: 2px solid var(--brand-500); }
 .scene-toolbar { display: flex; gap: .5rem; justify-content: space-between; align-items: center; flex-wrap: wrap; background: var(--surface-field); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .scene-toolbar button[aria-pressed="true"] { background: var(--surface-selected); border-color: var(--brand-500); color: var(--text-brand); font-weight: 650; }
 .scene-message { margin: .55rem .65rem; overflow-wrap: anywhere; }

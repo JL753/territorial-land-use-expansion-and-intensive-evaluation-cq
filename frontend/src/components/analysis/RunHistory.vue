@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { analysisApi, type RunKind } from '../../api/analysis'
+import { analysisApi, type RunKind, type RunStatus } from '../../api/analysis'
 import { useAnalysisQuery } from './useAnalysisQuery'
 
 const props = defineProps<{ snapshot?: number; selected: number | null; revision: number }>()
 defineEmits<{ open: [id: number] }>()
-const page = ref(1), kind = ref<RunKind | ''>(''), currentOnly = ref(false)
-watch([kind, currentOnly, () => props.snapshot, () => props.revision], () => { page.value = 1 }, { flush: 'sync' })
+const page = ref(1), kind = ref<RunKind | ''>(''), currentOnly = ref(false), status = ref<RunStatus | ''>('')
+watch([kind, currentOnly, status, () => props.snapshot, () => props.revision], () => { page.value = 1 }, { flush: 'sync' })
 const { data, loading, problem, reload } = useAnalysisQuery((signal) => {
   void props.revision
   return analysisApi.list({ page: page.value, snapshot_id: currentOnly.value ? props.snapshot : undefined,
-    kind: kind.value || undefined }, signal)
+    kind: kind.value || undefined, status: status.value || undefined }, signal)
 })
 const statusText = { queued: '排队', running: '进行中', succeeded: '已发布', failed: '失败' }
 </script>
@@ -20,6 +20,7 @@ const statusText = { queued: '排队', running: '进行中', succeeded: '已发�
     <p class="research-kicker">REGISTRY</p><h3 id="history-heading">运行历史</h3>
     <div class="research-actions">
       <label>模板 <select v-model="kind"><option value="">全部</option><option value="expansion">扩张</option><option value="intensive">集约</option><option value="association">关联</option></select></label>
+      <label>状态 <select v-model="status" name="run-status"><option value="">全部状态</option><option v-for="(label, value) in statusText" :key="value" :value="value">{{ label }}</option></select></label>
       <label class="research-check"><input v-model="currentOnly" type="checkbox" :disabled="!snapshot"> 仅所选资料快照</label>
     </div>
     <p v-if="loading" role="status">正在读取运行历史…</p>
