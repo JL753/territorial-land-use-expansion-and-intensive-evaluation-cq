@@ -135,7 +135,7 @@ function rendererFailed() {
             <option v-if="selection.regionCode && !countyOptions.includes(selection.regionCode)" :value="selection.regionCode">{{ names[selection.regionCode] || selection.regionCode }}</option>
             <option v-for="code in countyOptions" :key="code" :value="code">{{ names[code] ? names[code] + ' · ' : '' }}{{ code }}</option>
           </select></label>
-          <button v-if="!overview && result.artifacts.charts" type="button" :aria-expanded="showCharts" data-action="map-charts" @click="showCharts = !showCharts">{{ showCharts ? '收起联动图表' : '打开联动图表' }}</button>
+          <button v-if="!overview && result.artifacts?.charts" type="button" :aria-expanded="showCharts" data-action="map-charts" @click="showCharts = !showCharts">{{ showCharts ? '收起联动图表' : '打开联动图表' }}</button>
           <p v-if="requestedMap" class="research-muted scene-scope">行政范围与图层在「图层与范围」中设置。</p>
         </div>
         <template v-if="requestedMap && mode !== 'table'">
@@ -164,7 +164,7 @@ function rendererFailed() {
         </details>
       </aside>
     </div>
-    <div v-if="result && (overview || showCharts)" class="research-panel scene-charts">
+    <div v-if="result && (overview || (showCharts && result.artifacts?.charts))" class="research-panel scene-charts">
       <h2>同一运行的研究图表</h2>
       <ResultCharts :key="result.run_id" :run="result" :focus="selection.state" :names="names" @pick="pick" />
     </div>
