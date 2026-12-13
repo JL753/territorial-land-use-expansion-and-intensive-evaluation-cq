@@ -11,7 +11,7 @@ it('filters source platforms by keyword and category and can restore the full di
     await view.get('input[type="search"]').setValue('not-a-source')
     expect(view.text()).toContain('没有匹配的数据平台')
     await view.get('button').trigger('click')
-    expect(view.findAll('.source-card')).toHaveLength(5)
+    expect(view.findAll('.source-card')).toHaveLength(8)
     await view.get('select').setValue('高程与地形')
     expect(view.findAll('.source-card')).toHaveLength(3)
     expect(view.text()).toContain('Copernicus Data Space')
