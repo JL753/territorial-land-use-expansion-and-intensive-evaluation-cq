@@ -84,7 +84,7 @@ it('初始空快照显示真实入库引导，并将键盘焦点送到文件选�
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: DataCenter }] })
   await router.push('/data')
   await router.isReady()
-  const view = mount(DataCenter, { global: { plugins: [pinia, router] } })
+  const view = mount(DataCenter, { attachTo: document.body, global: { plugins: [pinia, router] } })
   try {
     await flushPromises()
     expect(view.get('#first-run-title').text()).toBe('先建立第一套可复算资料')
