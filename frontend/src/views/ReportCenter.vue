@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useCatalogHeadStore } from '../stores/catalogHead'
 import { analysisApi } from '../api/analysis'
