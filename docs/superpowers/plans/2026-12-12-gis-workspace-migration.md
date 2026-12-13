@@ -20,7 +20,7 @@
 
 ### P3：真实页面视觉与研究总览
 
-- [ ] 在工作区单测和 `frontend/e2e/workspace.spec.ts` 比对首页快照绑定、空库状态和六页布局/主题。**该浏览器套件（含 axe 扫描与截图）本轮未执行：先前请求被拒绝，未绕过。** 单测层已覆盖主题、外壳和总览状态。
+- [x] 在工作区单测和 `frontend/e2e/workspace.spec.ts` 比对首页快照绑定、空库状态和六页布局/主题。PR #8 合并前已在 GitHub Actions 的 browser job 实际运行六页布局截图与 WCAG 2.1 AA axe 扫描；1366×768、1024×768、390×844 三种视口均通过，并上传 `workspace-visual-and-axe-results` 制品。
 - [x] `frontend/src/views/Home.vue` 继续复用 `GeoScene.vue`；新增 `components/overview/OverviewSummary.vue` 读取真实目录、冲突与运行统计。使用 `GeoScene.vue` 已固定选择的运行共享地图、图表、表格及证据，绝不混用活动快照与历史结果。使用 `research.css`、`styles/library.css`、`assistant.css` 和视图局部样式接入语义变量，地图画布保留局部深色、保留原渲染器和失败回退。
 - [x] 在数据接入处展示业务步骤，不以示意进度代替任务状态；继续使用现有导入表单、冲突核对和发布。研究流程/助手视图沿用现有表单、状态、调用和回放，更新视觉与可访问性。总览、冲突、图表、上传单测通过；普通 Chrome 全流程（`library-to-report.spec.ts`）2/2 通过，覆盖真实上传、worker、分析、报告与回滚复算。
 
@@ -45,10 +45,10 @@
 
 ### P7：质量门禁
 
-- [ ] `frontend/e2e/workspace.spec.ts` 走真登录/真实 API，覆盖 1366×768、1024×768、390×844，六页截图、主题状态和键盘导航；扫描 WCAG 2.1 AA。**未执行，未取得截图或 axe 结果；本轮不声明任何视觉快照或 WCAG 结论。**
+- [x] `frontend/e2e/workspace.spec.ts` 走真登录/真实 API，覆盖 1366×768、1024×768、390×844，六页截图、主题状态和键盘导航；扫描 WCAG 2.1 AA。GitHub Actions Run `49008635300` 的 browser job 全部通过，截图与 axe 结果已上传；这属于自动化扫描结果，不等同于人工视觉验收或完整无障碍认证。
 - [x] 增量加入现有 `.github/workflows/tests.yml`，不替换原三条验证 job。Django `check`、`makemigrations --check --dry-run`、`migrate --noinput`、全测、严格 `spectacular`，前端 `generate:api`、`type-check`、`build`、Vitest、普通与生产离线 E2E 均在本机隔离环境通过；按正常流程向临时库导入合成面板后 `audit` 通过。不把测试夹具写成真实全国结果，不声明真实 Ollama／OS 沙箱已通过。
 
-## 2026-12-12 验证记录
+## 2026-12-13 GitHub Actions 基线验证\n\nPR #8 合并到 main 的提交 `a32b5b102904dbec41ee4a552a9324de0ffc2ace`，Actions Run `49008635300` 三个 Job 全部 success：Django 637 项（1 项平台跳过）、前端 16 文件/66 项、真实登录与合成研究流程 2 项、六页截图与 axe 6 项、生产离线壳 2 项。后续 `feat/research-workbench-finish` 分支新增的空库引导、数据源目录、CSV 下载与 URL 状态属于增量工作，需等待该分支 CI 后再标记完成。\n\n## 2026-12-12 验证记录
 
 隔离环境：独立临时 `LAND_DB_PATH`/`LAND_LIBRARY_ROOT`，`LAND_AI_MAPPING=0`；未迁移开发库，未触碰用户资料。
 
