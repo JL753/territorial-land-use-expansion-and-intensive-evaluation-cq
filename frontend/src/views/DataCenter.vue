@@ -73,7 +73,7 @@ function viewSnapshot(id: number) { selectSection('catalog', id) }
 async function focusUpload() {
   await nextTick()
   const input = document.getElementById('library-files') as HTMLInputElement | null
-  input?.scrollIntoView?.({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
+  input?.scrollIntoView?.({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
   input?.focus()
 }
 

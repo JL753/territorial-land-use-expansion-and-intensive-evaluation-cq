@@ -1,4 +1,5 @@
 import { createPinia, disposePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import { libraryApi } from '../api/library'
 import { useCatalogHeadStore } from '../stores/catalogHead'
@@ -26,9 +27,12 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
     throw new Error('Unexpected request: ' + url.pathname)
   })
   vi.stubGlobal('fetch', fetchApi)
-  const view = mount(DataCenter, { global: { plugins: [pinia] } })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: DataCenter, props: (route) => ({ initialSection: typeof route.query.section === 'string' ? route.query.section : undefined }) }] })
+  await router.push('/data')
+  await router.isReady()
+  const view = mount(DataCenter, { global: { plugins: [pinia, router] } })
   async function click(text: string) {
-    const button = view.findAll('button').find((item) => item.text() === text)
+    const button = view.findAll('button').find((item) => item.text().trim() === text || item.text().includes(text))
     expect(button, text).toBeDefined()
     await button!.trigger('click')
     await flushPromises()
@@ -45,14 +49,48 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
     expect(view.text()).toContain('结果快照 #2')
     await click('查看快照 #2')
     expect(view.get('#library-catalog-title').text()).toBe('标准资料与原件')
+    expect(router.currentRoute.value.query).toMatchObject({ section: 'catalog', snapshot_id: '2' })
     const fetches = fetchApi.mock.calls.map(([req]) => new URL(req.url))
     expect(fetches.some((url) => url.pathname === '/api/v1/library/catalog' && url.searchParams.get('kind') === 'panel' && url.searchParams.get('snapshot_id') === '2')).toBe(true)
     expect(head.head?.snapshot_id).toBe(3)
-    await view.setProps({ initialSection: 'catalog' })
-    expect(view.get('#library-catalog-title').text()).toBe('标准资料与原件')
-    await view.setProps({ initialSection: 'invalid' })
-    expect(view.get('ol[aria-label="资料入库流程"]').isVisible()).toBe(true)
+    await click('回到当前快照')
+    expect(router.currentRoute.value.query.snapshot_id).toBeUndefined()
+    await click('数据源')
+    expect(view.get('#source-directory-title').text()).toBe('数据源检索目录')
+    expect(router.currentRoute.value.query.section).toBe('sources')
+    expect(view.findAll('a[target="_blank"]').length).toBe(5)
     expect(fetches.every((url) => !url.pathname.startsWith('/api/v1/ingest/'))).toBe(true)
+  } finally {
+    view.unmount()
+    disposePinia(pinia)
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})
+
+
+it('初始空快照显示真实入库引导，并将键盘焦点送到文件选择器', async () => {
+  const pinia = createPinia()
+  const head = useCatalogHeadStore(pinia)
+  head.head = { snapshot_id: 1, revision: 0 }
+  vi.spyOn(libraryApi, 'imports').mockResolvedValue({ count: 0, next: null, results: [] })
+  const fetchApi = vi.fn(async (request: Request) => {
+    const url = new URL(request.url)
+    if (url.pathname === '/api/v1/library/current') return Response.json(head.head)
+    if (url.pathname === '/api/v1/library/catalog') return Response.json({ count: 0, next: null, results: [], coverage: {}, snapshot_id: 1 })
+    throw new Error('Unexpected request: ' + url.pathname)
+  })
+  vi.stubGlobal('fetch', fetchApi)
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: DataCenter }] })
+  await router.push('/data')
+  await router.isReady()
+  const view = mount(DataCenter, { global: { plugins: [pinia, router] } })
+  try {
+    await flushPromises()
+    expect(view.get('#first-run-title').text()).toBe('先建立第一套可复算资料')
+    expect(view.get('a[download]').attributes('href')).toBe('/templates/county-panel-template.csv')
+    await view.get('.first-run-primary').trigger('click')
+    expect(document.activeElement).toBe(view.get('#library-files').element)
   } finally {
     view.unmount()
     disposePinia(pinia)
