@@ -32,11 +32,12 @@ function readFilters(): ReportFilters {
 const filters = ref<ReportFilters>(readFilters())
 const page = ref(positiveQuery(route.query.page, 1) ?? 1)
 const selected = ref<number | null>(positiveQuery(route.query.run_id))
-watch(() => route.fullPath, () => {
+watch(() => [route.query.kind, route.query.snapshot_id, route.query.boundary_edition_id, route.query.year,
+  route.query.region_code, route.query.method_version, route.query.page] as const, () => {
   filters.value = readFilters()
   page.value = positiveQuery(route.query.page, 1) ?? 1
-  selected.value = positiveQuery(route.query.run_id)
 })
+watch(() => route.query.run_id, (value) => { selected.value = positiveQuery(value) })
 function syncRoute() {
   const query: LocationQueryRaw = { ...route.query }
   for (const key of ['kind', 'snapshot_id', 'boundary_edition_id', 'year', 'region_code', 'method_version', 'page', 'run_id']) delete query[key]
