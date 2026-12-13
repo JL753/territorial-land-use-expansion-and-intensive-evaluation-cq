@@ -14,6 +14,34 @@ const fields = {
   <details class="asset-card" :open="!props.draft.inspection.kind || props.draft.kind === 'raster' || (props.draft.kind === 'panel' && !props.draft.boundary)">
     <summary>{{ props.draft.upload.filename }} <span class="muted">· {{ props.draft.inspection.format ?? '待识别' }} · 已归档</span></summary>
     <p v-for="hint in props.draft.inspection.hints" :key="hint" class="muted">{{ hint }}</p>
+    <section v-if="props.draft.inspection.raster_preview" class="raster-preflight wide"
+      :data-raster-hint="props.draft.inspection.raster_preview.classification_hint"
+      aria-labelledby="raster-preflight-title">
+      <header>
+        <h3 id="raster-preflight-title">GeoTIFF 原件预检</h3>
+        <span>{{ props.draft.inspection.raster_preview.sampling === 'decimated' ? '有界抽样 · 非全幅质检' : '预览' }}</span>
+      </header>
+      <dl>
+        <div><dt>栅格尺寸</dt><dd>{{ props.draft.inspection.raster_preview.full_shape[1].toLocaleString() }} × {{ props.draft.inspection.raster_preview.full_shape[0].toLocaleString() }}</dd></div>
+        <div><dt>数据类型 / 波段</dt><dd>{{ props.draft.inspection.raster_preview.dtype }} / {{ props.draft.inspection.raster_preview.band_count }}</dd></div>
+        <div><dt>坐标系</dt><dd>{{ props.draft.inspection.raster_preview.crs ?? '未写入' }}</dd></div>
+        <div><dt>像元分辨率</dt><dd>{{ props.draft.inspection.raster_preview.resolution.map(value => Number(value.toPrecision(6))).join(' × ') }}（CRS 单位）</dd></div>
+        <div><dt>抽样值域</dt><dd>{{ props.draft.inspection.raster_preview.sample_min ?? '无有效像元' }} – {{ props.draft.inspection.raster_preview.sample_max ?? '无有效像元' }}</dd></div>
+        <div><dt>NoData</dt><dd>{{ props.draft.inspection.raster_preview.nodata ?? '未声明' }}</dd></div>
+        <div><dt>有效抽样像元</dt><dd>{{ props.draft.inspection.raster_preview.sample_valid_count.toLocaleString() }}</dd></div>
+        <div><dt>抽样唯一值数量</dt><dd>{{ props.draft.inspection.raster_preview.sampled_unique_count }}</dd></div>
+        <div v-if="props.draft.inspection.raster_preview.integer_band"><dt>抽样类别值</dt><dd>{{ props.draft.inspection.raster_preview.sample_unique_values.join('、') || '无' }}</dd></div>
+      </dl>
+      <p v-if="props.draft.inspection.raster_preview.classification_hint === 'no_valid_sample'" class="raster-preflight-warning" role="alert">
+        抽样窗口内没有有效像元。请检查 NoData、数据掩膜和覆盖范围；当前不能据此判断它是分类栅格还是 DEM。
+      </p>
+      <p v-else-if="props.draft.inspection.raster_preview.classification_hint === 'continuous_or_many_values'" class="raster-preflight-warning" role="alert">
+        抽样呈连续数值或类别值较多，可能是 DEM / 高程栅格。当前资料库仅支持整数分类栅格；请勿将高程数据作为土地覆盖类别导入。
+      </p>
+      <p v-else class="raster-preflight-note" role="note">抽样看起来像整数分类栅格候选。类别编码仍必须逐项对照该产品官方图例；此预检不替代后台全幅扫描。</p>
+      <p v-if="!props.draft.inspection.raster_preview.crs" class="raster-preflight-warning" role="alert">原件没有 CRS 元数据。请先核实数据说明并填写坐标系，不要凭地图位置猜测。</p>
+      <small>{{ props.draft.inspection.raster_preview.sampling_note }}；预览读取 {{ props.draft.inspection.raster_preview.sample_shape[1] }} × {{ props.draft.inspection.raster_preview.sample_shape[0] }} 个抽样像元。</small>
+    </section>
     <fieldset class="library-fields" :disabled="props.disabled">
       <label>资料类型<select v-model="props.draft.kind"><option value="">请选择</option><option v-for="(label, kind) in kindNames" :key="kind" :value="kind">{{ label }}</option></select></label>
       <template v-if="props.draft.kind === 'boundary'">
@@ -54,3 +82,18 @@ const fields = {
     </fieldset>
   </details>
 </template>
+
+<style scoped>
+.raster-preflight { display:grid; gap:.6rem; margin:.75rem 0; padding:.85rem; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-field); }
+.raster-preflight header { display:flex; justify-content:space-between; align-items:center; gap:.75rem; }
+.raster-preflight h3 { margin:0; font-size:.9rem; color:var(--text-heading); }
+.raster-preflight header span, .raster-preflight small { color:var(--text-muted); font-size:.72rem; }
+.raster-preflight dl { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.5rem; margin:0; }
+.raster-preflight dl div { min-width:0; padding:.45rem .55rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface-card); }
+.raster-preflight dt { color:var(--text-muted); font-size:.68rem; }
+.raster-preflight dd { margin:.2rem 0 0; color:var(--text-body); font-size:.78rem; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.raster-preflight-warning, .raster-preflight-note { margin:0; padding:.55rem .65rem; border-radius:var(--radius-sm); font-size:.76rem; line-height:1.55; }
+.raster-preflight-warning { color:var(--danger); background:color-mix(in srgb, var(--danger) 8%, transparent); }
+.raster-preflight-note { color:var(--text-body); background:var(--surface-card); }
+@media(max-width:48rem) { .raster-preflight dl { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+</style>

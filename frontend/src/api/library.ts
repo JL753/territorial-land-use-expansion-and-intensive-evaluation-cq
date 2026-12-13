@@ -3,12 +3,33 @@ import { apiUrl, jsonPost, requestJson } from './http'
 export const kindNames = { panel: '统计面板', boundary: '行政边界', raster: '分类栅格' } as const
 export type Kind = keyof typeof kindNames
 export interface Page<T> { results: T[]; count: number; next: number | null }
+export interface RasterPreview {
+  type: 'raster'
+  sampling: 'decimated'
+  sampling_note: string
+  sample_shape: [number, number]
+  full_shape: [number, number]
+  dtype: string
+  band_count: number
+  integer_band: boolean
+  sample_unique_values: number[]
+  sampled_unique_count: number
+  sample_valid_count: number
+  sample_min: number | null
+  sample_max: number | null
+  classification_hint: 'categorical_candidate' | 'continuous_or_many_values' | 'no_valid_sample'
+  resolution: [number, number]
+  nodata: number | null
+  crs: string | null
+  bounds: { left: number; bottom: number; right: number; top: number }
+}
 export interface Inspection {
   kind: Kind | null
   format: string | null
   declarations: { edition_label?: string }
   columns: { index: number; header: string; unit: string }[]
   hints: string[]
+  raster_preview: RasterPreview | null
 }
 export interface Declaration {
   kind: Kind

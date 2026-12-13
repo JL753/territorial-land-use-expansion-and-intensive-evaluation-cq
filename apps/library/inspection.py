@@ -7,7 +7,10 @@ from itertools import islice
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
+from rasterio.errors import RasterioIOError
+
 from apps.library.panel_reader import _column_infos, _find_header_row, _sniff_delimiter
+from apps.library.rasters import preview_raster_path
 from apps.library.shapefile_bundle import bundle_members
 
 _PREFIX_BYTES = 64 * 1024
@@ -16,10 +19,10 @@ _TIFF = (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+")
 _COLLECTION = re.compile(r'"type"\s*:\s*"FeatureCollection"')
 
 
-def _result(kind=None, format=None, *, declarations=None, columns=None, hints=()):
+def _result(kind=None, format=None, *, declarations=None, columns=None, hints=(), raster_preview=None):
     return {
         "kind": kind, "format": format, "declarations": declarations or {},
-        "columns": columns or [], "hints": list(hints),
+        "columns": columns or [], "hints": list(hints), "raster_preview": raster_preview,
     }
 
 
@@ -81,7 +84,22 @@ def inspect_original(path: Path, filename: str) -> dict:
         prefix = stream.read(_PREFIX_BYTES + 1)
     label = Path(filename).stem[:128] or "新边界版本"
     if prefix[:4] in _TIFF:
-        return _result("raster", "geotiff", hints=("请从产品文档填写年份、产品名称和分类编码。",))
+        try:
+            preview = preview_raster_path(path)
+        except (OSError, ValueError, RasterioIOError):
+            return _result("raster", "geotiff", hints=(
+                "已识别 TIFF 文件头，但无法读取有效的 GeoTIFF 元数据；请检查文件完整性、波段和 CRS。",
+            ))
+        hints = ["请从产品文档填写年份、产品名称和分类编码。", preview["sampling_note"]]
+        if preview["classification_hint"] == "no_valid_sample":
+            hints.append("抽样窗口内没有有效像元；请检查 NoData、数据掩膜和栅格覆盖。")
+        elif preview["classification_hint"] == "continuous_or_many_values":
+            hints.append(
+                "抽样呈连续数值或类别值较多，可能是 DEM/高程等连续栅格；当前入库流程仅支持整数分类栅格，请勿将其当作土地覆盖分类图导入。"
+            )
+        if not preview["crs"]:
+            hints.append("GeoTIFF 未提供 CRS；入库前必须根据原始数据说明核实并声明坐标系。")
+        return _result("raster", "geotiff", hints=tuple(hints), raster_preview=preview)
     if prefix[:4] == b"PK\x03\x04":
         return _zip_format(path, label)
     if prefix[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":

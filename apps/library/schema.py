@@ -50,12 +50,34 @@ class InspectionColumnSerializer(serializers.Serializer):
     unit = serializers.CharField()
 
 
+class RasterPreviewSerializer(serializers.Serializer):
+    type = serializers.ChoiceField(choices=("raster",))
+    sampling = serializers.ChoiceField(choices=("decimated",))
+    sampling_note = serializers.CharField()
+    sample_shape = serializers.ListField(child=serializers.IntegerField(), min_length=2, max_length=2)
+    full_shape = serializers.ListField(child=serializers.IntegerField(), min_length=2, max_length=2)
+    dtype = serializers.CharField()
+    band_count = serializers.IntegerField()
+    integer_band = serializers.BooleanField()
+    sample_unique_values = serializers.ListField(child=serializers.IntegerField())
+    sampled_unique_count = serializers.IntegerField()
+    sample_valid_count = serializers.IntegerField()
+    sample_min = serializers.FloatField(allow_null=True)
+    sample_max = serializers.FloatField(allow_null=True)
+    classification_hint = serializers.ChoiceField(choices=("categorical_candidate", "continuous_or_many_values", "no_valid_sample"))
+    resolution = serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2)
+    nodata = serializers.FloatField(allow_null=True)
+    crs = serializers.CharField(allow_null=True)
+    bounds = serializers.DictField(child=serializers.FloatField())
+
+
 class InspectionSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=("panel", "boundary", "raster"), allow_null=True)
     format = serializers.CharField(allow_null=True)
     declarations = serializers.DictField()
     columns = InspectionColumnSerializer(many=True)
     hints = serializers.ListField(child=serializers.CharField())
+    raster_preview = RasterPreviewSerializer(allow_null=True)
 
 
 class AssetItemSerializer(serializers.Serializer):
