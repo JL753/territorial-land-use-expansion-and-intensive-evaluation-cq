@@ -91,11 +91,13 @@ def inspect_original(path: Path, filename: str) -> dict:
                 "已识别 TIFF 文件头，但无法读取有效的 GeoTIFF 元数据；请检查文件完整性、波段和 CRS。",
             ))
         hints = ["请从产品文档填写年份、产品名称和分类编码。", preview["sampling_note"]]
-        if preview["classification_hint"] == "continuous_or_many_values":
+        if preview["classification_hint"] == "no_valid_sample":
+            hints.append("抽样窗口内没有有效像元；请检查 NoData、数据掩膜和栅格覆盖。")
+        elif preview["classification_hint"] == "continuous_or_many_values":
             hints.append(
                 "抽样呈连续数值或类别值较多，可能是 DEM/高程等连续栅格；当前入库流程仅支持整数分类栅格，请勿将其当作土地覆盖分类图导入。"
             )
-        elif not preview["crs"]:
+        if not preview["crs"]:
             hints.append("GeoTIFF 未提供 CRS；入库前必须根据原始数据说明核实并声明坐标系。")
         return _result("raster", "geotiff", hints=tuple(hints), raster_preview=preview)
     if prefix[:4] == b"PK\x03\x04":
