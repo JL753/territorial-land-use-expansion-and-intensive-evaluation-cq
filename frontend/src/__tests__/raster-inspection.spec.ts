@@ -13,7 +13,7 @@ const draft: Draft = {
     hints: ['抽稀采样仅供预览'], raster_preview: {
       type: 'raster', sampling: 'decimated', sampling_note: '抽样不是全幅校验',
       sample_shape: [256, 256], full_shape: [12000, 16000], dtype: 'float32', band_count: 1,
-      integer_band: false, sample_unique_values: [], sampled_unique_count: 65536,
+      integer_band: false, sample_unique_values: [], sampled_unique_count: 65536, sample_valid_count: 65536,
       sample_min: 120.5, sample_max: 2845.75, classification_hint: 'continuous_or_many_values',
       resolution: [30, 30], nodata: -9999, crs: 'EPSG:32648',
       bounds: { left: 100, bottom: 200, right: 300, top: 400 },
@@ -42,7 +42,7 @@ it('keeps categorical rasters as candidates but still asks users to verify the o
   const candidate = structuredClone(draft)
   candidate.inspection.raster_preview = {
     ...candidate.inspection.raster_preview!,
-    dtype: 'uint8', integer_band: true, sample_unique_values: [0, 1, 8], sampled_unique_count: 3,
+    dtype: 'uint8', integer_band: true, sample_unique_values: [0, 1, 8], sampled_unique_count: 3, sample_valid_count: 65536,
     sample_min: 0, sample_max: 8, classification_hint: 'categorical_candidate',
   }
   const view = mount(ImportDeclarations, { props: { draft: candidate, peers: [], editions: [], disabled: false } })
