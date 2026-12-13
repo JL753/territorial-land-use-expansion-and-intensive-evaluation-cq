@@ -12,7 +12,7 @@ import numpy as np
 import rasterio
 from affine import Affine
 from pyproj import CRS
-from rasterio.warp import calculate_default_transform, reproject, Resampling
+from rasterio.warp import calculate_default_transform, reproject, Resampling, transform_bounds
 from rasterio.windows import Window
 
 from apps.library.boundaries import EvidenceRecord
@@ -99,7 +99,7 @@ def validate_terrain(path, declaration) -> TerrainCandidate:
                 issues.append(TerrainIssue("missing_crs", "DEM 未包含坐标系，且未声明原始 CRS。"))
             else:
                 crs_label = source_crs.to_string()
-                bounds = rasterio.warp.transform_bounds(source_crs, GRID_CRS, *dataset.bounds, densify_pts=21)
+                bounds = transform_bounds(source_crs, GRID_CRS, *dataset.bounds, densify_pts=21)
                 if not all(math.isfinite(value) for value in bounds) or not (
                     -180 <= bounds[0] < bounds[2] <= 180 and -90 <= bounds[1] < bounds[3] <= 90
                 ):
