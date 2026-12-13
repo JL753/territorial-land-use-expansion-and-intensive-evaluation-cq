@@ -1,11 +1,17 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+const query = ref('')
+const category = ref('全部类型')
 const sources = [
-  { name: '时空数据云', short: 'GSCloud', href: 'https://www.gscloud.cn/', focus: '遥感影像与土地覆盖数据检索入口', tags: ['遥感', '土地覆盖'] },
-  { name: '地理空间数据云', short: 'GeoData', href: 'https://www.geodata.cn/main/', focus: '地理空间科学数据集检索入口', tags: ['空间数据', '科学数据'] },
-  { name: '国家青藏高原科学数据中心', short: 'TPDC', href: 'https://data.tpdc.ac.cn/login', focus: '专题科学数据检索入口，部分资源需登录或申请', tags: ['专题数据', '申请制资源'] },
-  { name: '天地图目录', short: 'Tianditu', href: 'https://mulu.tianditu.gov.cn/', focus: '地图服务与地理信息资源目录', tags: ['地图服务', '地理信息'] },
-  { name: 'GISREAL', short: 'GISREAL', href: 'https://www.gisreal.cn/', focus: 'GIS 与遥感相关资源检索入口', tags: ['GIS', '遥感'] },
+  { name: '时空数据云', short: 'GSCloud', category: '遥感与土地覆盖', href: 'https://www.gscloud.cn/', focus: '遥感影像与土地覆盖数据检索入口', tags: ['遥感', '土地覆盖'] },
+  { name: '地理空间数据云', short: 'GeoData', category: '空间科学数据', href: 'https://www.geodata.cn/main/', focus: '地理空间科学数据集检索入口', tags: ['空间数据', '科学数据'] },
+  { name: '国家青藏高原科学数据中心', short: 'TPDC', category: '专题科学数据', href: 'https://data.tpdc.ac.cn/login', focus: '专题科学数据检索入口，部分资源需登录或申请', tags: ['专题数据', '申请制资源'] },
+  { name: '天地图目录', short: 'Tianditu', category: '地图与地理服务', href: 'https://mulu.tianditu.gov.cn/', focus: '地图服务与地理信息资源目录', tags: ['地图服务', '地理信息'] },
+  { name: 'GISREAL', short: 'GISREAL', category: 'GIS 与遥感工具', href: 'https://www.gisreal.cn/', focus: 'GIS 与遥感相关资源检索入口', tags: ['GIS', '遥感'] },
 ]
+const categories = ['全部类型', ...new Set(sources.map((item) => item.category))]
+const filtered = computed(() => sources.filter((item) => (category.value === '全部类型' || item.category === category.value)
+  && `${item.name} ${item.short} ${item.focus} ${item.tags.join(' ')}`.toLocaleLowerCase().includes(query.value.trim().toLocaleLowerCase())))
 const checks = ['数据年份与时间范围', '空间分辨率、坐标系和投影参数', '行政区划版本及六位区划代码', '分类编码、目标类别和 NoData 定义', '数据许可、引用要求与下载限制', '原始文件名、下载页面和文件 SHA-256']
 </script>
 
@@ -39,6 +45,12 @@ const checks = ['数据年份与时间范围', '空间分辨率、坐标系和�
 .source-heading h2 { margin:0; font-size:1.2rem; }
 .source-heading p:not(.source-kicker) { max-width:62ch; margin:.4rem 0 0; color:var(--text-muted); font-size:.86rem; line-height:1.65; }
 .source-count { flex:0 0 auto; padding:.35rem .55rem; border:1px solid var(--line); border-radius:999px; color:var(--text-brand); font: .7rem var(--font-mono); }
+.source-filters { display:flex; align-items:end; flex-wrap:wrap; gap:.6rem; padding:.75rem; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-field); }
+.source-filters label { display:grid; gap:.25rem; min-width:min(100%,13rem); color:var(--text-muted); font-size:.76rem; }
+.source-filters input, .source-filters select { min-height:2.35rem; }
+.source-filters span { color:var(--text-muted); font-size:.76rem; }
+.source-filters button { border:1px solid var(--line); border-radius:var(--radius-sm); padding:.45rem .65rem; background:var(--surface-card); color:var(--text-body); cursor:pointer; }
+.source-empty { margin:0; padding:.8rem; color:var(--text-muted); }
 .source-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:.7rem; }
 .source-card { display:grid; align-content:start; gap:.55rem; min-width:0; padding:1rem; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-field); }
 .source-card-top { display:flex; justify-content:space-between; align-items:center; gap:.4rem; color:var(--text-brand); font: .7rem var(--font-mono); }
