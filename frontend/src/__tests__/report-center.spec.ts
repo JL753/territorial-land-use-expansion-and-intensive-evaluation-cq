@@ -122,7 +122,9 @@ it('keeps report figure selections local and refuses charts from another snapsho
     await flushPromises()
     const row = app.get('[data-report-run="42"]')
     await row.get('[data-action="report-details"]').trigger('click')
+    await flushPromises()
     await row.get('[data-action="report-charts"]').trigger('click')
+    await flushPromises()
     await vi.dynamicImportSettled()
     await vi.waitFor(() => expect(row.get('[role="alert"]').text()).toContain('不匹配'))
     expect(row.find('table[aria-label="趋势表格视图"]').exists()).toBe(false)
@@ -141,6 +143,7 @@ it('keeps report figure selections local and refuses charts from another snapsho
     expect(selection.state).toEqual(original)
     expect(router.currentRoute.value.query).toEqual({})
     await row.get('[data-action="report-details"]').trigger('click')
+    await flushPromises()
     expect(row.find('table[aria-label="趋势表格视图"]').exists()).toBe(false)
   } finally { app.unmount(); disposePinia(pinia) }
 })
