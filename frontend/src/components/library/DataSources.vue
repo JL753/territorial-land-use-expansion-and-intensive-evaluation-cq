@@ -28,7 +28,7 @@ const checks = ['数据年份与时间范围', '空间分辨率、坐标系和�
       <ul><li v-for="item in checks" :key="item">{{ item }}</li></ul>
       <p>CLCD 等土地覆盖产品中的不透水面类别只能按产品分类字典解释为研究代理，不应直接写成法定建设用地。不同产品的类别编码不可互相套用。</p>
     </section>
-    <div class="source-footer"><span>下载完成后</span><RouterLink :to="/data">返回导入与任务 →</RouterLink></div>
+    <div class="source-footer"><span>下载完成后</span><RouterLink to="/data">返回导入与任务 →</RouterLink></div>
   </section>
 </template>
 
