@@ -29,30 +29,24 @@ function readFilters(): ReportFilters {
   const method_version = typeof query.method_version === 'string' && query.method_version.length <= 64 ? query.method_version : undefined
   return { kind, snapshot_id, boundary_edition_id, year, region_code, method_version }
 }
-const filters = ref<ReportFilters>(readFilters())
-const page = ref(positiveQuery(route.query.page, 1) ?? 1)
-const selected = ref<number | null>(positiveQuery(route.query.run_id))
-watch(() => [route.query.kind, route.query.snapshot_id, route.query.boundary_edition_id, route.query.year,
-  route.query.region_code, route.query.method_version, route.query.page] as const, () => {
-  filters.value = readFilters()
-  page.value = positiveQuery(route.query.page, 1) ?? 1
-})
-watch(() => route.query.run_id, (value) => { selected.value = positiveQuery(value) })
-function syncRoute() {
+const filters = computed<ReportFilters>(readFilters)
+const page = computed(() => positiveQuery(route.query.page, 1) ?? 1)
+const selected = computed(() => positiveQuery(route.query.run_id))
+function syncRoute(nextFilters: ReportFilters, nextPage: number, nextSelected: number | null) {
   const query: LocationQueryRaw = { ...route.query }
   for (const key of ['kind', 'snapshot_id', 'boundary_edition_id', 'year', 'region_code', 'method_version', 'page', 'run_id']) delete query[key]
-  for (const [key, value] of Object.entries(filters.value)) if (value !== undefined && value !== '') query[key] = String(value)
-  if (page.value > 1) query.page = String(page.value)
-  if (selected.value !== null) query.run_id = String(selected.value)
+  for (const [key, value] of Object.entries(nextFilters)) if (value !== undefined && value !== '') query[key] = String(value)
+  if (nextPage > 1) query.page = String(nextPage)
+  if (nextSelected !== null) query.run_id = String(nextSelected)
   void router.replace({ query })
 }
 const { data, loading, problem, reload } = useAnalysisQuery((signal) => analysisApi.list({
   ...filters.value, status: 'succeeded', page: page.value,
 }, signal))
 const reports = computed(() => data.value?.results.filter((run) => run.status === 'succeeded') ?? [])
-function apply(next: ReportFilters) { filters.value = next; selected.value = null; page.value = 1; syncRoute() }
-function changePage(next: number) { selected.value = null; page.value = next; syncRoute() }
-function toggleRun(id: number) { selected.value = selected.value === id ? null : id; syncRoute() }
+function apply(next: ReportFilters) { syncRoute(next, 1, null) }
+function changePage(next: number) { syncRoute(filters.value, next, null) }
+function toggleRun(id: number) { syncRoute(filters.value, page.value, selected.value === id ? null : id) }
 </script>
 
 <template>
