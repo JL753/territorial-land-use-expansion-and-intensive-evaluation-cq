@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, disposePinia } from 'pinia'
 import { useCatalogHeadStore } from '../stores/catalogHead'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import Home from '../views/Home.vue'
 
 function openOverview(respond: (url: URL) => Response | Promise<Response>) {
@@ -9,8 +10,9 @@ function openOverview(respond: (url: URL) => Response | Promise<Response>) {
   const pinia = createPinia()
   const head = useCatalogHeadStore(pinia)
   head.head = { snapshot_id: 11, revision: 4 }
-  const view = mount(Home, { global: { plugins: [pinia], stubs: { GeoScene: true, RouterLink: true } } })
-  return { view, head, urls: () => fetchApi.mock.calls.map(([request]) => new URL(request.url)), close() {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: Home }, { path: '/data', component: { template: '<div />' } }] })
+  const view = mount(Home, { global: { plugins: [pinia, router], stubs: { GeoScene: true } } })
+  return { view, head, router, urls: () => fetchApi.mock.calls.map(([request]) => new URL(request.url)), close() {
     view.unmount()
     disposePinia(pinia)
     vi.unstubAllGlobals()
@@ -85,5 +87,25 @@ it('切换快照时清空旧统计，忽略迟到的旧响应', async () => {
     expect(overview.view.get('[data-workflow="quality"]').attributes('data-state')).toBe('ready')
     expect(overview.view.get('[data-workflow="analysis"]').attributes('data-state')).toBe('pending')
     expect(overview.view.get('[data-workflow="report"]').attributes('data-state')).toBe('pending')
+  } finally { overview.close() }
+})
+
+
+it('初始空快照在总览展示首次入库引导，资料归档状态不会误报就绪', async () => {
+  const overview = openOverview((url) => {
+    if (url.pathname.endsWith('/catalog')) return Response.json({ snapshot_id: 11, count: 0, coverage: { regions: 0, years: [] }, results: [], next: null })
+    if (url.pathname.endsWith('/runs')) return Response.json({ count: 0, results: [], next: null })
+    if (url.pathname.endsWith('/conflicts')) return Response.json({ count: 0, snapshot_id: 11, revision: 0, results: [], next: null })
+    throw new Error(`Unexpected request: ${url.pathname}`)
+  })
+  try {
+    overview.head.head = { snapshot_id: 11, revision: 0 }
+    await flushPromises()
+    expect(overview.view.get('[data-workflow="archive"]').attributes('data-state')).toBe('pending')
+    expect(overview.view.get('[data-workflow="archive"]').text()).toContain('初始空快照')
+    expect(overview.view.get('#first-run-title').text()).toBe('先建立第一套可复算资料')
+    await overview.view.get('.first-run-primary').trigger('click')
+    await flushPromises()
+    expect(overview.router.currentRoute.value.path).toBe('/data')
   } finally { overview.close() }
 })

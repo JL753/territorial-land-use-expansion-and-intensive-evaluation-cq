@@ -45,7 +45,7 @@ const workflow = computed(() => {
   const hasPanel = panel.data.value?.snapshot_id === snapshot?.snapshot_id
     && typeof regionCount === 'number' && regionCount > 0
   const runCount = runs.data.value?.count
-  const archiveState: FlowState = catalog.problem ? 'error' : snapshot ? 'ready' : 'loading'
+  const archiveState: FlowState = catalog.problem ? 'error' : !snapshot ? 'loading' : snapshot.revision === 0 ? 'pending' : 'ready'
   const qualityState: FlowState = !snapshot ? 'pending'
     : conflicts.loading.value ? 'loading'
       : conflicts.problem.value ? 'error'
@@ -72,7 +72,7 @@ const workflow = computed(() => {
         : '当前快照暂无已发布运行，可在输入齐备后启动分析。'
   return [
     { id: 'archive', title: '资料归档', state: archiveState, label: stateLabels[archiveState],
-      detail: snapshot ? `活动快照 #${snapshot.snapshot_id} · 修订 ${snapshot.revision}。` : catalog.problem || '正在读取活动资料快照。',
+      detail: snapshot ? snapshot.revision === 0 ? `活动快照 #${snapshot.snapshot_id} 是初始空快照，请先导入真实资料。` : `活动快照 #${snapshot.snapshot_id} · 修订 ${snapshot.revision}。` : catalog.problem || '正在读取活动资料快照。',
       path: '/data', action: '管理资料' },
     { id: 'quality', title: '数据核验', state: qualityState, label: stateLabels[qualityState],
       detail: qualityDetail, path: '/data', action: '核对数据' },
