@@ -12,7 +12,7 @@ export function localMapStyle(): StyleSpecification {
       { id: 'background', type: 'background', paint: { 'background-color': atlasBackground } },
       { id: 'atlas-fill', type: 'fill', source: 'atlas', paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': .92 } },
       { id: 'atlas-outline', type: 'line', source: 'atlas', paint: {
-        'line-color': ['case', ['boolean', ['get', 'selected'], false], '#eefaff', '#71c9d6'],
+        'line-color': ['case', ['boolean', ['get', 'selected'], false], '#173f4a', '#789a99'],
         'line-width': ['case', ['boolean', ['get', 'selected'], false], 2.6, 1.1],
       } },
     ],

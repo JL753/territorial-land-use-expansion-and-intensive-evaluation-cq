@@ -1,7 +1,7 @@
 import type { Metric } from '../../api/analysis'
 
-export const missingColor = '#28394b'
-const neutral = '#586572'
+export const missingColor = '#d6e2df'
+const neutral = '#71858a'
 const blue = ['#1757ac', '#257de0', '#6aabf1'] as const
 const red = ['#944652', '#bf525a', '#eb6263'] as const
 export const maxMetricHeight = 65_000

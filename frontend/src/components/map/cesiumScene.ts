@@ -29,7 +29,7 @@ function addFeature(viewer: Viewer, feature: AtlasFeature, heightLimit: number, 
       const edge = viewer.entities.add({ polyline: {
         positions: ringPositions(ring, Math.max(base, height) + .15),
         width: properties.selected ? 3 : 1.3,
-        material: Color.fromCssColorString(properties.selected ? '#eefaff' : '#71c9d6'),
+        material: Color.fromCssColorString(properties.selected ? '#173f4a' : '#789a99'),
       } })
       picks.set(edge, feature)
     }
