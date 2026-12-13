@@ -797,6 +797,7 @@ class RasterSceneGroupingTests(RasterTestBase):
         asset = self.raster(values, dtype="float32")
         preview = preview_raster(asset, store=self.store)
         self.assertFalse(preview["integer_band"])
+        self.assertEqual(preview["sample_valid_count"], 4)
         self.assertEqual(preview["sample_unique_values"], [])
         self.assertEqual(preview["classification_hint"], "continuous_or_many_values")
         self.assertAlmostEqual(preview["sample_min"], 312.4, places=3)
