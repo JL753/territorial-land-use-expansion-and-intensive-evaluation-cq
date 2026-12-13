@@ -30,7 +30,7 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: DataCenter, props: (route) => ({ initialSection: typeof route.query.section === 'string' ? route.query.section : undefined }) }] })
   await router.push('/data')
   await router.isReady()
-  const view = mount(DataCenter, { global: { plugins: [pinia, router] } })
+  const view = mount(DataCenter, { attachTo: document.body, global: { plugins: [pinia, router] } })
   async function click(text: string) {
     const button = view.findAll('button').find((item) => item.text().trim() === text || item.text().includes(text))
     expect(button, text).toBeDefined()
