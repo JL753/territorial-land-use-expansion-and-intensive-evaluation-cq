@@ -59,7 +59,7 @@ function toggleRun(id: number) { selected.value = selected.value === id ? null :
     <PageHeading kicker="REPORT ARCHIVE / 05" title="报告中心" description="查看已发布运行的报告、质量说明和来源，导出属于同一固定运行的成果。">
       <template #actions><RouterLink class="research-link" to="/analysis">前往分析实验室 ↗</RouterLink></template>
     </PageHeading>
-    <UiCard><ReportSearch :active-snapshot="catalog.head?.snapshot_id" @apply="apply" /></UiCard>
+    <UiCard><ReportSearch :active-snapshot="catalog.head?.snapshot_id" :initial-filters="filters" @apply="apply" /></UiCard>
     <UiCard aria-labelledby="published-heading">
       <header class="report-list-heading"><h2 id="published-heading">已发布研究运行</h2><span v-if="data" class="research-muted">{{ data.count }} 项 · 本页 {{ reports.length }} 项</span></header>
       <p v-if="loading" role="status">正在读取报告目录…</p>
