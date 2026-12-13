@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import type { BatchTicket } from '../api/library'
 import CatalogTable from '../components/library/CatalogTable.vue'
@@ -32,14 +32,10 @@ const requestedSnapshot = computed(() => {
   const id = Number(value)
   return Number.isSafeInteger(id) ? id : null
 })
-const section = ref<Section>(requestedSnapshot.value ? 'catalog' : validSection(route.query.section ?? props.initialSection))
-watch(() => [route.query.section, route.query.snapshot_id] as const, ([value]) => {
-  inspectedSnapshot.value = requestedSnapshot.value
-  section.value = requestedSnapshot.value ? 'catalog' : validSection(value ?? props.initialSection)
-}, { flush: 'sync' })
+const section = computed<Section>(() => requestedSnapshot.value ? 'catalog' : validSection(route.query.section ?? props.initialSection))
 const uploads = ref<InstanceType<typeof UploadPanel>>()
 const activeBatch = ref<number | null>(null)
-const inspectedSnapshot = ref<number | null>(requestedSnapshot.value)
+const inspectedSnapshot = computed(() => requestedSnapshot.value)
 const epoch = ref(0)
 const workingSnapshot = computed(() => catalog.head?.snapshot_id ?? null)
 const catalogSnapshot = computed(() => inspectedSnapshot.value ?? workingSnapshot.value)
@@ -58,8 +54,6 @@ function changed() {
 }
 
 function selectSection(value: Section, snapshot = value === 'catalog' ? inspectedSnapshot.value : null) {
-  section.value = value
-  inspectedSnapshot.value = snapshot
   const query: LocationQueryRaw = { ...route.query }
   delete query.section
   delete query.snapshot_id
