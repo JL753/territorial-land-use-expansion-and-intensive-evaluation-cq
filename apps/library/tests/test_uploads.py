@@ -6,6 +6,10 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+import numpy as np
+import rasterio
+from rasterio.io import MemoryFile
+from rasterio.transform import from_origin
 from rest_framework.test import APIClient
 
 from apps.api.tests.support import SessionApiClient
@@ -76,6 +80,32 @@ class UploadInspectionTests(LibraryApiTestBase):
         self.assertEqual(response.json()['format'], 'csv')
         self.assertEqual(response.json()['columns'][0]['index'], 0)
         self.assertEqual(response['Cache-Control'], 'private, no-store')
+
+    def test_geotiff_inspection_returns_bounded_metadata_and_warns_for_continuous_dem(self):
+        with MemoryFile() as memory:
+            with memory.open(
+                driver="GTiff", height=2, width=2, count=1, dtype="float32",
+                crs="EPSG:4326", transform=from_origin(106.0, 30.0, 0.01, 0.01),
+            ) as dataset:
+                dataset.write(np.array([[312.4, 313.1], [318.8, 325.2]], dtype=np.float32), 1)
+            content = memory.read()
+
+        uid = self.create_upload(filename="elevation-dem.tif", byte_size=len(content))["upload_id"]
+        path = f"/api/v1/library/uploads/{uid}/inspect"
+        self.assertEqual(self.put_part(self.alice, uid, 0, content).status_code, 204)
+        self.assertEqual(self.alice.post(f"/api/v1/library/uploads/{uid}/complete").status_code, 200)
+        response = self.alice.get(path)
+        self.assertEqual(response.status_code, 200, response.content)
+        payload = response.json()
+        self.assertEqual(payload["kind"], "raster")
+        preview = payload["raster_preview"]
+        self.assertEqual(preview["full_shape"], [2, 2])
+        self.assertEqual(preview["dtype"], "float32")
+        self.assertEqual(preview["crs"], "EPSG:4326")
+        self.assertEqual(preview["classification_hint"], "continuous_or_many_values")
+        self.assertAlmostEqual(preview["sample_min"], 312.4, places=3)
+        self.assertAlmostEqual(preview["sample_max"], 325.2, places=3)
+        self.assertTrue(any("DEM" in hint and "请勿" in hint for hint in payload["hints"]))
 
     def test_archive_catalog_lists_original_metadata_even_before_import(self):
         content = b'archived but not interpreted'
