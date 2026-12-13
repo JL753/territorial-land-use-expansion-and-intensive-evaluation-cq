@@ -64,6 +64,10 @@ test('Django serves only exact shell routes and the first screen uses local reso
   for (const path of ['/analysis/', '/data/unknown', '/media/private.csv', '/shell-assets.json']) {
     expect((await request.get(path)).status(), path).toBe(404)
   }
+  const template = await request.get('/templates/county-panel-template.csv')
+  expect(template.status()).toBe(200)
+  expect(template.headers()['content-type']).toContain('text/csv')
+  expect(await template.text()).toContain('行政区划代码,区县名称,年份')
   const admin = await request.get('/admin/', { maxRedirects: 0 })
   expect(admin.status()).toBe(302)
   expect(admin.headers().location).toContain('/admin/login/')

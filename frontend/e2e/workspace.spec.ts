@@ -76,3 +76,18 @@ test('移动导航可键盘操作且选中的主题重载后恢复', async ({ pa
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   await scan(page)
 })
+
+
+test('数据中心栏目深链接、浏览器历史和数据源入口保持一致', async ({ page }) => {
+  await loginAt(page, '/data')
+  await page.goto('/data?section=sources')
+  await expect(page.getByRole('heading', { name: '数据源检索目录', exact: true })).toBeVisible()
+  await expect(page.locator('a[target="_blank"]')).toHaveCount(5)
+  await page.getByRole('link', { name: /返回导入与任务/ }).click()
+  await expect(page).toHaveURL((url) => url.pathname === '/data' && !url.searchParams.has('section'))
+  await page.getByRole('button', { name: /数据源/ }).click()
+  await expect(page).toHaveURL(/\\/data\\?section=sources$/)
+  await page.getByRole('button', { name: /资料目录/ }).click()
+  await expect(page).toHaveURL(/\\/data\\?section=catalog$/)
+  await expect(page.getByRole('heading', { name: '标准资料与原件' })).toBeVisible()
+})
