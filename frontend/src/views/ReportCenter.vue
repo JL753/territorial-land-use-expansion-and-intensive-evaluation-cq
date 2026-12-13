@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useCatalogHeadStore } from '../stores/catalogHead'
 import { analysisApi } from '../api/analysis'
@@ -29,9 +29,17 @@ function readFilters(): ReportFilters {
   const method_version = typeof query.method_version === 'string' && query.method_version.length <= 64 ? query.method_version : undefined
   return { kind, snapshot_id, boundary_edition_id, year, region_code, method_version }
 }
-const filters = computed<ReportFilters>(readFilters)
-const page = computed(() => positiveQuery(route.query.page, 1) ?? 1)
-const selected = computed(() => positiveQuery(route.query.run_id))
+const filters = ref<ReportFilters>(readFilters())
+const page = ref(positiveQuery(route.query.page, 1) ?? 1)
+const selected = ref<number | null>(positiveQuery(route.query.run_id))
+watch([
+  () => route.query.kind, () => route.query.snapshot_id, () => route.query.boundary_edition_id,
+  () => route.query.year, () => route.query.region_code, () => route.query.method_version, () => route.query.page,
+], () => {
+  filters.value = readFilters()
+  page.value = positiveQuery(route.query.page, 1) ?? 1
+})
+watch(() => route.query.run_id, (value) => { selected.value = positiveQuery(value) })
 function syncRoute(nextFilters: ReportFilters, nextPage: number, nextSelected: number | null) {
   const query: LocationQueryRaw = { ...route.query }
   for (const key of ['kind', 'snapshot_id', 'boundary_edition_id', 'year', 'region_code', 'method_version', 'page', 'run_id']) delete query[key]
