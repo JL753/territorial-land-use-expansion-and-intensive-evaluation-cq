@@ -14,9 +14,10 @@ export interface RasterPreview {
   integer_band: boolean
   sample_unique_values: number[]
   sampled_unique_count: number
+  sample_valid_count: number
   sample_min: number | null
   sample_max: number | null
-  classification_hint: 'categorical_candidate' | 'continuous_or_many_values'
+  classification_hint: 'categorical_candidate' | 'continuous_or_many_values' | 'no_valid_sample'
   resolution: [number, number]
   nodata: number | null
   crs: string | null
