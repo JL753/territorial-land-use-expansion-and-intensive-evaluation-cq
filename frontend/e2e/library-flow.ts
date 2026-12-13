@@ -10,7 +10,7 @@ import { A, LIB, csrf, digest, json, post, responseFrom, type SyntheticFixtures 
 export const fileInput = (page: Page) => page.getByLabel('选择统计表、边界、分类栅格（可多选）', { exact: true })
 const submit = (page: Page) => page.getByRole('button', { name: /^按声明提交合并/ })
 export const head = async (page: Page) => json<Snapshot>(await page.request.get(`${LIB}/current`))
-export const showHead = (page: Page, snapshot: Snapshot) => expect(page.getByText(`快照 #${snapshot.snapshot_id} · 修订 ${snapshot.revision}`, { exact: true })).toBeVisible()
+export const showHead = (page: Page, snapshot: Snapshot) => expect(page.locator('.library-head-state strong')).toHaveText(`快照 #${snapshot.snapshot_id} · 修订 ${snapshot.revision}`)
 
 export async function waitBatch(page: Page, id: number, status: Batch['status'] = 'succeeded') {
   const read = async () => json<Batch>(await page.request.get(`${LIB}/imports/${id}`))
