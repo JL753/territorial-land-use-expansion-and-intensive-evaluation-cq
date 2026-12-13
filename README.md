@@ -12,6 +12,16 @@
 - **AI 工作台 `/assistant`**：本地模型优先，云端默认关闭；持久事件流可续读；回答附来源并可上墙；敏感动作（切换/回滚、采用候选、暂存导入）须一次一批准，发布前复核修订与登录会话。
 - **登录**：本地账号、服务端会话、CSRF；无公开注册。`legacy/` 为旧重庆系统只读归档。
 
+## 首次使用
+
+初始资料库为空，不会把旧版归档或合成验收数据冒充真实研究数据。首次进入数据中心会显示入库引导，可下载空白统计面板模板，并从数据源目录打开你提供的五个数据平台入口。先核验真实边界、栅格和统计表，再按原件声明、质检、冲突核对与快照发布流程入库。
+
+- 操作流程：[`docs/operation-manual.md`](docs/operation-manual.md)
+- 字段、单位与数据口径：[`docs/data-dictionary.md`](docs/data-dictionary.md)
+- 数据平台入口与下载核验：[`docs/data-source-index.md`](docs/data-source-index.md)
+- 私有部署、备份与恢复：[`docs/deployment-and-recovery.md`](docs/deployment-and-recovery.md)
+- 自动化验证记录：[`docs/validation-report.md`](docs/validation-report.md)
+
 ## 运行
 
 需 Python 3.12+、Node.js 22.12+。Windows Git Bash 中把 `npm` 写成 `npm.cmd`。
