@@ -627,6 +627,10 @@ def version_diff(request, snapshot_id):
             "added": sorted(set(target.manifest.get("rasters", [])) - set(other.manifest.get("rasters", []))),
             "removed": sorted(set(other.manifest.get("rasters", [])) - set(target.manifest.get("rasters", []))),
         },
+        "terrain": {
+            "added": sorted(set(target.manifest.get("terrain", [])) - set(other.manifest.get("terrain", []))),
+            "removed": sorted(set(other.manifest.get("terrain", [])) - set(target.manifest.get("terrain", []))),
+        },
         "periods": {
             "added": sorted([list(item) for item in target_periods - other_periods]),
             "removed": sorted([list(item) for item in other_periods - target_periods]),

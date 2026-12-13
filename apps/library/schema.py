@@ -324,6 +324,7 @@ class VersionDiffSerializer(serializers.Serializer):
     panel = PanelDiffSerializer()
     boundaries = IdSetDiffSerializer()
     rasters = IdSetDiffSerializer()
+    terrain = IdSetDiffSerializer()
     periods = PeriodDiffSerializer()
 
 

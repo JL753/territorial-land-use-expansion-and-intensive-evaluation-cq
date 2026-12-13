@@ -37,9 +37,10 @@ class PublicContractTests(SimpleTestCase):
     def test_catalog_and_events_keep_polymorphic_or_streaming_media(self):
         catalog = self.paths["/api/v1/library/catalog"]["get"]
         catalog_types = self.schema["components"]["schemas"]["LibraryCatalogPage"]["oneOf"]
-        self.assertEqual(len(catalog_types), 3)
+        self.assertEqual(len(catalog_types), 4)
         self.assertEqual(catalog["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
                          "#/components/schemas/LibraryCatalogPage")
+        self.assertIn("/api/v1/library/terrain/{surface_id}/grid", self.paths)
         stream = self.paths["/api/v1/agent/threads/{thread_id}/stream"]["get"]
         self.assertIn("text/event-stream", stream["responses"]["200"]["content"])
         self.assertNotIn("content", stream["responses"]["204"])

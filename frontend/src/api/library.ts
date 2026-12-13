@@ -87,7 +87,7 @@ interface DiffFact { key_digest: string; value: string; unit: string; year: numb
 interface Difference<T> { added: T[]; removed: T[] }
 export interface VersionDiff {
   panel: Difference<DiffFact> & { revised: DiffFact[]; sources_changed: DiffFact[] }
-  boundaries: Difference<number>; rasters: Difference<number>; periods: Difference<number[]>
+  boundaries: Difference<number>; rasters: Difference<number>; terrain: Difference<number>; periods: Difference<number[]>
 }
 export interface ImportManifest { request_id: string; upload_ids: string[]; declarations: Record<string, Declaration>; reapply?: boolean; expected_revision?: number }
 export interface BatchTicket { batch_id: number; job_id: string | null }
