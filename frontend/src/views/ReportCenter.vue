@@ -54,7 +54,7 @@ const { data, loading, problem, reload } = useAnalysisQuery((signal) => analysis
 const reports = computed(() => data.value?.results.filter((run) => run.status === 'succeeded') ?? [])
 function apply(next: ReportFilters) { syncRoute(next, 1, null) }
 function changePage(next: number) { syncRoute(filters.value, next, null) }
-function toggleRun(id: number) { syncRoute(filters.value, page.value, selected.value === id ? null : id) }
+function toggleRun(id: number) { selected.value = selected.value === id ? null : id; syncRoute(filters.value, page.value, selected.value) }
 </script>
 
 <template>
