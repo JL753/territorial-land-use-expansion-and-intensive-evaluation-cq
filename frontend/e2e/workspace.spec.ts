@@ -78,7 +78,7 @@ test('移动导航可键盘操作且选中的主题重载后恢复', async ({ pa
 })
 
 
-test('数据中心栏目深链接、浏览器历史和数据源入口保持一致', async ({ page }) => {
+test('数据中心栏目深链接、URL 状态和数据源入口保持一致', async ({ page }) => {
   await loginAt(page, '/data')
   await page.goto('/data?section=sources')
   await expect(page.getByRole('heading', { name: '数据源检索目录', exact: true })).toBeVisible()
