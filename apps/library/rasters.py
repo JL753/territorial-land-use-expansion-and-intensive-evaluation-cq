@@ -160,9 +160,11 @@ def preview_raster_path(path) -> dict:
             "integer_band": bool(integer_band),
             "sample_unique_values": sample_unique,
             "sampled_unique_count": unique_count,
+            "sample_valid_count": int(values.size),
             "sample_min": sample_min,
             "sample_max": sample_max,
-            "classification_hint": "continuous_or_many_values" if looks_continuous else "categorical_candidate",
+            "classification_hint": ("no_valid_sample" if not values.size else
+                                    "continuous_or_many_values" if looks_continuous else "categorical_candidate"),
             "resolution": [abs(float(dataset.transform.a)), abs(float(dataset.transform.e))],
             "nodata": float(dataset.nodata) if dataset.nodata is not None else None,
             "crs": _crs_label(dataset.crs) if dataset.crs is not None else None,
