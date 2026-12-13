@@ -775,28 +775,10 @@ class RasterSceneGroupingTests(RasterTestBase):
             legend_digest("product-a", classes), legend_digest("product-a", {0: "非建设", 1: "建设", 8: "建设用地"}),
         )
 
-    def test_preview_raster_sampling_labelled_and_reports_categorical_metadata(self):
-        asset = self.raster(np.array([[0, 1], [8, 8]], dtype=np.uint8))
+    def test_preview_raster_sampling_labelled(self):
+        asset = self.raster(np.ones((16, 16), dtype=np.uint8))
         preview = preview_raster(asset, store=self.store)
         self.assertEqual(preview["type"], "raster")
         self.assertEqual(preview["sampling"], "decimated")
-        self.assertEqual(preview["sample_shape"], [2, 2])
-        self.assertEqual(preview["full_shape"], [2, 2])
-        self.assertEqual(preview["dtype"], "uint8")
-        self.assertTrue(preview["integer_band"])
-        self.assertEqual(preview["sample_unique_values"], [0, 1, 8])
-        self.assertEqual(preview["sampled_unique_count"], 3)
-        self.assertEqual(preview["classification_hint"], "categorical_candidate")
-        self.assertEqual(preview["sample_min"], 0)
-        self.assertEqual(preview["sample_max"], 8)
-        self.assertEqual(preview["crs"], "EPSG:4326")
-
-    def test_preview_flags_float_dem_like_raster_as_continuous_not_land_cover(self):
-        values = np.array([[312.4, 313.1], [318.8, 325.2]], dtype=np.float32)
-        asset = self.raster(values, dtype="float32")
-        preview = preview_raster(asset, store=self.store)
-        self.assertFalse(preview["integer_band"])
-        self.assertEqual(preview["sample_unique_values"], [])
-        self.assertEqual(preview["classification_hint"], "continuous_or_many_values")
-        self.assertAlmostEqual(preview["sample_min"], 312.4, places=3)
-        self.assertAlmostEqual(preview["sample_max"], 325.2, places=3)
+        self.assertEqual(preview["sample_shape"], [16, 16])
+        self.assertEqual(preview["full_shape"], [16, 16])

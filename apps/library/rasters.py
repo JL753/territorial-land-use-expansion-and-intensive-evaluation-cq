@@ -129,50 +129,30 @@ def open_geotiff(path):
             yield dataset
 
 
-def preview_raster_path(path) -> dict:
-    """Return bounded GeoTIFF preflight metadata; never mistake a sample for a full scan."""
+def preview_raster(asset, *, store=None) -> dict:
+    """抽稀采样预览：只读取有界小样，明确标注不等于全幅扫描。"""
+    path = _blob_path(asset, store)
     with open_geotiff(path) as dataset:
+        band = 1
         if dataset.count < 1:
             raise ValueError("栅格没有波段")
         height, width = dataset.height, dataset.width
         rows, cols = min(height, PREVIEW_SAMPLE_LIMIT), min(width, PREVIEW_SAMPLE_LIMIT)
-        sample = dataset.read(1, out_shape=(rows, cols), masked=True)
-        values = np.asarray(sample.compressed())
-        if values.size:
-            values = values[np.isfinite(values)]
-        dtype = dataset.dtypes[0]
-        integer_band = np.issubdtype(np.dtype(dtype), np.integer)
-        unique = np.unique(values) if values.size else np.array([])
-        unique_count = int(unique.size)
-        looks_continuous = (not integer_band) or unique_count > MAX_CLASSES
-        sample_min = float(np.min(values)) if values.size else None
-        sample_max = float(np.max(values)) if values.size else None
-        sample_unique = ([int(value) for value in unique[:MAX_CLASSES + 1]]
-                         if integer_band else [])
+        sample = dataset.read(band, out_shape=(rows, cols), masked=True)
+        values = np.asarray(sample)[~sample.mask]
+        unique = sorted(int(value) for value in np.unique(values)) if values.size else []
         return {
             "type": "raster",
             "sampling": "decimated",
-            "sampling_note": "抽稀采样仅供预览，不代表全幅类别分布或完整质量校验",
+            "sampling_note": "抽稀采样仅供预览，不代表全幅类别分布",
             "sample_shape": [rows, cols],
             "full_shape": [height, width],
-            "dtype": dtype,
-            "band_count": dataset.count,
-            "integer_band": bool(integer_band),
-            "sample_unique_values": sample_unique,
-            "sampled_unique_count": unique_count,
-            "sample_min": sample_min,
-            "sample_max": sample_max,
-            "classification_hint": "continuous_or_many_values" if looks_continuous else "categorical_candidate",
-            "resolution": [abs(float(dataset.transform.a)), abs(float(dataset.transform.e))],
-            "nodata": float(dataset.nodata) if dataset.nodata is not None else None,
+            "unique_values": unique,
+            "nodata": dataset.nodata,
             "crs": _crs_label(dataset.crs) if dataset.crs is not None else None,
-            "bounds": dict(zip(("left", "bottom", "right", "top"), map(float, dataset.bounds))),
+            "bounds": dict(zip(("left", "bottom", "right", "top"), dataset.bounds)),
+            "count": dataset.count,
         }
-
-
-def preview_raster(asset, *, store=None) -> dict:
-    """抽稀采样预览：只读取有界小样，明确标注不等于全幅扫描。"""
-    return preview_raster_path(_blob_path(asset, store))
 
 
 def _pending_raster(*, product, digest, year, classes, built_class, issues, evidence):
