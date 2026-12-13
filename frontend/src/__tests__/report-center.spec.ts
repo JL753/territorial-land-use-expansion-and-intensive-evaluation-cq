@@ -141,9 +141,10 @@ it('keeps report figure selections local and refuses charts from another snapsho
     const map = new URL(row.get('[data-action="open-result-map"]').attributes('href')!, location.origin)
     expect(Object.fromEntries(map.searchParams)).toEqual({ snapshot_id: '11', run_id: '42', region_code: '500102', year: '2015', metric: 'target_area_km2' })
     expect(selection.state).toEqual(original)
-    expect(router.currentRoute.value.query).toEqual({})
+    expect(router.currentRoute.value.query).toEqual({ run_id: '42' })
     await row.get('[data-action="report-details"]').trigger('click')
     await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
     expect(row.find('table[aria-label="趋势表格视图"]').exists()).toBe(false)
   } finally { app.unmount(); disposePinia(pinia) }
 })
