@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useCatalogHeadStore } from '../stores/catalogHead'
 import { analysisApi } from '../api/analysis'
 import { useAnalysisQuery } from '../components/analysis/useAnalysisQuery'
@@ -11,15 +12,46 @@ import UiCard from '../components/ui/UiCard.vue'
 import '../components/analysis/research.css'
 
 const catalog = useCatalogHeadStore()
-const filters = ref<ReportFilters>({})
-const page = ref(1)
-const selected = ref<number | null>(null)
+const route = useRoute()
+const router = useRouter()
+function positiveQuery(value: unknown, fallback: number | null = null): number | null {
+  if (typeof value !== 'string' || !/^[1-9]\\d*$/.test(value)) return fallback
+  const parsed = Number(value)
+  return Number.isSafeInteger(parsed) ? parsed : fallback
+}
+function readFilters(): ReportFilters {
+  const query = route.query
+  const kind = query.kind === 'expansion' || query.kind === 'intensive' || query.kind === 'association' ? query.kind : undefined
+  const snapshot_id = positiveQuery(query.snapshot_id) ?? undefined
+  const boundary_edition_id = positiveQuery(query.boundary_edition_id) ?? undefined
+  const year = positiveQuery(query.year) ?? undefined
+  const region_code = typeof query.region_code === 'string' && /^\\d{6}$/.test(query.region_code) ? query.region_code : undefined
+  const method_version = typeof query.method_version === 'string' && query.method_version.length <= 64 ? query.method_version : undefined
+  return { kind, snapshot_id, boundary_edition_id, year, region_code, method_version }
+}
+const filters = ref<ReportFilters>(readFilters())
+const page = ref(positiveQuery(route.query.page, 1) ?? 1)
+const selected = ref<number | null>(positiveQuery(route.query.run_id))
+watch(() => route.fullPath, () => {
+  filters.value = readFilters()
+  page.value = positiveQuery(route.query.page, 1) ?? 1
+  selected.value = positiveQuery(route.query.run_id)
+})
+function syncRoute() {
+  const query: LocationQueryRaw = { ...route.query }
+  for (const key of ['kind', 'snapshot_id', 'boundary_edition_id', 'year', 'region_code', 'method_version', 'page', 'run_id']) delete query[key]
+  for (const [key, value] of Object.entries(filters.value)) if (value !== undefined && value !== '') query[key] = String(value)
+  if (page.value > 1) query.page = String(page.value)
+  if (selected.value !== null) query.run_id = String(selected.value)
+  void router.replace({ query })
+}
 const { data, loading, problem, reload } = useAnalysisQuery((signal) => analysisApi.list({
   ...filters.value, status: 'succeeded', page: page.value,
 }, signal))
 const reports = computed(() => data.value?.results.filter((run) => run.status === 'succeeded') ?? [])
-function apply(next: ReportFilters) { filters.value = next; changePage(1) }
-function changePage(next: number) { selected.value = null; page.value = next }
+function apply(next: ReportFilters) { filters.value = next; selected.value = null; page.value = 1; syncRoute() }
+function changePage(next: number) { selected.value = null; page.value = next; syncRoute() }
+function toggleRun(id: number) { selected.value = selected.value === id ? null : id; syncRoute() }
 </script>
 
 <template>
@@ -34,7 +66,7 @@ function changePage(next: number) { selected.value = null; page.value = next }
       <p v-else-if="problem" class="research-warning" role="alert">{{ problem }} <UiButton @click="reload">重试</UiButton></p>
       <p v-else-if="!reports.length" class="research-muted">没有符合条件的已发布运行。可以清除筛选，或先运行分析并等待成果发布。</p>
       <ul v-else class="report-list">
-        <ReportRun v-for="run in reports" :key="run.run_id" :run="run" :open="selected === run.run_id" @toggle="selected = selected === $event ? null : $event" />
+        <ReportRun v-for="run in reports" :key="run.run_id" :run="run" :open="selected === run.run_id" @toggle="toggleRun" />
       </ul>
       <div v-if="page > 1 || data?.next" class="research-actions" role="group" aria-label="报告分页">
         <UiButton :disabled="loading || page === 1" @click="changePage(page - 1)">上一页</UiButton><span>第 {{ page }} 页</span>

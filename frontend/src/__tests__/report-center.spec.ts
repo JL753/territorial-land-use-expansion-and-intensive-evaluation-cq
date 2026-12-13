@@ -89,6 +89,17 @@ it('lists and previews only fixed, published reports and preserves the registere
     await app.get('form[aria-label="报告筛选"]').trigger('submit')
     await flushPromises()
     expect(calls.some((url) => url.searchParams.get('year') === '2020')).toBe(true)
+    expect(router.currentRoute.value.query.year).toBe('2020')
+    await row.get('button[data-action="report-details"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.run_id).toBe('42')
+    await router.push({ path: '/reports', query: { year: '2020', run_id: '42' } })
+    await flushPromises()
+    expect((app.get('input[name="year"]').element as HTMLInputElement).value).toBe('2020')
+    expect(app.get('[data-report-run="42"] button[data-action="report-details"]').text()).toBe('收起成果')
+    await app.get('form[aria-label="报告筛选"]').get('button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
   } finally { app.unmount(); disposePinia(pinia) }
 })
 
