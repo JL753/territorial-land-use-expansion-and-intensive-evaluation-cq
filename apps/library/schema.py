@@ -18,6 +18,8 @@ YEAR_PARAMETER = OpenApiParameter("year", OpenApiTypes.INT, OpenApiParameter.QUE
                                   description="按统计/栅格年份筛选。")
 SNAPSHOT_PARAMETER = OpenApiParameter("snapshot_id", OpenApiTypes.INT, OpenApiParameter.QUERY,
                                       default=None, description="只读查看的固定快照；缺省为当前工作快照。")
+TERRAIN_DIMENSION_PARAMETER = OpenApiParameter("max_dimension", OpenApiTypes.INT, OpenApiParameter.QUERY,
+                                               default=257, description="DEM 预览网格最长边，范围 65–513。")
 OTHER_PARAMETER = OpenApiParameter("other", OpenApiTypes.INT, OpenApiParameter.QUERY, required=True,
                                    description="对比的另一快照 ID。")
 KIND_PARAMETER = OpenApiParameter("kind", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True,
