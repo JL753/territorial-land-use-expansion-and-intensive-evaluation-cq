@@ -15,7 +15,7 @@ const catalog = useCatalogHeadStore()
 const route = useRoute()
 const router = useRouter()
 function positiveQuery(value: unknown, fallback: number | null = null): number | null {
-  if (typeof value !== 'string' || !/^[1-9]\\d*$/.test(value)) return fallback
+  if (typeof value !== 'string' || !/^[1-9][0-9]*$/.test(value)) return fallback
   const parsed = Number(value)
   return Number.isSafeInteger(parsed) ? parsed : fallback
 }
@@ -25,7 +25,7 @@ function readFilters(): ReportFilters {
   const snapshot_id = positiveQuery(query.snapshot_id) ?? undefined
   const boundary_edition_id = positiveQuery(query.boundary_edition_id) ?? undefined
   const year = positiveQuery(query.year) ?? undefined
-  const region_code = typeof query.region_code === 'string' && /^\\d{6}$/.test(query.region_code) ? query.region_code : undefined
+  const region_code = typeof query.region_code === 'string' && /^[0-9]{6}$/.test(query.region_code) ? query.region_code : undefined
   const method_version = typeof query.method_version === 'string' && query.method_version.length <= 64 ? query.method_version : undefined
   return { kind, snapshot_id, boundary_edition_id, year, region_code, method_version }
 }
