@@ -16,7 +16,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
     history,
     routes: [
       { path: '/', name: 'home', meta: { layout: 'map' }, component: () => import('./views/Home.vue') },
-      { path: '/data', name: 'data', props: (route) => ({ initialSection: typeof route.query.section === 'string' ? route.query.section : undefined }), component: () => import('./views/DataCenter.vue') },
+      { path: '/data', name: 'data', component: () => import('./views/DataCenter.vue') },
       { path: '/map', name: 'map', meta: { layout: 'map' }, component: () => import('./views/MapPage.vue') },
       { path: '/analysis', name: 'analysis', component: () => import('./views/AnalysisRoom.vue') },
       { path: '/assistant', name: 'assistant', component: () => import('./views/AssistantPage.vue') },

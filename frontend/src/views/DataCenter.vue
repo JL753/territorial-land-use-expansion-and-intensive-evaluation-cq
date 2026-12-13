@@ -24,7 +24,6 @@ const sections = [
   { id: 'conflicts', name: '冲突核对' }, { id: 'versions', name: '快照管理' }, { id: 'sources', name: '数据源' },
 ] as const
 type Section = (typeof sections)[number]['id']
-const props = defineProps<{ initialSection?: string }>()
 function validSection(value: unknown): Section { return sections.find((item) => item.id === value)?.id ?? 'imports' }
 const requestedSnapshot = computed(() => {
   const value = route.query.snapshot_id
@@ -32,7 +31,7 @@ const requestedSnapshot = computed(() => {
   const id = Number(value)
   return Number.isSafeInteger(id) ? id : null
 })
-const section = computed<Section>(() => requestedSnapshot.value ? 'catalog' : validSection(route.query.section ?? props.initialSection))
+const section = computed<Section>(() => requestedSnapshot.value ? 'catalog' : validSection(route.query.section))
 const uploads = ref<InstanceType<typeof UploadPanel>>()
 const activeBatch = ref<number | null>(null)
 const inspectedSnapshot = computed(() => requestedSnapshot.value)
