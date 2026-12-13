@@ -16,7 +16,7 @@ const steps = [
       <li v-for="step in steps" :key="step.number"><b>{{ step.number }}</b><div><h3>{{ step.title }}</h3><p>{{ step.detail }}</p></div></li>
     </ol>
     <div class="first-run-actions">
-      <button type="button" class="first-run-primary" @click="$emit('start')">选择文件开始入库 ↓</button>
+      <button type="button" class="first-run-primary" @click="$emit('start')">进入资料入库 →</button>
       <a href="/templates/county-panel-template.csv" download>下载县级统计面板 CSV 模板</a>
       <RouterLink :to="{ path: '/data', query: { section: 'sources' } }">打开数据源检索目录 ↗</RouterLink>
     </div>
