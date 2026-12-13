@@ -19,8 +19,8 @@ it('同次选择中缺少声明的原件留待核对，不阻止独立且声明�
     asset_sha256: (file.name === boundary.name ? 'a' : 'b').repeat(64),
   }))
   const inspect = vi.spyOn(libraryApi, 'inspect').mockImplementation(async (id): Promise<Inspection> =>
-    id === ready ? { kind: 'boundary', format: 'GeoJSON', declarations: { edition_label: '合成区划版' }, columns: [], hints: [] }
-      : { kind: null, format: null, declarations: {}, columns: [], hints: ['需要核对原件类型'] })
+    id === ready ? { kind: 'boundary', format: 'GeoJSON', declarations: { edition_label: '合成区划版' }, columns: [], hints: [], raster_preview: null }
+      : { kind: null, format: null, declarations: {}, columns: [], hints: ['需要核对原件类型'], raster_preview: null })
   const queue = vi.spyOn(libraryApi, 'queue').mockResolvedValue({ batch_id: 23, job_id: null })
   const pinia = createPinia()
   const page = mount(UploadPanel, { global: { plugins: [pinia] }, props: { editions: [] } })
