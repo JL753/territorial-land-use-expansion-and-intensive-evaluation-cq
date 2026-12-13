@@ -28,10 +28,14 @@ const fields = {
         <div><dt>像元分辨率</dt><dd>{{ props.draft.inspection.raster_preview.resolution.map(value => Number(value.toPrecision(6))).join(' × ') }}（CRS 单位）</dd></div>
         <div><dt>抽样值域</dt><dd>{{ props.draft.inspection.raster_preview.sample_min ?? '无有效像元' }} – {{ props.draft.inspection.raster_preview.sample_max ?? '无有效像元' }}</dd></div>
         <div><dt>NoData</dt><dd>{{ props.draft.inspection.raster_preview.nodata ?? '未声明' }}</dd></div>
+        <div><dt>有效抽样像元</dt><dd>{{ props.draft.inspection.raster_preview.sample_valid_count.toLocaleString() }}</dd></div>
         <div><dt>抽样唯一值数量</dt><dd>{{ props.draft.inspection.raster_preview.sampled_unique_count }}</dd></div>
         <div v-if="props.draft.inspection.raster_preview.integer_band"><dt>抽样类别值</dt><dd>{{ props.draft.inspection.raster_preview.sample_unique_values.join('、') || '无' }}</dd></div>
       </dl>
-      <p v-if="props.draft.inspection.raster_preview.classification_hint === 'continuous_or_many_values'" class="raster-preflight-warning" role="alert">
+      <p v-if="props.draft.inspection.raster_preview.classification_hint === 'no_valid_sample'" class="raster-preflight-warning" role="alert">
+        抽样窗口内没有有效像元。请检查 NoData、数据掩膜和覆盖范围；当前不能据此判断它是分类栅格还是 DEM。
+      </p>
+      <p v-else-if="props.draft.inspection.raster_preview.classification_hint === 'continuous_or_many_values'" class="raster-preflight-warning" role="alert">
         抽样呈连续数值或类别值较多，可能是 DEM / 高程栅格。当前资料库仅支持整数分类栅格；请勿将高程数据作为土地覆盖类别导入。
       </p>
       <p v-else class="raster-preflight-note" role="note">抽样看起来像整数分类栅格候选。类别编码仍必须逐项对照该产品官方图例；此预检不替代后台全幅扫描。</p>
