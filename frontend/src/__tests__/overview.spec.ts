@@ -10,9 +10,9 @@ function openOverview(respond: (url: URL) => Response | Promise<Response>) {
   const pinia = createPinia()
   const head = useCatalogHeadStore(pinia)
   head.head = { snapshot_id: 11, revision: 4 }
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: { template: '<div />' }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: { template: '<div />' } }] })
   const view = mount(Home, { global: { plugins: [pinia, router], stubs: { GeoScene: true } } })
-  return { view, head, urls: () => fetchApi.mock.calls.map(([request]) => new URL(request.url)), close() {
+  return { view, head, router, urls: () => fetchApi.mock.calls.map(([request]) => new URL(request.url)), close() {
     view.unmount()
     disposePinia(pinia)
     vi.unstubAllGlobals()
