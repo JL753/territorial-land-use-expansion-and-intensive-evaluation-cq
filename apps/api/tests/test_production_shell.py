@@ -16,6 +16,7 @@ from apps.api.tests.support import SessionApiClient
 SHELL = b'<!doctype html><html><div id="app"></div><script src="/assets/index-DEADBEEF.js"></script></html>'
 WORKER = 'cesium/Workers/createGeometry.js'
 ASSET = 'assets/index-DEADBEEF.js'
+TEMPLATE = 'templates/county-panel-template.csv'
 FILES = {
     'index.html': SHELL,
     'land-shell-worker.js': b'/* release service worker */',
@@ -23,6 +24,7 @@ FILES = {
     'manifest.webmanifest': b'{"start_url":"/"}',
     WORKER: b'export default function createGeometry() {}',
     ASSET: b'/* hashed public bundle */',
+    TEMPLATE: '行政区划代码,区县名称,年份,地区生产总值（万元）,第二产业增加值（万元）,常住人口（人）\\r\\n'.encode('utf-8'),
 }
 
 
@@ -39,7 +41,7 @@ class ProductionShellTests(SimpleTestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
         self.manifest = self.dist / 'shell-assets.json'
-        self.manifest.write_text(json.dumps([ASSET, WORKER, 'favicon.svg', 'manifest.webmanifest']), encoding='utf8')
+        self.manifest.write_text(json.dumps([ASSET, WORKER, TEMPLATE, 'favicon.svg', 'manifest.webmanifest']), encoding='utf8')
 
     def body(self, response):
         try:
@@ -93,6 +95,7 @@ class ProductionShellTests(SimpleTestCase):
             (WORKER, 'application/javascript', 'public, no-cache'),
             ('favicon.svg', 'image/svg+xml', 'public, no-cache'),
             ('manifest.webmanifest', 'application/manifest+json', 'public, no-cache'),
+            (TEMPLATE, 'text/csv; charset=utf-8', 'public, no-cache'),
             ('land-shell-worker.js', 'application/javascript', 'public, no-cache'),
         ):
             with self.subTest(name=name):
@@ -106,7 +109,7 @@ class ProductionShellTests(SimpleTestCase):
                     self.assertEqual(response.headers['Service-Worker-Allowed'], '/')
 
     def test_unlisted_files_in_the_build_tree_are_not_public(self):
-        names = ('assets/undocumented-DEADBEEF.js', 'cesium/Workers/unlisted.js', 'cesium/Assets/private.csv')
+        names = ('assets/undocumented-DEADBEEF.js', 'cesium/Workers/unlisted.js', 'cesium/Assets/private.csv', 'templates/private.csv')
         for name in names:
             path = self.dist / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -140,14 +143,14 @@ class ProductionShellTests(SimpleTestCase):
                 self.assertEqual(response.status_code, 401)
                 self.assertEqual(response.json()['code'], 'not_authenticated')
         for path in ('/api/v1/missing', '/media/private.csv', '/inputs/library/private.csv', '/db.sqlite3',
-                     '/downloads/private.csv', '/map/', '/analysis/other', '/Login'):
+                     '/downloads/private.csv', '/templates/private.csv', '/map/', '/analysis/other', '/Login'):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 404)
                 self.assertNotEqual(self.body(response), SHELL)
 
     def test_production_assets_dont_serve_post_bodies(self):
-        for path in ('/login', f'/{WORKER}', '/land-shell-worker.js'):
+        for path in ('/login', f'/{WORKER}', '/land-shell-worker.js', f'/{TEMPLATE}'):
             with self.subTest(path=path):
                 self.assertEqual(self.client.post(path).status_code, 405)
 

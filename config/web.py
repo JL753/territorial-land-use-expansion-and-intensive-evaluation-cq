@@ -11,6 +11,7 @@ from django.views.decorators.http import require_safe
 _ASSET_MANIFEST = "shell-assets.json"
 _SHELL = "index.html"
 _WORKER = "land-shell-worker.js"
+_PUBLIC_DOWNLOADS = {"templates/county-panel-template.csv"}
 _PUBLIC_ROOT = {
     "favicon.svg": "image/svg+xml",
     "manifest.webmanifest": "application/manifest+json",
@@ -33,6 +34,8 @@ _CESIUM_ASSET = re.compile(r"cesium/(Assets|Widgets|Workers|ThirdParty)/(?:[a-zA
 
 
 def _public_type(name):
+    if name in _PUBLIC_DOWNLOADS:
+        return "text/csv; charset=utf-8"
     if name in _PUBLIC_ROOT:
         return _PUBLIC_ROOT[name]
     extension = Path(name).suffix
