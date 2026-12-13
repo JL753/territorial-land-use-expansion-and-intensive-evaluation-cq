@@ -6,8 +6,9 @@ import UiButton from '../ui/UiButton.vue'
 export type ReportFilters = Omit<RunListFilters, 'status' | 'page'>
 const props = defineProps<{ activeSnapshot?: number; initialFilters?: ReportFilters }>()
 const emit = defineEmits<{ apply: [filters: ReportFilters] }>()
-const blank = () => ({ kind: '' as RunKind | '', snapshot: '', boundary: '', year: '', county: '', method: '' })
-function draftFromFilters(filters?: ReportFilters) {
+type ReportDraft = { kind: RunKind | ''; snapshot: string; boundary: string; year: string; county: string; method: string }
+const blank = (): ReportDraft => ({ kind: '', snapshot: '', boundary: '', year: '', county: '', method: '' })
+function draftFromFilters(filters?: ReportFilters): ReportDraft {
   return { kind: filters?.kind ?? '', snapshot: filters?.snapshot_id ? String(filters.snapshot_id) : '',
     boundary: filters?.boundary_edition_id ? String(filters.boundary_edition_id) : '',
     year: filters?.year ? String(filters.year) : '', county: filters?.region_code ?? '', method: filters?.method_version ?? '' }
