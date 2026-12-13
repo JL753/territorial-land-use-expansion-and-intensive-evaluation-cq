@@ -36,7 +36,7 @@ class UploadStatusSerializer(serializers.Serializer):
 class DeclarationSerializer(serializers.Serializer):
     """按识别类型的导入口径：panel/boundary/raster 的字段校验（不查库）。"""
 
-    kind = serializers.ChoiceField(choices=["panel", "boundary", "raster"])
+    kind = serializers.ChoiceField(choices=["panel", "boundary", "raster", "terrain"])
     # panel
     boundary_edition_id = serializers.IntegerField(required=False, allow_null=True)
     boundary_upload_id = serializers.UUIDField(required=False, allow_null=True)
@@ -61,6 +61,12 @@ class DeclarationSerializer(serializers.Serializer):
     product = serializers.CharField(required=False, allow_blank=True, max_length=64, default="")
     classes = serializers.DictField(required=False, default=dict)
     built_class = serializers.IntegerField(required=False, allow_null=True)
+    # terrain DEM
+    vertical_unit = serializers.ChoiceField(choices=("m", "ft"), required=False)
+    vertical_datum = serializers.CharField(required=False, allow_blank=True, max_length=64)
+    source_title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    source_url = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+    license = serializers.CharField(required=False, allow_blank=True, max_length=255)
 
     def validate(self, attrs):
         kind = attrs["kind"]
@@ -109,6 +115,19 @@ class DeclarationSerializer(serializers.Serializer):
             built = attrs.get("built_class")
             if built is not None and built not in normalized:
                 raise serializers.ValidationError("built_class 必须在 classes 中。")
+        elif kind == "terrain":
+            product = (attrs.get("product") or "").strip()
+            if not product or len(product) > 64:
+                raise serializers.ValidationError("terrain 声明必须提供不超过 64 字符的 product。")
+            attrs["product"] = product
+            for field, label, limit in (("vertical_datum", "垂直高程基准", 64),
+                                        ("source_title", "数据集来源名称", 255),
+                                        ("license", "数据许可", 255)):
+                value = (attrs.get(field) or "").strip()
+                if not value or len(value) > limit:
+                    raise serializers.ValidationError(f"terrain 声明必须提供{label}。")
+                attrs[field] = value
+            attrs["source_url"] = (attrs.get("source_url") or "").strip()
         return attrs
 
 

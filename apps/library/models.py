@@ -176,6 +176,40 @@ class RasterTile(models.Model):
         return f"{self.scene_id}#{self.part_index}"
 
 
+class TerrainSurface(models.Model):
+    """不可变 DEM 表面；独立于分类栅格，不参与建设用地像元统计。"""
+
+    digest = models.CharField(max_length=64, unique=True)
+    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="terrain_surfaces")
+    product = models.CharField(max_length=64)
+    vintage = models.CharField(max_length=32, null=True, blank=True)
+    crs = models.CharField(max_length=128)
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    transform = models.JSONField(default=list)
+    bounds_wgs84 = models.JSONField(default=list)
+    nodata = models.FloatField(null=True, blank=True)
+    vertical_unit = models.CharField(max_length=8, choices=(("m", "米"), ("ft", "英尺")))
+    vertical_datum = models.CharField(max_length=64)
+    min_elevation = models.FloatField()
+    max_elevation = models.FloatField()
+    mean_elevation = models.FloatField()
+    valid_pixels = models.PositiveBigIntegerField()
+    source_title = models.CharField(max_length=255)
+    source_url = models.CharField(max_length=1000, blank=True, default="")
+    license = models.CharField(max_length=255)
+    evidence = models.ForeignKey(
+        Evidence, on_delete=models.PROTECT, null=True, blank=True, related_name="terrain_surfaces",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["product", "vintage", "pk"]
+
+    def __str__(self):
+        return f"{self.product} · {self.vintage or '年代未登记'} #{self.pk}"
+
+
 class PanelFact(models.Model):
     """按 (key_digest, value_text) 唯一的事实；value_text 为规范值。"""
 

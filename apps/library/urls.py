@@ -16,6 +16,7 @@ urlpatterns = [
     path("imports/<int:batch_id>/retry", catalog_views.retry_import, name="library-import-retry"),
     path("current", catalog_views.catalog_current, name="library-current"),
     path("catalog", catalog_views.catalog_listing, name="library-catalog"),
+    path("terrain/<int:surface_id>/grid", catalog_views.terrain_grid, name="library-terrain-grid"),
     path("conflicts", catalog_views.conflict_list, name="library-conflicts"),
     path("conflicts/<int:conflict_id>/resolve", catalog_views.resolve_conflict, name="library-conflict-resolve"),
     path("versions", catalog_views.version_list, name="library-versions"),

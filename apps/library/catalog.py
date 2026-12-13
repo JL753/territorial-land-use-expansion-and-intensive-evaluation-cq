@@ -117,6 +117,7 @@ def ensure_fact(*, region_code, boundary_edition_id, year, indicator_key, defini
 def prepare_catalog(*, parent, observations: Iterable[Observation] = (),
                     boundaries: Sequence[int] | None = None,
                     rasters: Sequence[int] | None = None,
+                    terrains: Sequence[int] | None = None,
                     accepted_inputs: dict | None = None,
                     action: str = "publish", reason: str = "",
                     blocked_keys: frozenset[str] = frozenset()) -> PreparedCatalog:
@@ -125,11 +126,14 @@ def prepare_catalog(*, parent, observations: Iterable[Observation] = (),
         raise ValueError(f"unknown catalog action: {action!r}")
     base_boundaries = sorted(set(parent.manifest.get("boundaries", [])))
     base_rasters = sorted(set(parent.manifest.get("rasters", [])))
+    base_terrains = sorted(set(parent.manifest.get("terrain", [])))
     base_inputs = dict(parent.manifest.get("accepted_inputs", {}))
     new_boundaries = base_boundaries if boundaries is None else sorted(set(boundaries))
     new_rasters = base_rasters if rasters is None else sorted(set(rasters))
+    new_terrains = base_terrains if terrains is None else sorted(set(terrains))
     new_inputs = base_inputs if accepted_inputs is None else dict(accepted_inputs)
-    changed = new_boundaries != base_boundaries or new_rasters != base_rasters or new_inputs != base_inputs
+    changed = (new_boundaries != base_boundaries or new_rasters != base_rasters
+               or new_terrains != base_terrains or new_inputs != base_inputs)
 
     grouped = _group_observations(observations)
     prepared_partitions = []
@@ -161,11 +165,15 @@ def prepare_catalog(*, parent, observations: Iterable[Observation] = (),
         panel[partition_key] = None  # 新分片行的 ID 由发布事务填充
         changed = True
 
+    manifest = {"format": MANIFEST_FORMAT, "panel": panel, "boundaries": new_boundaries,
+                "rasters": new_rasters, "accepted_inputs": new_inputs}
+    if new_terrains or "terrain" in parent.manifest:
+        manifest["terrain"] = new_terrains
+
     return PreparedCatalog(
         parent_id=parent.id,
         partitions=tuple(prepared_partitions),
-        manifest={"format": MANIFEST_FORMAT, "panel": panel, "boundaries": new_boundaries,
-                  "rasters": new_rasters, "accepted_inputs": new_inputs},
+        manifest=manifest,
         conflicts=tuple(conflicts),
         action=action,
         reason=reason,
