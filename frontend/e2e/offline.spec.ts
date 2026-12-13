@@ -64,6 +64,10 @@ test('Django serves only exact shell routes and the first screen uses local reso
   for (const path of ['/analysis/', '/data/unknown', '/media/private.csv', '/shell-assets.json']) {
     expect((await request.get(path)).status(), path).toBe(404)
   }
+  const template = await request.get('/templates/county-panel-template.csv')
+  expect(template.status()).toBe(200)
+  expect(template.headers()['content-type']).toContain('text/csv')
+  expect(await template.text()).toContain('行政区划代码,区县名称,年份')
   const admin = await request.get('/admin/', { maxRedirects: 0 })
   expect(admin.status()).toBe(302)
   expect(admin.headers().location).toContain('/admin/login/')
@@ -93,6 +97,7 @@ test('Django serves only exact shell routes and the first screen uses local reso
 test('after real logout the offline shell restores neither authentication nor private responses', async ({ context, page }) => {
   await loginAt(page, '/data')
   await waitForWorker(page)
+  expect(await browserRead(page, '/templates/county-panel-template.csv')).toMatchObject({ status: 200, body: expect.stringContaining('行政区划代码,区县名称,年份') })
   const downloadPath = await archiveOriginal(page.request)
   expect(await browserRead(page, downloadPath)).toMatchObject({ status: 200, body: marker })
   expect(await browserRead(page, resultsPath)).toMatchObject({ status: 200, cacheControl: expect.stringContaining('no-store') })
@@ -119,7 +124,7 @@ test('after real logout the offline shell restores neither authentication nor pr
     const url = new URL(entry.url)
     expect(url.origin).toBe(origin)
     expect(url.search).toBe('')
-    expect(url.pathname).toMatch(/^\/(?:$|favicon\.svg$|manifest\.webmanifest$|assets\/[\w.-]+-[\w-]{8,}\.[a-z0-9]+$)/)
+    expect(url.pathname).toMatch(/^\/(?:$|favicon\.svg$|manifest\.webmanifest$|assets\/[\w.-]+-[\w-]{8,}\.[a-z0-9]+$|templates\/county-panel-template\.csv$)/)
     expect(entry.credentials).toBe('omit')
   }
 

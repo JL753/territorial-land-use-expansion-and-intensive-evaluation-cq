@@ -80,7 +80,11 @@ export function useRunSelection(fallback?: Ref<number | null>) {
       focus.metric = queryFocus.metric
     }
     selection.applyRun(ready, focus)
-    void syncQuery()
+    // The overview auto-selects the latest successful run for its preview. Do not
+    // rewrite the home URL just because that background request completed: a
+    // pending replace can race with a user's navigation to another workspace page.
+    // Explicit map/table selections still synchronize through pick().
+    if (originPath !== '/') void syncQuery()
   }, { immediate: true })
 
   function pick(focus: Partial<SelectionFocus>) {

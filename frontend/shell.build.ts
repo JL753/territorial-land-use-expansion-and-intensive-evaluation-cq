@@ -50,7 +50,7 @@ export function publicShell(cesiumRoot: string): Plugin {
         if (!hashed.length || !hashed.every((name) => assetName.test(name))) {
           throw new Error('Only hashed public files may be emitted under assets/')
         }
-        const publicFiles = ['favicon.svg', appManifest, ...hashed].sort()
+        const publicFiles = ['favicon.svg', appManifest, 'templates/county-panel-template.csv', ...hashed].sort()
         const precache = ['/', ...publicFiles.map((file) => `/${file}`)]
         const inventory = JSON.stringify([...publicFiles, ...cesiumFiles(cesiumRoot)].sort())
         const manifest = JSON.stringify({

@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { type RunKind, type RunListFilters } from '../../api/analysis'
 import UiButton from '../ui/UiButton.vue'
 
 export type ReportFilters = Omit<RunListFilters, 'status' | 'page'>
-const props = defineProps<{ activeSnapshot?: number }>()
+const props = defineProps<{ activeSnapshot?: number; initialFilters?: ReportFilters }>()
 const emit = defineEmits<{ apply: [filters: ReportFilters] }>()
-const blank = () => ({ kind: '' as RunKind | '', snapshot: '', boundary: '', year: '', county: '', method: '' })
-const draft = ref(blank())
+type ReportDraft = { kind: RunKind | ''; snapshot: string; boundary: string; year: string; county: string; method: string }
+const blank = (): ReportDraft => ({ kind: '', snapshot: '', boundary: '', year: '', county: '', method: '' })
+function draftFromFilters(filters?: ReportFilters): ReportDraft {
+  return { kind: filters?.kind ?? '', snapshot: filters?.snapshot_id ? String(filters.snapshot_id) : '',
+    boundary: filters?.boundary_edition_id ? String(filters.boundary_edition_id) : '',
+    year: filters?.year ? String(filters.year) : '', county: filters?.region_code ?? '', method: filters?.method_version ?? '' }
+}
+const draft = ref(draftFromFilters(props.initialFilters))
+watch(() => props.initialFilters, (value) => { draft.value = draftFromFilters(value) }, { deep: true })
 function apply() {
   const item = draft.value
   emit('apply', { kind: item.kind || undefined,

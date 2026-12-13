@@ -9,9 +9,10 @@ export type AtlasProperties = {
 export type AtlasFeature = Feature<RegionShape, AtlasProperties>
 export type AtlasLayer = FeatureCollection<RegionShape, AtlasProperties>
 export const emptyLayer: AtlasLayer = { type: 'FeatureCollection', features: [] }
-export const atlasBackground = '#071321'
-export const atlasBase = '#0a1428'
-export const atlasBoundaryFill = '#173b4f'
+// Local light cartographic canvas: no third-party tile service or external network requests.
+export const atlasBackground = '#eaf1ef'
+export const atlasBase = '#f5f8f5'
+export const atlasBoundaryFill = '#d0e0dc'
 export type Bounds = [west: number, south: number, east: number, north: number]
 
 export function layerBounds(features: AtlasFeature[]): Bounds | null {
