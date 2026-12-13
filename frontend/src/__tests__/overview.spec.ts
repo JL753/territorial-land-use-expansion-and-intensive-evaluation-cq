@@ -31,6 +31,10 @@ it('首页以活动快照的完整统计口径展示面板覆盖、已发布成�
     expect(overview.view.get('[data-overview="coverage"]').text()).toContain('2015、2020')
     expect(overview.view.get('[data-overview="reports"] dd').text()).toBe('23 项')
     expect(overview.view.get('[data-overview="conflicts"] dd').text()).toBe('2 组')
+    expect(overview.view.get('[data-workflow="archive"]').attributes('data-state')).toBe('ready')
+    expect(overview.view.get('[data-workflow="quality"]').attributes('data-state')).toBe('warning')
+    expect(overview.view.get('[data-workflow="analysis"]').attributes('data-state')).toBe('ready')
+    expect(overview.view.get('[data-workflow="report"]').attributes('data-state')).toBe('ready')
     expect(overview.urls().find((url) => url.pathname.endsWith('/catalog'))?.searchParams.get('snapshot_id')).toBe('11')
     const reports = overview.urls().find((url) => url.pathname.endsWith('/runs'))?.searchParams
     expect(reports?.get('status')).toBe('succeeded')
@@ -51,6 +55,9 @@ it('区分缺件、真实空结果、服务失败与其他修订的冲突计数'
     expect(overview.view.get('[data-overview="reports"] dd').text()).toBe('读取失败')
     expect(overview.view.get('[data-overview="conflicts"] dd').text()).toBe('修订已变化')
     expect(overview.view.text()).not.toContain('99 组')
+    expect(overview.view.get('[data-workflow="quality"]').attributes('data-state')).toBe('unknown')
+    expect(overview.view.get('[data-workflow="analysis"]').attributes('data-state')).toBe('error')
+    expect(overview.view.get('[data-workflow="report"]').attributes('data-state')).toBe('error')
   } finally { overview.close() }
 })
 
@@ -74,5 +81,9 @@ it('切换快照时清空旧统计，忽略迟到的旧响应', async () => {
     expect(overview.view.get('[data-overview="coverage"] dd').text()).toBe('3 县')
     expect(overview.view.get('[data-overview="reports"] dd').text()).toBe('暂无成果')
     expect(overview.view.get('[data-overview="conflicts"] dd').text()).toBe('无待核对')
+    expect(overview.view.get('[data-workflow="archive"]').attributes('data-state')).toBe('ready')
+    expect(overview.view.get('[data-workflow="quality"]').attributes('data-state')).toBe('ready')
+    expect(overview.view.get('[data-workflow="analysis"]').attributes('data-state')).toBe('pending')
+    expect(overview.view.get('[data-workflow="report"]').attributes('data-state')).toBe('pending')
   } finally { overview.close() }
 })

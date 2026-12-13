@@ -4,6 +4,7 @@ import { type RunKind, type RunListFilters } from '../../api/analysis'
 import UiButton from '../ui/UiButton.vue'
 
 export type ReportFilters = Omit<RunListFilters, 'status' | 'page'>
+const props = defineProps<{ activeSnapshot?: number }>()
 const emit = defineEmits<{ apply: [filters: ReportFilters] }>()
 const blank = () => ({ kind: '' as RunKind | '', snapshot: '', boundary: '', year: '', county: '', method: '' })
 const draft = ref(blank())
@@ -15,6 +16,7 @@ function apply() {
     year: item.year ? Number(item.year) : undefined, region_code: item.county || undefined,
     method_version: item.method || undefined })
 }
+function useActiveSnapshot() { if (!props.activeSnapshot) return; draft.value.snapshot = String(props.activeSnapshot); apply() }
 function clear() { draft.value = blank(); emit('apply', {}) }
 </script>
 
@@ -31,7 +33,7 @@ function clear() { draft.value = blank(); emit('apply', {}) }
       <label>区县代码<input v-model.trim="draft.county" name="region_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="六位行政区代码"></label>
       <label>方法版本<input v-model.trim="draft.method" name="method_version" maxlength="64" placeholder="完整方法版本"></label>
     </div>
-    <div class="research-actions"><UiButton type="submit" variant="primary">筛选报告</UiButton><UiButton @click="clear">清除条件</UiButton></div>
+    <div class="research-actions"><UiButton type="submit" variant="primary">筛选报告</UiButton><UiButton @click="clear">清除条件</UiButton><UiButton v-if="activeSnapshot" @click="useActiveSnapshot">仅活动快照 #{{ activeSnapshot }}</UiButton></div>
   </form>
 </template>
 

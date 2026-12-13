@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { ResultRow, Run } from '../../api/analysis'
-import { orderedYears, selectionQuery, type ResultSelection, type SelectionFocus } from '../../stores/selection'
+import { metricYears, selectionQuery, type ResultSelection, type SelectionFocus } from '../../stores/selection'
 import ResultRows from './ResultRows.vue'
 import RunExports from './RunExports.vue'
 
@@ -16,7 +16,7 @@ function select(row: ResultRow) { emit('pick', { regionCode: row.region_code, ye
     <template v-if="run.metrics.length">
       <div class="research-actions">
         <label>年份 <select :value="focus.year" @change="$emit('pick', { year: Number(($event.target as HTMLSelectElement).value) })">
-          <option v-for="year in orderedYears(run.available_years)" :key="year" :value="year">{{ year }}</option>
+          <option v-for="year in metricYears(run, metric)" :key="year" :value="year">{{ year }}</option>
         </select></label>
         <label>指标 <select :value="focus.metric" @change="$emit('pick', { metric: ($event.target as HTMLSelectElement).value })">
           <option v-for="item in run.metrics" :key="item.key" :value="item.key">{{ item.label }}（{{ item.unit }}）</option>

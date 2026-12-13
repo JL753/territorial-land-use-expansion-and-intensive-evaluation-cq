@@ -11,16 +11,17 @@ export const themes = [
 ] as const
 export type ThemeId = (typeof themes)[number]['id']
 const storageKey = 'land-observatory-theme-v1'
+const defaultTheme = themes.find((item) => item.id === 'cyber')!
 
 function findTheme(id: unknown) { return themes.find((item) => item.id === id) }
 function savedTheme(): ThemeId {
-  try { return findTheme(window.localStorage.getItem(storageKey))?.id ?? themes[0].id }
-  catch { return themes[0].id }
+  try { return findTheme(window.localStorage.getItem(storageKey))?.id ?? defaultTheme.id }
+  catch { return defaultTheme.id }
 }
 
 export const useThemeStore = defineStore('theme', () => {
   const selected = ref<ThemeId>(savedTheme())
-  const active = computed(() => findTheme(selected.value) ?? themes[0])
+  const active = computed(() => findTheme(selected.value) ?? defaultTheme)
 
   function init() {
     if (typeof document === 'undefined') return

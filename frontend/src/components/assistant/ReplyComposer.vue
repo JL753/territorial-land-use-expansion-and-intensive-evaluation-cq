@@ -11,6 +11,15 @@ const emit = defineEmits<{ send: [scope: ReplyScope, question: string]; versions
 const snapshot = defineModel<number | null>('snapshot', { required: true })
 const run = defineModel<number | null>('run', { required: true })
 const text = ref('')
+const prompts = [
+  { label: '资料覆盖', question: '请核对所选资料快照的覆盖范围、可用期次和缺件，并列出依据。' },
+  { label: '成果解读', question: '请解释所选分析运行的主要指标、方法口径和适用限制，并引用可核验证据。' },
+  { label: '研究报告', question: '请基于所选运行整理研究结论、数据来源与质量限制，区分已验证结果和缺测。' },
+]
+function insertPrompt(question: string) {
+  if (props.busy) return
+  text.value = text.value.trim() ? (text.value + '\n' + question).slice(0, 4000) : question
+}
 const provider = ref<Provider>('ollama')
 const approved = ref(false)
 watch([snapshot, run, provider, text, () => props.status?.cloud_enabled], () => { approved.value = false }, { flush: 'sync' })
@@ -71,6 +80,9 @@ function send() {
         <label><input v-model="provider" type="radio" name="provider" value="cloud" :disabled="busy || !status?.cloud_enabled"> 云端（需授权）</label>
       </div>
     </fieldset>
+    <div class="assistant-controls assistant-prompts" role="group" aria-label="研究提问模板">
+      <button v-for="item in prompts" :key="item.label" type="button" :disabled="busy" @click="insertPrompt(item.question)">{{ item.label }}</button>
+    </div>
     <label class="assistant-question">研究问题
       <textarea v-model="text" name="text" maxlength="4000" rows="3" placeholder="例如：查询已选运行的 2020 年排名及其来源" :disabled="busy" />
     </label>

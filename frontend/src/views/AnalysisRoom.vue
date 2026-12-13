@@ -29,7 +29,7 @@ const { data: availability, loading: availabilityLoading, problem: availabilityP
   snapshotId.value ? analysisApi.availability(snapshotId.value, signal) : null)
 const { selection, run, result, runId, loading, problem, linkProblem, pick, openRun, refresh } = useRunSelection()
 const { busy, error: submitProblem, revision, submit, signal } = useRunMutation(openRun)
-const flag = computed(() => availability.value?.templates.find((item) => item.kind === kind.value))
+const flag = computed(() => availability.value?.snapshot_id === snapshotId.value ? availability.value?.templates.find((item) => item.kind === kind.value) : undefined)
 const runnable = computed(() => !!flag.value?.available && !!templates.value?.results.find((item) => item.kind === kind.value)?.method_available)
 const scheme = ref<Scheme | null>(null), schemePage = ref(1), saving = ref(false), savedMessage = ref(''), savedError = ref('')
 const { data: schemes, problem: schemesProblem, reload: reloadSchemes } = useAnalysisQuery((requestSignal) => analysisApi.schemes(schemePage.value, requestSignal))
@@ -84,6 +84,12 @@ async function save(name: string, parameters: RunParameterSet) {
         <p v-if="templatesLoading || availabilityLoading" role="status">正在核对模板及输入…</p>
         <p v-if="templateProblem" class="research-warning" role="alert">{{ templateProblem }} <button type="button" @click="reloadTemplates">重试</button></p>
         <p v-if="availabilityProblem" class="research-warning" role="alert">{{ availabilityProblem }} <button type="button" @click="reloadAvailability">重试</button></p>
+        <div class="analysis-readiness" :data-ready="runnable">
+          <strong>{{ templatesLoading || availabilityLoading ? '正在核对输入' : runnable ? '模板及输入已就绪' : '当前尚不能启动此模板' }}</strong>
+          <span v-if="snapshotId">快照 #{{ snapshotId }}</span>
+          <span v-if="availability && availability.snapshot_id === snapshotId">边界 {{ availability.boundary_editions.length }} · 栅格产品 {{ availability.raster_products.length }} · 面板期次 {{ availability.panel_years.length }}</span>
+          <RouterLink :to="{ path: '/data', query: { section: 'catalog' } }">核对资料目录</RouterLink>
+        </div>
         <TemplateCards :templates="templates?.results ?? []" :availability="availability" :selected="kind" @select="setKind" />
         <div class="research-actions">
           <label>载入已存方案 <select :value="scheme?.id ?? ''" @change="applyScheme(($event.target as HTMLSelectElement).value)">
@@ -120,4 +126,7 @@ async function save(name: string, parameters: RunParameterSet) {
 :deep(.run-form) { margin-top: .95rem; }
 .room-grid { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(14rem, 1fr); gap: .9rem; }
 @media (max-width: 55rem) { .room-grid { grid-template-columns: minmax(0, 1fr); } }
+.analysis-readiness { display: flex; align-items: baseline; flex-wrap: wrap; gap: .4rem .8rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--line-strong); border-radius: var(--radius-sm); padding: .65rem; margin-block: .75rem; background: var(--surface-field); font-size: .82rem; color: var(--text-muted); }
+.analysis-readiness strong { color: var(--text-heading); }
+.analysis-readiness[data-ready='true'] { border-inline-start-color: var(--positive); }
 </style>

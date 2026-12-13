@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useCatalogHeadStore } from '../stores/catalogHead'
 import { analysisApi } from '../api/analysis'
 import { useAnalysisQuery } from '../components/analysis/useAnalysisQuery'
 import ReportRun from '../components/reports/ReportRun.vue'
@@ -9,6 +10,7 @@ import UiButton from '../components/ui/UiButton.vue'
 import UiCard from '../components/ui/UiCard.vue'
 import '../components/analysis/research.css'
 
+const catalog = useCatalogHeadStore()
 const filters = ref<ReportFilters>({})
 const page = ref(1)
 const selected = ref<number | null>(null)
@@ -25,9 +27,9 @@ function changePage(next: number) { selected.value = null; page.value = next }
     <PageHeading kicker="REPORT ARCHIVE / 05" title="报告中心" description="查看已发布运行的报告、质量说明和来源，导出属于同一固定运行的成果。">
       <template #actions><RouterLink class="research-link" to="/analysis">前往分析实验室 ↗</RouterLink></template>
     </PageHeading>
-    <UiCard><ReportSearch @apply="apply" /></UiCard>
+    <UiCard><ReportSearch :active-snapshot="catalog.head?.snapshot_id" @apply="apply" /></UiCard>
     <UiCard aria-labelledby="published-heading">
-      <header class="report-list-heading"><h2 id="published-heading">已发布研究运行</h2><span v-if="data" class="research-muted">{{ data.count }} 项</span></header>
+      <header class="report-list-heading"><h2 id="published-heading">已发布研究运行</h2><span v-if="data" class="research-muted">{{ data.count }} 项 · 本页 {{ reports.length }} 项</span></header>
       <p v-if="loading" role="status">正在读取报告目录…</p>
       <p v-else-if="problem" class="research-warning" role="alert">{{ problem }} <UiButton @click="reload">重试</UiButton></p>
       <p v-else-if="!reports.length" class="research-muted">没有符合条件的已发布运行。可以清除筛选，或先运行分析并等待成果发布。</p>

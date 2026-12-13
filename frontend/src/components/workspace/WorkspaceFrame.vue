@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useCatalogHeadStore } from '../../stores/catalogHead'
 import { useSessionStore } from '../../stores/session'
 import ThemeSwitcher from '../ui/ThemeSwitcher.vue'
 import ToastHost from '../ui/ToastHost.vue'
 import UiButton from '../ui/UiButton.vue'
+import CommandPalette from './CommandPalette.vue'
 import ServiceStatus from './ServiceStatus.vue'
 import WorkspaceNav from './WorkspaceNav.vue'
 import { workspaceNavigation } from './navigation'
@@ -14,6 +15,8 @@ import '../../styles/shell.css'
 defineProps<{ signingOut: boolean; logoutProblem: string }>()
 defineEmits<{ logout: [] }>()
 const route = useRoute()
+const router = useRouter()
+const hasAssistant = computed(() => router.getRoutes().some((item) => item.path === '/assistant'))
 const catalog = useCatalogHeadStore()
 const session = useSessionStore()
 const title = computed(() => workspaceNavigation.find((item) => item.path === route.path)?.title ?? '研究工作区')
@@ -46,6 +49,7 @@ watch(() => route.path, () => toggleNav(false))
       <header class="workspace-toolbar">
         <UiButton class="workspace-menu" variant="ghost" aria-label="打开研究导航" aria-controls="workspace-nav-drawer" :aria-expanded="drawerOpen" @click="toggleNav(true)"><span aria-hidden="true">☰</span></UiButton>
         <div class="workspace-crumb"><span>国土空间研究 /</span> <strong>{{ title }}</strong></div>
+        <CommandPalette />
         <div class="workspace-actions">
           <span v-if="catalog.head" class="workspace-snapshot" :title="`目录修订 ${catalog.head.revision}`">快照 #{{ catalog.head.snapshot_id }}</span>
           <span v-else class="workspace-snapshot" role="status">{{ catalog.problem ? '快照读取失败' : '读取资料目录…' }}</span>
@@ -58,6 +62,10 @@ watch(() => route.path, () => toggleNav(false))
       <p v-if="logoutProblem" class="workspace-logout-problem" role="alert">{{ logoutProblem }}</p>
       <main id="workspace-content" ref="main" class="workspace-content" tabindex="-1"><ToastHost /><slot /></main>
     </div>
+    <RouterLink v-if="hasAssistant && route.path !== '/assistant'" to="/assistant" class="workspace-ai-entry" aria-label="打开 AI 研究助手">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="4"/></svg>
+      <span>AI 研究助手</span>
+    </RouterLink>
     <dialog id="workspace-nav-drawer" ref="drawer" class="workspace-drawer" aria-label="研究导航" @close="drawerOpen = false" @click.self="toggleNav(false)">
       <div class="workspace-drawer-inner">
         <UiButton class="workspace-drawer-close" aria-label="关闭研究导航" autofocus @click="toggleNav(false)"><span aria-hidden="true">×</span></UiButton>
