@@ -27,7 +27,7 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
     throw new Error('Unexpected request: ' + url.pathname)
   })
   vi.stubGlobal('fetch', fetchApi)
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: DataCenter, props: (route) => ({ initialSection: typeof route.query.section === 'string' ? route.query.section : undefined }) }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/data', component: DataCenter }] })
   await router.push('/data')
   await router.isReady()
   const view = mount(DataCenter, { attachTo: document.body, global: { plugins: [pinia, router] } })
