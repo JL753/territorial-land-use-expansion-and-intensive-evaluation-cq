@@ -786,6 +786,7 @@ class RasterSceneGroupingTests(RasterTestBase):
         self.assertTrue(preview["integer_band"])
         self.assertEqual(preview["sample_unique_values"], [0, 1, 8])
         self.assertEqual(preview["sampled_unique_count"], 3)
+        self.assertEqual(preview["sample_valid_count"], 4)
         self.assertEqual(preview["classification_hint"], "categorical_candidate")
         self.assertEqual(preview["sample_min"], 0)
         self.assertEqual(preview["sample_max"], 8)
