@@ -22,8 +22,15 @@ const checks = ['数据年份与时间范围', '空间分辨率、坐标系和�
         <p>这些是外部数据平台入口。平台页面可用于检索和下载；系统不会仅凭链接自动抓取、授权或认定数据已经入库。</p></div>
       <span class="source-count">05 SOURCES</span>
     </header>
+    <div class="source-filters" role="search" aria-label="筛选数据源">
+      <label>检索平台 <input v-model="query" type="search" placeholder="输入平台、遥感、土地覆盖…" /></label>
+      <label>数据类型 <select v-model="category"><option v-for="item in categories" :key="item">{{ item }}</option></select></label>
+      <span role="status">显示 {{ filtered.length }} / {{ sources.length }} 个平台</span>
+      <button v-if="query || category !== '全部类型'" type="button" @click="query = ''; category = '全部类型'">清除筛选</button>
+    </div>
+    <p v-if="!filtered.length" class="source-empty">没有匹配的数据平台，请调整关键词或类型。</p>
     <div class="source-grid">
-      <article v-for="source in sources" :key="source.short" class="source-card">
+      <article v-for="source in filtered" :key="source.short" class="source-card">
         <div class="source-card-top"><span>{{ source.short }}</span><div><i v-for="tag in source.tags" :key="tag">{{ tag }}</i></div></div>
         <h3>{{ source.name }}</h3><p>{{ source.focus }}</p>
         <a :href="source.href" target="_blank" rel="noopener noreferrer">{{ source.name }} 官方入口 <span aria-hidden="true">↗</span></a>
