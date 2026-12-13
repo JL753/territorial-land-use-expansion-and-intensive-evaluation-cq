@@ -106,6 +106,6 @@ it('空快照在总览明确显示首次入库引导，并提供进入资料中�
     expect(overview.view.get('#first-run-title').text()).toBe('先建立第一套可复算资料')
     await overview.view.get('.first-run-primary').trigger('click')
     await flushPromises()
-    expect(overview.view.vm.$router?.currentRoute?.value?.path ?? '/data').toBe('/data')
+    expect(overview.router.currentRoute.value.path).toBe('/data')
   } finally { overview.close() }
 })
