@@ -792,6 +792,14 @@ class RasterSceneGroupingTests(RasterTestBase):
         self.assertEqual(preview["sample_max"], 8)
         self.assertEqual(preview["crs"], "EPSG:4326")
 
+    def test_preview_marks_all_nodata_sample_as_empty(self):
+        asset = self.raster(np.full((2, 2), 255, dtype=np.uint8), nodata=255)
+        preview = preview_raster(asset, store=self.store)
+        self.assertEqual(preview["sample_valid_count"], 0)
+        self.assertEqual(preview["classification_hint"], "no_valid_sample")
+        self.assertIsNone(preview["sample_min"])
+        self.assertIsNone(preview["sample_max"])
+
     def test_preview_flags_float_dem_like_raster_as_continuous_not_land_cover(self):
         values = np.array([[312.4, 313.1], [318.8, 325.2]], dtype=np.float32)
         asset = self.raster(values, dtype="float32")
