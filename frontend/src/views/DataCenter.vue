@@ -100,7 +100,7 @@ function reopen(id: string) {
     </nav>
 
     <FirstRunGuide v-if="section === 'imports' && catalog.head?.revision === 0" @start="focusUpload" />
-    <p class="library-section-note">{{ section === 'imports' ? '保留原件与真实批次进度' : section === 'catalog' ? '按资料类型与年份核查已选值及来源' : section === 'conflicts' ? '比较竞值并人工核对' : '查看、比对与切换资料版本' }}</p>
+    <p class="library-section-note">{{ section === 'imports' ? '保留原件与真实批次进度' : section === 'catalog' ? '按资料类型与年份核查已选值及来源' : section === 'conflicts' ? '比较竞值并人工核对' : section === 'versions' ? '查看、比对与切换资料版本' : '外部数据平台入口与下载前核验' }}</p>
     <div v-show="section === 'imports'" class="library-panel library-imports">
       <ImportSteps />
       <div class="library-inputs">
