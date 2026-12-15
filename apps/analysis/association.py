@@ -6,7 +6,7 @@ from apps.analysis.models import AnalysisRun
 from apps.analysis.output import ComputedRun
 from apps.analysis.provenance import register_evidence
 from apps.analysis.results import read_dependency_rows
-from apps.analysis.statistics import equal_county_means, spearman
+from apps.analysis.statistics import equal_county_means, median_quadrants, spearman
 from apps.analysis.window_store import heartbeat, set_progress
 from apps.jobs.models import Job
 
@@ -26,7 +26,7 @@ def compute_association(job: Job, run: AnalysisRun) -> ComputedRun:
     by_score = {row["region_code"]: row for row in scores if row["start_year"] is None}
     heartbeat(job)
     set_progress(job, "compute", 1, 2)
-    output = ComputedRun([year], charts={"scatter": [], "groups": []}, quality={
+    output = ComputedRun([year], charts={"scatter": [], "groups": [], "quadrants": [], "quadrant_thresholds": None}, quality={
         "period": {"start_year": start, "year": year}, "group_set": group, "exclusions": [],
         "notes": ["配对使用完整共同覆盖的年均扩张强度和期末集约利用得分。",
                   "Spearman 采用平均并列秩；样本不足三县或输入为常数时没有系数。仅描述性，不证明因果。"],
@@ -57,6 +57,11 @@ def compute_association(job: Job, run: AnalysisRun) -> ComputedRun:
                         region_code=code, year=year, start_year=start, evidence_key=evidence_key)
         output.charts["scatter"].append({"region_code": code, "year": year, "start_year": start, "x": x[code], "y": y[code],
                                          "x_unit": change["unit"], "y_unit": score["unit"], "evidence_key": evidence_key})
+    quadrant_result = median_quadrants(x, y)
+    output.charts["quadrants"] = [{**item, "year": year, "start_year": start} for item in quadrant_result["points"]]
+    if quadrant_result["x_threshold"] is not None:
+        output.charts["quadrant_thresholds"] = {"x": quadrant_result["x_threshold"],
+                                                "y": quadrant_result["y_threshold"], "method": "median"}
     correlation = spearman((x[code], y[code]) for code in x)
     output.charts["association"] = {**asdict(correlation), "start_year": start, "year": year,
                                     "interpretation": "descriptive_not_causal"}

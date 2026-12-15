@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from apps.analysis.statistics import equal_county_means, indicator_correlations, spearman
+from apps.analysis.statistics import equal_county_means, indicator_correlations, median_quadrants, spearman
 
 
 class StatisticsTests(SimpleTestCase):
@@ -38,3 +38,13 @@ class StatisticsTests(SimpleTestCase):
         self.assertEqual([row["rho"] for row in rows], [-1.0, 1.0])
         self.assertTrue(all(row["high_correlation"] for row in rows))
         self.assertEqual(rows[0]["indicator_a_label"], "人口")
+
+
+    def test_median_quadrants_cover_all_four_relative_groups(self):
+        result = median_quadrants(
+            {"A": 1, "B": 3, "C": 1, "D": 3},
+            {"A": 1, "B": 1, "C": 3, "D": 3},
+        )
+        self.assertEqual((result["x_threshold"], result["y_threshold"]), (2, 2))
+        self.assertEqual({item["region_code"]: item["quadrant"] for item in result["points"]},
+                         {"A": "LL", "B": "HL", "C": "LH", "D": "HH"})

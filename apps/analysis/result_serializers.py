@@ -105,6 +105,22 @@ class Spearman(serializers.Serializer):
     reason = NamedChoice(("too_few_pairs", "constant_input"), "AnalysisSpearmanReason", allow_null=True)
 
 
+class QuadrantPoint(serializers.Serializer):
+    region_code = serializers.CharField()
+    year = Year()
+    start_year = Year()
+    x = serializers.FloatField()
+    y = serializers.FloatField()
+    quadrant = serializers.ChoiceField(choices=("HH", "HL", "LH", "LL"))
+    label = serializers.CharField()
+
+
+class QuadrantThresholds(serializers.Serializer):
+    x = serializers.FloatField()
+    y = serializers.FloatField()
+    method = serializers.ChoiceField(choices=("median",))
+
+
 class IndicatorCorrelation(Spearman):
     year = Year()
     indicator_a = serializers.CharField()
@@ -153,3 +169,5 @@ class ChartsRead(serializers.Serializer):
     groups = serializers.ListField(child=ProjectedUnion(GROUP_CHART, lambda value: AssociationGroup if "x" in value else IntensiveGroup))
     indicator_correlations = IndicatorCorrelation(many=True)
     correlation_threshold = serializers.FloatField(min_value=0, max_value=1)
+    quadrants = QuadrantPoint(many=True)
+    quadrant_thresholds = QuadrantThresholds(allow_null=True)

@@ -64,6 +64,13 @@ def render_report(run: AnalysisRun, output: ComputedRun, metrics: list[dict[str,
         rho = item["rho"]
         rendered = f"{rho:.12g}" if rho is not None else f"无值（{item['reason']}）"
         lines.append(f"- Spearman ρ：{rendered}，有效匹配 {item['n']} 县；仅描述性，不证明因果。")
+        thresholds = output.charts.get("quadrant_thresholds")
+        quadrants = output.charts.get("quadrants", [])
+        if thresholds:
+            counts = Counter(row["quadrant"] for row in quadrants)
+            labels = {"HH": "高扩张-高集约", "HL": "高扩张-低集约", "LH": "低扩张-高集约", "LL": "低扩张-低集约"}
+            summary = "、".join(f"{labels[key]} {counts.get(key, 0)} 县" for key in ("HH", "HL", "LH", "LL"))
+            lines.append(f"- 四象限：按匹配样本中位数阈值（扩张 {thresholds['x']:.12g}、集约 {thresholds['y']:.12g}）划分；{summary}。分类为相对分组，不代表因果或政策等级。")
     if group := quality.get("group_set"):
         source = group["source"]
         lines.extend(["", "## 分组来源", f"- {_markdown_text(group['name'])}（版本 {group['version']}），县级等权汇总。",

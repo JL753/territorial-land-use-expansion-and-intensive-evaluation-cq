@@ -63,7 +63,7 @@ const alt = computed(() => {
   if (kind.value === 'transitions') return `${name}，地类转移面积最大的 ${transitionTotals(value.transitions).slice(0, 12).length} 对，单位 km²。`
   if (kind.value === 'sensitivity') return `${name}，权重敏感性名次跨度 ${sensitivityExtent(value.sensitivity?.rank_ranges ?? null)} 名以内。`
   if (kind.value === 'correlation') return `按年度县级横截面计算指标 Spearman 相关系数；绝对值达到 ${value.correlation_threshold ?? 0.8} 时提示潜在冗余，不自动剔除指标。`
-  return `${name}，扩张强度与集约得分散点，n=${value.association?.n ?? value.scatter.length}；描述性口径，不证明因果。`
+  return `${name}，扩张强度与集约得分散点，n=${value.association?.n ?? value.scatter.length}；附中位数四象限分组，描述性口径，不证明因果。`
 })
 function pickChart(data: Record<string, unknown>) {
   const code = data.region_code, year = data.year, dataMetric = data.metric
@@ -79,6 +79,14 @@ const correlationTwin = computed(() => [...(charts.value?.indicator_correlations
   .sort((a, b) => a.year - b.year || Number(b.high_correlation) - Number(a.high_correlation)
     || a.indicator_a.localeCompare(b.indicator_a) || a.indicator_b.localeCompare(b.indicator_b)))
 const correlationThreshold = computed(() => charts.value?.correlation_threshold ?? 0.8)
+const quadrantRows = computed(() => charts.value?.quadrants ?? [])
+const quadrantThresholds = computed(() => charts.value?.quadrant_thresholds ?? null)
+const quadrantNames = { HH: '高扩张-高集约', HL: '高扩张-低集约', LH: '低扩张-高集约', LL: '低扩张-低集约' } as const
+const quadrantCounts = computed(() => {
+  const counts = { HH: 0, HL: 0, LH: 0, LL: 0 }
+  for (const row of quadrantRows.value) counts[row.quadrant]++
+  return counts
+})
 </script>
 
 <template>
@@ -152,6 +160,21 @@ const correlationThreshold = computed(() => charts.value?.correlation_threshold 
           </tr></tbody>
         </table>
       </section>
+      <section v-if="kind === 'association'" class="quadrant-panel" aria-label="扩张与集约四象限分析">
+        <p v-if="quadrantThresholds">按匹配区县样本中位数划分，扩张阈值 {{ quadrantThresholds.x.toFixed(3) }}，集约阈值 {{ quadrantThresholds.y.toFixed(3) }}；高值采用大于等于阈值。四象限是相对分组，不是政策等级。</p>
+        <p v-else class="research-muted">有效配对区县不足，无法划分四象限。</p>
+        <div v-if="quadrantThresholds" class="quadrant-grid">
+          <article v-for="key in ['HH', 'HL', 'LH', 'LL'] as const" :key="key">
+            <span>{{ quadrantNames[key] }}</span><strong>{{ quadrantCounts[key] }}</strong><small>区县</small>
+          </article>
+        </div>
+        <table v-if="quadrantRows.length" class="twin" aria-label="区县四象限分组明细">
+          <thead><tr><th scope="col">区县</th><th scope="col">扩张强度</th><th scope="col">集约得分</th><th scope="col">象限</th></tr></thead>
+          <tbody><tr v-for="row in quadrantRows" :key="row.region_code">
+            <td>{{ props.names?.[row.region_code] ?? row.region_code }}</td><td>{{ row.x.toFixed(3) }}</td><td>{{ row.y.toFixed(3) }}</td><td>{{ row.label }}</td>
+          </tr></tbody>
+        </table>
+      </section>
       <ChartPanel v-if="kind === 'association' && charts.groups.length" kind="groups" title="分组均值（年均扩张强度）"
         :alt="`分组等权均值柱图，单位 %/年，共 ${charts.groups.length} 组。`" :options="groupsOption" :run="run" :year="focus.year" @pick="pickChart" />
       <p class="research-muted">逐县逐年的完整数值、单位与证据见同一运行的结果表和来源证据。</p>
@@ -172,4 +195,12 @@ const correlationThreshold = computed(() => charts.value?.correlation_threshold 
 .correlation-panel { display: grid; gap: .5rem; padding: .6rem 0; }
 .correlation-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
 .correlation-panel tr[data-high-correlation='true'] { background: var(--warning-surface); }
+.quadrant-panel { display: grid; gap: .55rem; margin-top: .65rem; }
+.quadrant-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.quadrant-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.quadrant-grid article { display: grid; gap: .15rem; padding: .65rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-field); }
+.quadrant-grid span { color: var(--text-muted); font-size: .72rem; }
+.quadrant-grid strong { color: var(--text-heading); font-size: 1.25rem; }
+.quadrant-grid small { color: var(--text-muted); }
+@media (max-width: 48rem) { .quadrant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

@@ -117,6 +117,8 @@ export type Transition = {
 }
 export type AssociationPoint = { region_code: string; year: number; start_year: number; x: number; y: number; x_unit: string; y_unit: string; evidence_key: string }
 export type RankRange = { region_code: string; year: number; min_rank: number; max_rank: number; evidence_key: string }
+export interface QuadrantPoint { region_code: string; year: number; start_year: number; x: number; y: number; quadrant: 'HH' | 'HL' | 'LH' | 'LL'; label: string }
+export interface QuadrantThresholds { x: number; y: number; method: 'median' }
 export interface IndicatorCorrelation {
   year: number; indicator_a: string; indicator_a_label: string; indicator_b: string; indicator_b_label: string
   rho: number | null; n: number; reason: string | null; high_correlation: boolean
@@ -128,6 +130,8 @@ export interface Charts {
   groups: Record<string, unknown>[]
   indicator_correlations?: IndicatorCorrelation[]
   correlation_threshold?: number
+  quadrants?: QuadrantPoint[]
+  quadrant_thresholds?: QuadrantThresholds | null
 }
 export interface RunEvidence {
   run_id: number; snapshot_id: number; method_version: string; evidence_key: string; details: Record<string, unknown>
