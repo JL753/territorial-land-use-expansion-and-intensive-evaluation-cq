@@ -87,10 +87,10 @@ export function buildDeclaration(draft: Draft, peers: readonly Draft[]): Declara
     }
   }
   if (draft.kind === 'terrain' && draft.product.trim() && draft.verticalUnit
-    && draft.verticalDatum.trim() && draft.sourceTitle.trim() && draft.license.trim()) {
+    && draft.verticalDatum?.trim() && draft.sourceTitle?.trim() && draft.license?.trim()) {
     return { kind: 'terrain', product: draft.product.trim(), vertical_unit: draft.verticalUnit,
       vertical_datum: draft.verticalDatum.trim(), source_title: draft.sourceTitle.trim(),
-      source_url: draft.sourceUrl.trim(), license: draft.license.trim(),
+      source_url: draft.sourceUrl?.trim() ?? '', license: draft.license.trim(),
       ...(draft.vintage.trim() ? { vintage: draft.vintage.trim() } : {}),
       ...(draft.crs.trim() ? { crs: draft.crs.trim() } : {}),
     }
