@@ -14,7 +14,7 @@ import PageHeading from '../components/ui/PageHeading.vue'
 
 <template>
   <div class="overview-workspace">
-    <PageHeading kicker="CHONGQING LAND INTELLIGENCE / 00" title="山城地研 · 重庆市国土空间研究" description="以重庆市区县为核心研究单元，围绕建设用地扩张、集约利用和空间关联开展多年度实证分析。" />
+    <PageHeading kicker="山城地研 · CHONGQING LAND INTELLIGENCE / 00" title="研究总览" description="以重庆市区县为核心研究单元，围绕建设用地扩张、集约利用和空间关联开展多年度实证分析。" />
     <section class="research-scope" aria-label="毕业设计研究范围">
       <div><span>研究区域</span><strong>重庆市</strong><small>区县尺度 · 多年度序列</small></div>
       <div><span>核心研究一</span><strong>建设用地扩张</strong><small>规模 / 速度 / 转移 / 空间格局</small></div>

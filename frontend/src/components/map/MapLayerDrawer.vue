@@ -22,7 +22,7 @@ const drawerId = useId()
   <UiButton data-action="map-layer-drawer" aria-haspopup="dialog" :aria-controls="drawerId" :aria-expanded="open" @click="open = true">图层与范围</UiButton>
   <UiDialog :id="drawerId" v-model="open" title="图层与范围" placement="end">
     <p class="research-ident">运行 #{{ run.run_id }} · 快照 #{{ run.snapshot_id }} · 边界 #{{ run.boundary_edition_id }}</p>
-    <p>地图使用该运行固定快照中的行政边界与 DEM，不加载第三方在线底图。</p>
+    <p>地图使用该运行固定快照中的行政边界与 DEM，不加载在线底图或第三方服务。</p>
     <template v-if="visual">
       <div class="research-controls drawer-filters"><slot /></div>
       <label class="research-check">
