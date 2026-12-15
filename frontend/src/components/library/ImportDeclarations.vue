@@ -56,7 +56,7 @@ const fields = {
         <label>DEM 产品名称<input v-model="props.draft.product" maxlength="64" required placeholder="如 Copernicus DEM GLO-30"></label>
         <label>数据年代 / 版本<input v-model="props.draft.vintage" maxlength="32" placeholder="如 2024_1 / 2000 / V4.1"></label>
         <label>原始坐标系<input v-model="props.draft.crs" maxlength="128" placeholder="留空读取 GeoTIFF 内嵌 CRS"></label>
-        <label>高程垂直单位<select v-model="props.draft.verticalUnit" required><option value="">请选择</option><option value="m">米（m）</option><option value="ft">英尺（ft）</option></select></label>
+        <label>高程垂直单位<select v-model="props.draft.verticalUnit" name="vertical_unit" required><option value="">请选择</option><option value="m">米（m）</option><option value="ft">英尺（ft）</option></select></label>
         <label>垂直高程基准<input v-model="props.draft.verticalDatum" maxlength="64" required placeholder="如 EGM96、EGM2008、WGS84 椭球高；未知请明确填写 unknown"></label>
         <label>来源数据集名称<input v-model="props.draft.sourceTitle" maxlength="255" required placeholder="官方数据集完整名称"></label>
         <label>官方来源链接<input v-model="props.draft.sourceUrl" maxlength="1000" placeholder="数据集详情页或 DOI"></label>
