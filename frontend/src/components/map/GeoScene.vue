@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { analysisApi, type ResultRow } from '../../api/analysis'
+import { catalogPage, libraryApi, type TerrainGrid } from '../../api/library'
 import { useCatalogHeadStore } from '../../stores/catalogHead'
 import { metricYears, selectionQuery } from '../../stores/selection'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
@@ -35,6 +36,38 @@ const { province, city, area, provinces, cities, layer, names, loading: layerLoa
   = useAtlasLayers(result, () => selection.state, metric, requestedMap)
 const thematic = ref(true)
 const showCharts = ref(false)
+const terrainEnabled = ref(false)
+const mapSnapshot = computed(() => result.value?.snapshot_id ?? null)
+const { data: terrainCatalog, loading: terrainCatalogLoading, problem: terrainCatalogProblem, reload: reloadTerrainCatalog }
+  = useAnalysisQuery((signal) => mapSnapshot.value ? catalogPage('terrain', { snapshot_id: mapSnapshot.value }, signal) : null)
+const terrainItems = computed(() => terrainCatalog.value?.snapshot_id === mapSnapshot.value ? terrainCatalog.value.results : [])
+const selectedTerrainId = ref<number | null>(null)
+watch(() => `${mapSnapshot.value ?? ''}:${terrainItems.value.map((item) => item.surface_id).join(',')}`, () => {
+  if (!terrainItems.value.some((item) => item.surface_id === selectedTerrainId.value)) {
+    selectedTerrainId.value = terrainItems.value[0]?.surface_id ?? null
+  }
+  terrainEnabled.value = false
+}, { immediate: true })
+const { data: terrainGridData, loading: terrainGridLoading, problem: terrainGridProblem, reload: reloadTerrainGrid }
+  = useAnalysisQuery((signal) => selectedTerrainId.value !== null && mapSnapshot.value !== null
+    ? libraryApi.terrainGrid(selectedTerrainId.value, mapSnapshot.value, 257, signal) : null)
+const terrainGrid = computed<TerrainGrid | null>(() => terrainGridData.value
+  && terrainGridData.value.surface_id === selectedTerrainId.value
+  && terrainGridData.value.snapshot_id === mapSnapshot.value ? terrainGridData.value : null)
+const terrainItem = computed(() => terrainItems.value.find((item) => item.surface_id === selectedTerrainId.value))
+const terrainAvailable = computed(() => mode.value === '3d' && terrainGrid.value !== null)
+const terrainLabel = computed(() => terrainItem.value
+  ? `${terrainItem.value.product} · ${terrainItem.value.vertical_unit} · ${terrainItem.value.vertical_datum}` : '')
+const terrainStatus = computed(() => {
+  if (mode.value !== '3d') return 'DEM 地形仅在 3D 地球模式下显示。'
+  if (!mapSnapshot.value) return '先选择一项已发布运行。'
+  if (terrainCatalogLoading.value) return '正在读取该运行固定快照中的 DEM 目录。'
+  if (terrainCatalogProblem.value) return terrainCatalogProblem.value
+  if (!terrainItems.value.length) return '该运行固定快照尚未导入 DEM；请在数据中心导入后再查看地形。'
+  if (terrainGridLoading.value) return '正在生成有界 DEM 预览网格。'
+  if (terrainGridProblem.value) return terrainGridProblem.value
+  return terrainGrid.value ? 'DEM 已就绪。当前以相对起伏展示，不用于绝对高程测量。' : '请选择一份 DEM 数据。'
+})
 const countySearch = ref('')
 const countyOptions = computed(() => {
   const term = countySearch.value.trim().toLocaleLowerCase()
@@ -42,7 +75,7 @@ const countyOptions = computed(() => {
 })
 const countyLayer = computed(() => Boolean(area.value && metric.value))
 // Hiding the thematic layer is display-only: the API data, tooltips and selection stay pinned.
-const displayLayer = computed<AtlasLayer>(() => !countyLayer.value || thematic.value ? layer.value : {
+const displayLayer = computed<AtlasLayer>(() => !countyLayer.value || thematic.value && !terrainEnabled.value ? layer.value : {
   type: 'FeatureCollection',
   features: layer.value.features.map((item) => ({ ...item, properties: { ...item.properties, fill: atlasBoundaryFill, height: 0 } })),
 })
@@ -63,7 +96,7 @@ function pickFeature(code: string) {
   if (hit?.level === 'province') selectProvince(code)
   if (hit?.level === 'county') pick({ regionCode: code })
 }
-function chooseMode(next: MapMode) { mapFailure.value = ''; mode.value = next }
+function chooseMode(next: MapMode) { mapFailure.value = ''; if (next !== '3d') terrainEnabled.value = false; mode.value = next }
 function rendererFailed() {
   mapFailure.value = `${modeLabels[mode.value]}未能渲染，已切换到同一运行的结果表。可重试或选择其他视图。`
   mode.value = 'table'
@@ -108,10 +141,16 @@ function rendererFailed() {
               :disabled="!webgl && value !== 'table'" @click="chooseMode(value)">{{ label }}</button>
           </div>
           <div class="research-actions">
-            <MapLayerDrawer v-if="result" v-model="thematic" :run="result" :visual="requestedMap" :county-layer="countyLayer">
+            <MapLayerDrawer v-if="result" v-model="thematic" v-model:terrain="terrainEnabled" :run="result" :visual="requestedMap" :county-layer="countyLayer"
+              :terrain-available="terrainAvailable" :terrain-label="terrainLabel" :terrain-status="terrainStatus">
               <label v-if="requestedMap">省级范围 <select name="province" :value="province" @change="selectProvince(($event.target as HTMLSelectElement).value)">
                 <option value="">全国视角</option><option v-for="item in provinces" :key="item.code" :value="item.code">{{ item.name }}</option>
               </select></label>
+              <label v-if="terrainItems.length">DEM 数据 <select v-model.number="selectedTerrainId" name="terrain-surface">
+                <option v-for="item in terrainItems" :key="item.surface_id" :value="item.surface_id">{{ item.product }} · {{ item.vintage || '未标注年份' }}</option>
+              </select></label>
+              <p v-if="terrainGridProblem" class="research-warning" role="alert">{{ terrainGridProblem }} <button type="button" @click="reloadTerrainGrid">重试 DEM</button></p>
+              <p v-else-if="terrainCatalogProblem" class="research-warning" role="alert">{{ terrainCatalogProblem }} <button type="button" @click="reloadTerrainCatalog">重试目录</button></p>
               <label v-if="requestedMap && cities.length">市级范围 <select name="city" :value="city" @change="selectCity(($event.target as HTMLSelectElement).value)">
                 <option value="">省内全部</option><option v-for="item in cities" :key="item.code" :value="item.code">{{ item.name }}</option>
               </select></label>
@@ -139,15 +178,16 @@ function rendererFailed() {
           <p v-if="requestedMap" class="research-muted scene-scope">行政范围与图层在「图层与范围」中设置。</p>
         </div>
         <template v-if="requestedMap && mode !== 'table'">
-          <MapSurface :key="mode" :mode="mode" :layer="displayLayer" :area="area" :county="selection.regionCode" :reset="reset" @failed="rendererFailed" @pick="pickFeature" />
+          <MapSurface :key="mode" :mode="mode" :layer="displayLayer" :area="area" :county="selection.regionCode" :reset="reset"
+            :terrain="terrainEnabled ? terrainGrid : null" @failed="rendererFailed" @pick="pickFeature" />
           <p v-if="layerLoading" class="scene-message" role="status">正在读取固定边界与县级结果…</p>
           <p v-else-if="layerProblem" class="research-warning scene-message" role="alert">{{ layerProblem }} <button type="button" data-action="retry-map-data" @click="reloadLayer">重试地图数据</button></p>
           <p v-else-if="result && !layer.features.length" class="research-muted scene-message">{{ area ? '所选范围没有可显示的几何。' : '没有可绘制的省级边界；可从省级范围加载区县。' }}</p>
-          <p class="research-muted scene-message">边界来自固定资料快照，无在线底图。{{ mode === '3d' ? '柱高是当前地理范围内指标绝对量的有上限编码，不是楼高或地形高程；正负由色阶区分。' : '填色使用同运行、同指标色阶。' }}</p>
+          <p class="research-muted scene-message">{{ terrainEnabled ? 'DEM：' + terrainLabel + '。按最小有效高程归零后显示相对起伏；垂直基准 ' + (terrainGrid?.vertical_datum ?? '') + ' 未转换，不能用于绝对高程测量。' : '边界来自固定资料快照，无在线底图。' + (mode === '3d' ? '柱高是指标绝对量的有上限编码，不是楼高或地形高程。' : '填色使用同运行、同指标色阶。') }}</p>
         </template>
         <template v-if="result && metric">
           <YearTimeline :years="years" :year="selection.year" @change="pick({ year: $event })" />
-          <MapLegend v-if="thematic && requestedMap" :metric="metric" />
+          <MapLegend v-if="thematic && requestedMap && !terrainEnabled" :metric="metric" />
           <div v-if="mode === 'table'" class="result-access"><ResultRows :run="result" :year="selection.year" :metric="metric" :selected="selection.regionCode" @select="select" /></div>
           <details v-else class="result-access">
             <summary>查看同一运行的结果表</summary>
