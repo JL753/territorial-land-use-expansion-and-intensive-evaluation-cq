@@ -58,7 +58,7 @@ it('资料页可恢复已完成批次，并在目录中查对应的固定快照'
     await click('数据源')
     expect(view.get('#source-directory-title').text()).toBe('数据源检索目录')
     expect(router.currentRoute.value.query.section).toBe('sources')
-    expect(view.findAll('a[target="_blank"]').length).toBe(5)
+    expect(view.findAll('a[target="_blank"]').length).toBe(8)
     expect(fetches.every((url) => !url.pathname.startsWith('/api/v1/ingest/'))).toBe(true)
   } finally {
     view.unmount()
