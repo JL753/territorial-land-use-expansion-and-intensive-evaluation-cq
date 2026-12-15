@@ -22,7 +22,7 @@ class Sensitivity:
 
 
 def simplex_weights(size: int, remaining: int = 10) -> Iterator[tuple[int, ...]]:
-    if not 1 <= size <= 3 or not 0 <= remaining <= 10:
+    if not 1 <= size <= 5 or not 0 <= remaining <= 10:
         raise ValueError("invalid weight grid")
     if size == 1:
         yield (remaining,)

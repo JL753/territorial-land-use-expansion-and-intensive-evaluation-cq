@@ -4,8 +4,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from math import isfinite
 
-DENSITY_INDICATORS = ("population_resident", "gdp", "secondary")
-DENSITY_UNITS = {"population_resident": "人/km²", "gdp": "万元/km²", "secondary": "万元/km²"}
+DENSITY_INDICATORS = ("population_resident", "gdp", "secondary", "tertiary", "fiscal_revenue")
+DENSITY_LABELS = {"population_resident": "常住人口承载强度", "gdp": "地均 GDP", "secondary": "地均第二产业增加值", "tertiary": "地均第三产业增加值", "fiscal_revenue": "地均一般公共预算收入"}
+DENSITY_UNITS = {field: ("人/km²" if field == "population_resident" else "万元/km²") for field in DENSITY_INDICATORS}
 
 
 @dataclass(frozen=True)

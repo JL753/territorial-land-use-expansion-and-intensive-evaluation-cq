@@ -110,6 +110,7 @@ class Availability(serializers.Serializer):
     boundary_editions = AnalysisBoundary(many=True)
     raster_products = RasterProduct(many=True)
     panel_years = serializers.ListField(child=Year())
+    panel_indicators = serializers.ListField(child=indicator_field())
     runs = DependencyOption(many=True)
     templates = TemplateAvailability(many=True)
 

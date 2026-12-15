@@ -8,10 +8,11 @@ TITLES = {
     "intensive": "集约利用评价",
     "association": "扩张与集约关联",
 }
-CURRENT_METHODS = {"expansion": "equal-area-30m-v1", "intensive": "pooled-topsis-v1", "association": "matched-spearman-v1"}
+CURRENT_METHODS = {"expansion": "equal-area-30m-v1", "intensive": "pooled-topsis-v2", "association": "matched-spearman-v1"}
 METHODS = {
     ("expansion", "equal-area-30m-v1"): ("spatial_compute", "compute_expansion"),
     ("intensive", "pooled-topsis-v1"): ("evaluation", "compute_intensive"),
+    ("intensive", "pooled-topsis-v2"): ("evaluation", "compute_intensive"),
     ("association", "matched-spearman-v1"): ("association", "compute_association"),
 }
 

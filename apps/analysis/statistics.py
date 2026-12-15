@@ -1,4 +1,5 @@
 """Descriptive summaries, with counties weighted equally and explicit missingness."""
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from itertools import groupby
@@ -60,3 +61,29 @@ def equal_county_means(scores: Mapping[str, float | None], groups: Mapping[str, 
         n, total = len(usable), len(codes)
         results[name] = GroupMean(fsum(usable) / n if n else None, n, total, n / total if total else None)
     return results
+
+
+def indicator_correlations(keys, indicators, values, labels, *, threshold: float = 0.8) -> list[dict]:
+    """Same-year county cross-sectional Spearman diagnostics; never auto-drop indicators."""
+    if len(keys) != len(values) or not 0 < threshold <= 1:
+        raise ValueError("invalid indicator correlation inputs")
+    if any(len(row) != len(indicators) for row in values):
+        raise ValueError("indicator values do not match selected dimensions")
+    by_year = defaultdict(list)
+    for index, (_, year) in enumerate(keys):
+        by_year[year].append(index)
+    output = []
+    for year in sorted(by_year):
+        positions = by_year[year]
+        for left in range(len(indicators)):
+            for right in range(left + 1, len(indicators)):
+                result = spearman((values[index][left], values[index][right]) for index in positions)
+                output.append({
+                    "year": year, "indicator_a": indicators[left],
+                    "indicator_a_label": labels.get(indicators[left], indicators[left]),
+                    "indicator_b": indicators[right],
+                    "indicator_b_label": labels.get(indicators[right], indicators[right]),
+                    "rho": result.rho, "n": result.n, "reason": result.reason,
+                    "high_correlation": result.rho is not None and abs(result.rho) >= threshold,
+                })
+    return output

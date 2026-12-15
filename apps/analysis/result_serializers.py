@@ -105,6 +105,15 @@ class Spearman(serializers.Serializer):
     reason = NamedChoice(("too_few_pairs", "constant_input"), "AnalysisSpearmanReason", allow_null=True)
 
 
+class IndicatorCorrelation(Spearman):
+    year = Year()
+    indicator_a = serializers.CharField()
+    indicator_a_label = serializers.CharField()
+    indicator_b = serializers.CharField()
+    indicator_b_label = serializers.CharField()
+    high_correlation = serializers.BooleanField()
+
+
 class AssociationStats(Period, Spearman):
     interpretation = descriptive_only()
 
@@ -142,3 +151,5 @@ class ChartsRead(serializers.Serializer):
     sensitivity = Sensitivity(allow_null=True)
     association = AssociationStats(allow_null=True)
     groups = serializers.ListField(child=ProjectedUnion(GROUP_CHART, lambda value: AssociationGroup if "x" in value else IntensiveGroup))
+    indicator_correlations = IndicatorCorrelation(many=True)
+    correlation_threshold = serializers.FloatField(min_value=0, max_value=1)

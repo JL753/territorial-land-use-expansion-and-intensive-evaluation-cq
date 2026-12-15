@@ -13,9 +13,9 @@ import type { ChartOption } from './echartsSetup'
 
 const props = defineProps<{ run: Run; focus: ResultSelection; names?: Record<string, string>; chooseMetric?: boolean }>()
 const emit = defineEmits<{ pick: [focus: Partial<SelectionFocus>] }>()
-type ChartKind = 'trend' | 'ranking' | 'transitions' | 'sensitivity' | 'association' | 'groups'
+type ChartKind = 'trend' | 'ranking' | 'transitions' | 'sensitivity' | 'association' | 'groups' | 'correlation'
 const labels: Record<ChartKind, string> = { trend: '趋势', ranking: '排行', transitions: '地类转移',
-  sensitivity: '权重敏感性', association: '扩张-集约关联', groups: '分组均值' }
+  sensitivity: '权重敏感性', association: '扩张-集约关联', groups: '分组均值', correlation: '指标相关性' }
 const county = computed(() => props.focus.regionCode)
 const { data: charts, loading, problem, reload } = useAnalysisQuery(async (signal) => {
   const { run_id, snapshot_id } = props.run
@@ -28,7 +28,7 @@ const { data: charts, loading, problem, reload } = useAnalysisQuery(async (signa
 const kind = ref<ChartKind>('trend')
 const hasRanking = computed(() => props.run.metrics.some((item) => item.key === 'topsis_rank'))
 const kinds = computed<ChartKind[]>(() => props.run.kind === 'association' ? ['association']
-  : props.run.kind === 'intensive' ? (hasRanking.value ? ['ranking', 'sensitivity', 'trend'] : ['sensitivity', 'trend']) : ['trend', 'transitions'])
+  : props.run.kind === 'intensive' ? (hasRanking.value ? ['ranking', 'sensitivity', 'trend', 'correlation'] : ['sensitivity', 'trend', 'correlation']) : ['trend', 'transitions'])
 watch(() => props.run.run_id, () => {
   kind.value = props.run.kind === 'association' ? 'association' : props.run.kind === 'intensive' && hasRanking.value ? 'ranking' : 'trend'
 }, { immediate: true })
@@ -49,7 +49,8 @@ const option = computed<ChartOption | null>(() => {
   if (kind.value === 'ranking') return value.ranking.length ? rankingOption(props.run, value.ranking, props.focus.year, props.names, 15, colors) : null
   if (kind.value === 'transitions') return value.transitions.length ? transitionOption(props.run, value.transitions, colors) : null
   if (kind.value === 'sensitivity') return value.sensitivity && value.sensitivity.rank_ranges.length ? sensitivityOption(props.run, value.sensitivity, props.names, colors) : null
-  return value.scatter.length ? associationOption(props.run, value.scatter, value.association, props.names, colors) : null
+  if (kind.value === 'association') return value.scatter.length ? associationOption(props.run, value.scatter, value.association, props.names, colors) : null
+  return null
 })
 const groupsOption = computed<ChartOption | null>(() => charts.value && charts.value.groups.length ? groupOption(props.run, charts.value.groups, palette.value) : null)
 const trendTwin = computed(() => metric.value ? trendRows(props.run, metric.value.key, charts.value?.series ?? [], county.value).points : [])
@@ -61,6 +62,7 @@ const alt = computed(() => {
   if (kind.value === 'ranking') return `${name}，${props.focus.year ?? ''}年集约利用名次，绘制前 ${rankedRows(value.ranking, props.focus.year).slice(0, 15).length} 县。`
   if (kind.value === 'transitions') return `${name}，地类转移面积最大的 ${transitionTotals(value.transitions).slice(0, 12).length} 对，单位 km²。`
   if (kind.value === 'sensitivity') return `${name}，权重敏感性名次跨度 ${sensitivityExtent(value.sensitivity?.rank_ranges ?? null)} 名以内。`
+  if (kind.value === 'correlation') return `按年度县级横截面计算指标 Spearman 相关系数；绝对值达到 ${value.correlation_threshold ?? 0.8} 时提示潜在冗余，不自动剔除指标。`
   return `${name}，扩张强度与集约得分散点，n=${value.association?.n ?? value.scatter.length}；描述性口径，不证明因果。`
 })
 function pickChart(data: Record<string, unknown>) {
@@ -73,6 +75,10 @@ const rankTwin = computed(() => rankedRows(charts.value?.ranking ?? [], props.fo
 const rangeTwin = computed(() => [...(charts.value?.sensitivity?.rank_ranges ?? [])].sort((a, b) => a.max_rank - b.max_rank).slice(0, 40))
 const transitionTwin = computed(() => transitionTotals(charts.value?.transitions ?? []).slice(0, 40))
 const scatterTwin = computed(() => (charts.value?.scatter ?? []).slice(0, 40))
+const correlationTwin = computed(() => [...(charts.value?.indicator_correlations ?? [])]
+  .sort((a, b) => a.year - b.year || Number(b.high_correlation) - Number(a.high_correlation)
+    || a.indicator_a.localeCompare(b.indicator_a) || a.indicator_b.localeCompare(b.indicator_b)))
+const correlationThreshold = computed(() => charts.value?.correlation_threshold ?? 0.8)
 </script>
 
 <template>
@@ -97,7 +103,7 @@ const scatterTwin = computed(() => (charts.value?.scatter ?? []).slice(0, 40))
     <template v-else-if="charts">
       <p v-if="kind === 'trend' && !county" class="research-muted">按区划代码展示运行范围内前四县；选择区县可查看单县趋势。</p>
       <p v-if="kind === 'transitions'" class="research-muted">绘制面积最大的 12 对，表格列出前 40 对。</p>
-      <ChartPanel :key="`${kind}:${kind === 'trend' ? metric?.key ?? '' : ''}`" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
+      <ChartPanel v-if="kind !== 'correlation'" :key="`${kind}:${kind === 'trend' ? metric?.key ?? '' : ''}`" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
         <table v-if="kind === 'trend'" class="twin" aria-label="趋势表格视图">
           <thead><tr><th scope="col">区县</th><th scope="col">期次</th><th scope="col">数值</th></tr></thead>
           <tbody><tr v-for="row in trendTwin" :key="`${row.region_code}:${row.year}`">
@@ -134,6 +140,18 @@ const scatterTwin = computed(() => (charts.value?.scatter ?? []).slice(0, 40))
           </tr></tbody>
         </table>
       </ChartPanel>
+      <section v-else class="correlation-panel" aria-label="年度指标相关性诊断">
+        <p>按每个年度的县级横截面计算 Spearman ρ，避免把共同时间趋势误当成指标冗余。|ρ| ≥ {{ correlationThreshold.toFixed(1) }} 标记为高相关；该结果只作诊断，不自动删除指标。</p>
+        <p v-if="!correlationTwin.length" class="research-muted">本次运行少于两项非恒定指标，暂无可计算的指标组合。</p>
+        <table v-else class="twin" aria-label="指标相关性诊断表">
+          <thead><tr><th scope="col">年份</th><th scope="col">指标 A</th><th scope="col">指标 B</th><th scope="col">Spearman ρ</th><th scope="col">样本数</th><th scope="col">诊断</th></tr></thead>
+          <tbody><tr v-for="row in correlationTwin" :key="row.year + ':' + row.indicator_a + ':' + row.indicator_b" :data-high-correlation="row.high_correlation">
+            <td>{{ row.year }}</td><td>{{ row.indicator_a_label }}</td><td>{{ row.indicator_b_label }}</td>
+            <td>{{ row.rho === null ? '—' : row.rho.toFixed(3) }}</td><td>{{ row.n }}</td>
+            <td>{{ row.reason ? '无法计算：' + row.reason : row.high_correlation ? '高相关，检查指标冗余' : '未触发阈值' }}</td>
+          </tr></tbody>
+        </table>
+      </section>
       <ChartPanel v-if="kind === 'association' && charts.groups.length" kind="groups" title="分组均值（年均扩张强度）"
         :alt="`分组等权均值柱图，单位 %/年，共 ${charts.groups.length} 组。`" :options="groupsOption" :run="run" :year="focus.year" @pick="pickChart" />
       <p class="research-muted">逐县逐年的完整数值、单位与证据见同一运行的结果表和来源证据。</p>
@@ -151,4 +169,7 @@ const scatterTwin = computed(() => (charts.value?.scatter ?? []).slice(0, 40))
 .twin th, .twin td { border-bottom: 1px solid var(--line); padding: .3rem .5rem; text-align: left; }
 .twin button { border: 0; background: none; color: var(--text-brand); padding: 0; min-height: auto; }
 .twin button:hover { background: none; text-decoration: underline; }
+.correlation-panel { display: grid; gap: .5rem; padding: .6rem 0; }
+.correlation-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.correlation-panel tr[data-high-correlation='true'] { background: var(--warning-surface); }
 </style>

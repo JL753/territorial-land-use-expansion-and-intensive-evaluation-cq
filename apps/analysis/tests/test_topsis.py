@@ -27,6 +27,7 @@ class TopsisTests(SimpleTestCase):
 
     def test_simplex_uses_actual_effective_dimensions(self):
         self.assertEqual(len(set(simplex_weights(3))), 66)
+        self.assertEqual(len(set(simplex_weights(5))), 1001)
         self.assertEqual(len(set(simplex_weights(2))), 11)
         self.assertEqual(list(simplex_weights(1)), [(10,)])
         matrix = np.array([[1, 3, 7], [2, 2, 7], [3, 1, 7]], dtype=float)
@@ -40,3 +41,14 @@ class TopsisTests(SimpleTestCase):
                 topsis(np.array(values))
         with self.assertRaises(ValueError):
             topsis(np.array([[0., 1.], [1., 0.]]), "custom", [0., 0.])
+
+
+    def test_five_indicator_sensitivity_scans_the_full_weight_simplex(self):
+        matrix = np.array([
+            [1., 5., 2., 4., 8.],
+            [2., 3., 4., 3., 6.],
+            [3., 1., 6., 2., 4.],
+        ])
+        scan = sensitivity(matrix, [("420101", 2020), ("420102", 2020), ("420103", 2020)])
+        self.assertEqual(scan.combinations, 1001)
+        self.assertEqual(len(scan.rank_ranges), 3)

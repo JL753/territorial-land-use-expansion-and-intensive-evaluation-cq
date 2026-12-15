@@ -65,6 +65,7 @@ export interface Availability {
   boundary_editions: BoundaryEdition[]
   raster_products: RasterProduct[]
   panel_years: number[]
+  panel_indicators?: Indicator[]
   runs: DependencyRun[]
 }
 export type GroupId = number | 'province' | 'four_regions'
@@ -76,7 +77,7 @@ export interface ExpansionParameters {
   boundary_edition_id: number; region_codes: string[]; years: number[]
   product: string; legend_digest: string; minimum_coverage: number
 }
-export type Indicator = 'population_resident' | 'gdp' | 'secondary'
+export type Indicator = 'population_resident' | 'gdp' | 'secondary' | 'tertiary' | 'fiscal_revenue'
 export interface IntensiveParameters {
   boundary_edition_id: number; region_codes: string[]; years: number[]; area_run_id: number
   indicators: Indicator[]; weight_mode: 'entropy' | 'equal'; group_set_id: GroupId | null
@@ -116,11 +117,17 @@ export type Transition = {
 }
 export type AssociationPoint = { region_code: string; year: number; start_year: number; x: number; y: number; x_unit: string; y_unit: string; evidence_key: string }
 export type RankRange = { region_code: string; year: number; min_rank: number; max_rank: number; evidence_key: string }
+export interface IndicatorCorrelation {
+  year: number; indicator_a: string; indicator_a_label: string; indicator_b: string; indicator_b_label: string
+  rho: number | null; n: number; reason: string | null; high_correlation: boolean
+}
 export interface Charts {
   run_id: number; snapshot_id: number; series: ResultRow[]; ranking: ResultRow[]; transitions: Transition[]; scatter: AssociationPoint[]
   sensitivity: { combinations: number; rank_ranges: RankRange[] } | null
   association: { rho: number | null; n: number; reason: string | null; start_year: number; year: number; interpretation: string } | null
   groups: Record<string, unknown>[]
+  indicator_correlations?: IndicatorCorrelation[]
+  correlation_threshold?: number
 }
 export interface RunEvidence {
   run_id: number; snapshot_id: number; method_version: string; evidence_key: string; details: Record<string, unknown>

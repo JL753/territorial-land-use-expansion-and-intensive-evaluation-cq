@@ -29,11 +29,11 @@ class AnalysisSchemaTests(SimpleTestCase):
         for path, fields in {
             "regions": ("type", "features", "count", "next", "snapshot_id", "boundary_edition_id", "reason", "province_options"),
             "observations": ("snapshot_id", "count", "next", "results"), "indicators": ("snapshot_id", "count", "next", "results"),
-            "analysis/templates": ("results",), "analysis/availability": ("snapshot_id", "templates", "runs", "panel_years", "raster_products", "boundary_editions"),
+            "analysis/templates": ("results",), "analysis/availability": ("snapshot_id", "templates", "runs", "panel_years", "panel_indicators", "raster_products", "boundary_editions"),
             "analysis/schemes": ("count", "next", "results"), "analysis/group-sets": ("count", "next", "results"),
             "analysis/runs": ("count", "next", "results"), f"{prefix}/rows": ("count", "next", "results"),
             f"{prefix}/map": ("type", "count", "next", "features", "snapshot_id", "run_id", "year", "metric"),
-            f"{prefix}/charts": ("run_id", "snapshot_id", "series", "ranking", "transitions", "scatter", "sensitivity", "association", "groups"),
+            f"{prefix}/charts": ("run_id", "snapshot_id", "series", "ranking", "transitions", "scatter", "sensitivity", "association", "groups", "indicator_correlations", "correlation_threshold"),
             f"{prefix}/evidence": ("run_id", "snapshot_id", "method_version", "evidence_key", "details", "links", "inputs"),
         }.items():
             with self.subTest(path=path):

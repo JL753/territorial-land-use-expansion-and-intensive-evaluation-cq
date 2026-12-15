@@ -121,6 +121,7 @@ class AnalysisCatalogTests(AnalysisFixture):
         data = self.alice.get(endpoint, {"snapshot_id": self.snapshot_id}).json()
         self.assertEqual(data["raster_products"][0]["years"], [2015, 2020])
         self.assertEqual(data["panel_years"], [2015, 2020])
+        self.assertEqual(set(data["panel_indicators"]), {"population_resident", "gdp", "secondary"})
         flags = {item["kind"]: item for item in data["templates"]}
         self.assertTrue(flags["expansion"]["available"])
         self.assertFalse(flags["intensive"]["available"])
