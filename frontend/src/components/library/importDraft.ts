@@ -6,7 +6,7 @@ export interface Draft {
   boundary: string; editionLabel: string; vintage: string; crs: string; gcj02: boolean
   year: number | ''; product: string; classes: string; built: number | ''
   scope: string; population: string; price: string; baseYear: number | ''; source: string
-  verticalUnit: '' | 'm' | 'ft'; verticalDatum: string; sourceTitle: string; sourceUrl: string; license: string
+  verticalUnit?: '' | 'm' | 'ft'; verticalDatum?: string; sourceTitle?: string; sourceUrl?: string; license?: string
   mapping: Record<number, string>
 }
 
