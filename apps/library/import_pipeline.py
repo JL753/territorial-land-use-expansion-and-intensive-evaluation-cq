@@ -39,6 +39,7 @@ from apps.library.models import (
     ImportBatch,
     ImportRequest,
     PanelChoice,
+    TerrainSurface,
     UploadSession,
 )
 from apps.library.panel_candidates import panel_candidates
@@ -47,6 +48,7 @@ from apps.library.panel_units import canonical_unit
 from apps.library.publish import StaleCatalog, guard_head, publish_catalog
 from apps.library.raster_catalog import candidate_tile, merge_raster_tiles, refs_present
 from apps.library.rasters import validate_raster
+from apps.library.terrain import validate_terrain, terrain_digest
 from apps.library.uploads import library_root
 from apps.ingest.validators import validate_year
 from config.trace import current_trace_id
@@ -54,7 +56,7 @@ from config.trace import current_trace_id
 RULE_VERSION = "library-import-2"
 RETRY_ATTEMPTS = 5  # 并发重复提交：回滚短事务后有界重查
 PUBLISH_ATTEMPTS = 3  # SQLite 瞬时繁忙/基线移动：重读指针重试
-KIND_RANK = {"boundary": 0, "raster": 1, "panel": 2}  # 先解析边界，再处理引用它的面板
+KIND_RANK = {"boundary": 0, "raster": 1, "terrain": 1, "panel": 2}  # 先解析边界，再处理引用它的面板
 ACTIVE_STATUSES = ("queued", "running")
 MANUAL_ACTIONS = ("activate", "rollback")
 IMPORT_JOB_KIND = "library.import"
@@ -142,6 +144,8 @@ def _validate_declaration(uid, declaration):
         _validate_boundary_declaration(uid, declaration)
     elif kind == "raster":
         _validate_raster_declaration(uid, declaration)
+    elif kind == "terrain":
+        _validate_terrain_declaration(uid, declaration)
     else:
         raise ImportProblem(
             "unknown_kind", f"上传 {uid} 的声明 kind 必须是 panel/boundary/raster。", 400,
@@ -226,6 +230,31 @@ def _validate_raster_declaration(uid, declaration):
             raise ImportProblem("invalid_built_class", f"栅格上传 {uid} 的 built_class 必须是整数。", 400)
         if built not in normalized:
             raise ImportProblem("invalid_built_class", f"栅格上传 {uid} 的 built_class 必须在 classes 中。", 400)
+
+
+def _validate_terrain_declaration(uid, declaration):
+    product = str(declaration.get("product") or "").strip()
+    if not product or len(product) > 64:
+        raise ImportProblem("terrain_product_required", f"DEM 上传 {uid} 需提供不超过 64 字符的 product。", 400)
+    declaration["product"] = product
+    if declaration.get("vertical_unit") not in ("m", "ft"):
+        raise ImportProblem("terrain_vertical_unit_required", f"DEM 上传 {uid} 必须声明垂直单位 m 或 ft。", 400)
+    for field, label, limit in (("vertical_datum", "垂直高程基准", 64),
+                                ("source_title", "数据集来源名称", 255),
+                                ("license", "数据许可", 255)):
+        value = str(declaration.get(field) or "").strip()
+        if not value or len(value) > limit:
+            raise ImportProblem("terrain_metadata_required", f"DEM 上传 {uid} 必须填写{label}。", 400)
+        declaration[field] = value
+    declaration["source_url"] = str(declaration.get("source_url") or "").strip()
+    if len(declaration["source_url"]) > 1000:
+        raise ImportProblem("terrain_source_url_too_long", f"DEM 上传 {uid} 的来源链接过长。", 400)
+    vintage = declaration.get("vintage")
+    if vintage is not None:
+        vintage = str(vintage).strip()
+        if len(vintage) > 32:
+            raise ImportProblem("terrain_vintage_too_long", f"DEM 上传 {uid} 的年代标记超过 32 字符。", 400)
+        declaration["vintage"] = vintage or None
 
 
 def _require_selected_editions(declarations, snapshot):
@@ -609,6 +638,31 @@ def _parse_raster_window(asset, declaration, parsed, uid, heartbeat=None):
     return sha256_json(tile)
 
 
+def _parse_terrain_window(asset, declaration, parsed, uid):
+    candidate = validate_terrain(_store().path_for(asset.sha256), declaration)
+    evidence = _persist_evidence(asset, candidate.evidence)
+    for issue in candidate.issues:
+        _add_issue(parsed, uid, issue.code, issue.message)
+    if candidate.status != "ok":
+        for issue in candidate.issues:
+            _add_pending(parsed, kind="terrain", uid=uid, code=issue.code, reason=issue.message,
+                         detail={"evidence_ids": [evidence.id]})
+        return sha256_json(["pending", asset.sha256, sorted(issue.code for issue in candidate.issues)])
+    digest = terrain_digest(asset.sha256, declaration, candidate)
+    surface, _ = TerrainSurface.objects.get_or_create(digest=digest, defaults={
+        "asset_id": asset.pk, "product": candidate.product, "vintage": candidate.vintage,
+        "crs": candidate.crs, "width": candidate.width, "height": candidate.height,
+        "transform": list(candidate.transform), "bounds_wgs84": list(candidate.bounds_wgs84),
+        "nodata": candidate.nodata, "vertical_unit": candidate.vertical_unit,
+        "vertical_datum": candidate.vertical_datum, "min_elevation": candidate.min_elevation,
+        "max_elevation": candidate.max_elevation, "mean_elevation": candidate.mean_elevation,
+        "valid_pixels": candidate.valid_pixels, "source_title": candidate.source_title,
+        "source_url": candidate.source_url, "license": candidate.license, "evidence_id": evidence.pk,
+    })
+    parsed.setdefault("terrains", {})[uid] = {"surface_id": surface.pk, "digest": digest}
+    return sha256_json(["ok", digest, candidate.valid_pixels, candidate.bounds_wgs84])
+
+
 def _resolve_panel_edition(declaration, parsed):
     edition_id = declaration.get("boundary_edition_id")
     if edition_id is not None:
@@ -695,6 +749,8 @@ def _make_parse_window(batch, upload, heartbeat):
                 return _parse_boundary_window(asset, declaration, parsed, uid)
             if kind == "raster":
                 return _parse_raster_window(asset, declaration, parsed, uid, heartbeat)
+            if kind == "terrain":
+                return _parse_terrain_window(asset, declaration, parsed, uid)
             return _parse_panel_window(asset, declaration, parsed, uid, display_name)
         except (ValueError, RasterioIOError) as exc:
             from apps.jobs.worker import sanitize_error_message
@@ -751,8 +807,10 @@ def _staged_observations(parsed):
 
 def _prepare_import(batch, parsed, parent, observations, blocked):
     new_boundary_ids = sorted({info["edition_id"] for info in parsed.get("boundaries", {}).values()})
+    new_terrain_ids = sorted({info["surface_id"] for info in parsed.get("terrains", {}).values()})
     manifest = parent.manifest
     boundaries = sorted(set(manifest.get("boundaries", [])) | set(new_boundary_ids))
+    terrains = sorted(set(manifest.get("terrain", [])) | set(new_terrain_ids))
     if not {row.boundary_edition_id for row in observations} <= set(boundaries):
         from apps.jobs.worker import JobFailure
 
@@ -760,12 +818,12 @@ def _prepare_import(batch, parsed, parent, observations, blocked):
     raster = merge_raster_tiles(parent, parsed.get("rasters", {}))
     prepared = prepare_catalog(
         parent=parent, observations=observations, boundaries=boundaries, rasters=raster.scene_ids,
-        action="publish", reason=f"导入批次 #{batch.pk}", blocked_keys=blocked,
+        terrains=terrains, action="publish", reason=f"导入批次 #{batch.pk}", blocked_keys=blocked,
     )
     panel = panel_receipt(parent, observations, prepared)
     accepted_refs = {
         "panel": panel.refs, "boundaries": new_boundary_ids, "rasters": raster.admitted_scene_ids,
-        "raster_tiles": raster.admitted_tiles,
+        "raster_tiles": raster.admitted_tiles, "terrain": new_terrain_ids,
     }
     if prepared.changed:
         inputs = {**manifest.get("accepted_inputs", {}), batch.input_digest: batch.pk}
@@ -783,7 +841,8 @@ def _prepare_import(batch, parsed, parent, observations, blocked):
         outcome = "review_required"
     counts = {
         "uploads": len(batch.upload_ids), "boundaries": len(new_boundary_ids),
-        "rasters": len(raster.admitted_tiles), "panels": len(parsed.get("panels", {})),
+        "rasters": len(raster.admitted_tiles), "terrain_surfaces": len(new_terrain_ids),
+        "panels": len(parsed.get("panels", {})),
         "facts": panel.additions, "source_merges": panel.source_merges, "duplicates": panel.duplicates,
         "conflicts": conflicts, "pending": len(pending), "issues": len(issues),
         "failed_files": failed, "outcome": outcome,

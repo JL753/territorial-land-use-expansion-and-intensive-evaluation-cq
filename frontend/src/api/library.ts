@@ -1,6 +1,6 @@
 import { apiUrl, jsonPost, requestJson } from './http'
 
-export const kindNames = { panel: '统计面板', boundary: '行政边界', raster: '分类栅格' } as const
+export const kindNames = { panel: '统计面板', boundary: '行政边界', raster: '分类栅格', terrain: 'DEM 高程地形' } as const
 export type Kind = keyof typeof kindNames
 export interface Page<T> { results: T[]; count: number; next: number | null }
 export interface RasterPreview {
@@ -43,6 +43,11 @@ export interface Declaration {
   product?: string
   classes?: Record<string, string>
   built_class?: number
+  vertical_unit?: 'm' | 'ft'
+  vertical_datum?: string
+  source_title?: string
+  source_url?: string
+  license?: string
   parent_code?: string
   price_basis?: string
   price_base_year?: number
@@ -73,7 +78,19 @@ export interface RasterItem extends WithEvidence {
   scene_id: number; product: string; year: number; built_class: number | null; tile_count: number; crs: string;
   classes: Record<string, string>; nodata: number | null
 }
-export interface CatalogItems { panel: PanelItem; boundary: BoundaryItem; raster: RasterItem }
+export interface TerrainItem extends WithEvidence {
+  surface_id: number; product: string; vintage: string | null; crs: string; width: number; height: number
+  bounds_wgs84: [number, number, number, number]; vertical_unit: 'm' | 'ft'; vertical_datum: string
+  min_elevation: number; max_elevation: number; mean_elevation: number; valid_pixels: number
+  source_title: string; source_url: string; license: string; asset_sha256: string
+}
+export interface TerrainGrid {
+  surface_id: number; product: string; snapshot_id: number; width: number; height: number
+  transform: [number, number, number, number, number, number]
+  bounds_wgs84: [number, number, number, number]; heights: (number | null)[]
+  vertical_unit: 'm' | 'ft'; vertical_datum: string; min_elevation: number; max_elevation: number
+}
+export interface CatalogItems { panel: PanelItem; boundary: BoundaryItem; raster: RasterItem; terrain: TerrainItem }
 export interface CatalogPage<T> extends Page<T> { snapshot_id: number; coverage: Record<string, number | number[]> }
 export interface Original { sha256: string; filename: string | null; byte_size: number; created_at: string }
 export interface Candidate extends WithEvidence { fact_id: number; value_text: string | null; evidence_ids: number[] }
@@ -91,7 +108,7 @@ interface DiffFact { key_digest: string; value: string; unit: string; year: numb
 interface Difference<T> { added: T[]; removed: T[] }
 export interface VersionDiff {
   panel: Difference<DiffFact> & { revised: DiffFact[]; sources_changed: DiffFact[] }
-  boundaries: Difference<number>; rasters: Difference<number>; periods: Difference<number[]>
+  boundaries: Difference<number>; rasters: Difference<number>; terrain: Difference<number>; periods: Difference<number[]>
 }
 export interface ImportManifest { request_id: string; upload_ids: string[]; declarations: Record<string, Declaration>; reapply?: boolean; expected_revision?: number }
 export interface BatchTicket { batch_id: number; job_id: string | null }
@@ -138,6 +155,8 @@ export const libraryApi = {
   versions: (page: number, signal?: AbortSignal) => requestJson<VersionPage>(`/library/versions?page=${page}`, { signal }),
   compare: (snapshot: number, other: number, signal?: AbortSignal) =>
     requestJson<VersionDiff>(`/library/versions/${snapshot}/diff?other=${other}`, { signal }),
+  terrainGrid: (surfaceId: number, snapshotId: number, maxDimension = 257, signal?: AbortSignal) =>
+    requestJson<TerrainGrid>(`/library/terrain/${surfaceId}/grid?${query({ snapshot_id: snapshotId, max_dimension: maxDimension })}`, { signal }),
   activate: (snapshot: number, expected_revision: number, signal?: AbortSignal) =>
     requestJson<Snapshot>(`/library/versions/${snapshot}/activate`, jsonPost({ expected_revision }, signal)),
   rollback: (expected_revision: number, signal?: AbortSignal) =>

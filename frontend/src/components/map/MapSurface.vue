@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { onMounted, onScopeDispose, ref, watch } from 'vue'
+import type { TerrainGrid } from '../../api/library'
 import { layerBounds, type AtlasLayer, type AtlasRenderer, type RendererEvents, type SpatialMode } from './atlas'
 
-const props = defineProps<{ mode: SpatialMode; layer: AtlasLayer; area: string; county: string | null; reset: number }>()
+const props = defineProps<{ mode: SpatialMode; layer: AtlasLayer; area: string; county: string | null; reset: number; terrain?: TerrainGrid | null }>()
 const emit = defineEmits<{ failed: []; pick: [code: string] }>()
 const host = ref<HTMLElement>()
 const ready = ref(false), hover = ref('')
@@ -19,6 +20,7 @@ function update() {
   if (!renderer || failed) return
   try {
     hover.value = ''
+    renderer.setTerrain?.(props.mode === '3d' ? props.terrain ?? null : null)
     renderer.update(props.layer)
     const focus = props.layer.features.find(({ properties }) => properties.region_code === props.county)
     const bounds = layerBounds(focus ? [focus] : props.layer.features)
@@ -51,7 +53,7 @@ onMounted(async () => {
     update()
   } catch { events.failed() }
 })
-watch(() => [props.layer, props.area, props.county, props.reset], update)
+watch(() => [props.layer, props.area, props.county, props.reset, props.terrain], update)
 onScopeDispose(() => { disposed = true; observer?.disconnect(); renderer?.destroy() })
 </script>
 

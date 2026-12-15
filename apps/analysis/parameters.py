@@ -47,7 +47,7 @@ def _intensive(data):
     fields = data.get("indicators", list(DENSITY_INDICATORS))
     if (not isinstance(fields, list) or not 1 <= len(fields) <= len(DENSITY_INDICATORS)
             or any(field not in DENSITY_INDICATORS for field in fields) or len(fields) != len(set(fields))):
-        raise invalid("indicators", "须选择不重复的常住人口、GDP 或第二产业增加值指标。")
+        raise invalid("indicators", "须选择不重复的常住人口、GDP、第二产业、第三产业或一般公共预算收入指标。")
     definitions = object_fields(data.get("definitions", {}), "definitions", optional=fields)
     weight_mode = data.get("weight_mode", "entropy")
     if weight_mode not in ("entropy", "equal"):

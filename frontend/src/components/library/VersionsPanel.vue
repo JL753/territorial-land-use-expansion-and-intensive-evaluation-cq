@@ -55,7 +55,7 @@ async function change() {
 <template>
   <section aria-labelledby="versions-title">
     <h2 id="versions-title">快照与回滚</h2>
-    <p class="muted">切换只改变工作视图，面板、边界与栅格一起切换；固定输入的旧运行不变。</p>
+    <p class="muted">切换只改变工作视图，面板、边界、分类栅格与 DEM 一起切换；固定输入的旧运行不变。</p>
     <p v-if="notice" :role="problemInAction ? 'alert' : 'status'" :class="{ 'library-warning': problemInAction }">{{ notice }}</p>
     <p v-if="busy" role="status">正在读取版本…</p>
     <p v-else-if="problem" role="alert" class="library-warning">{{ problem }} <button @click="refresh">重试</button></p>
@@ -68,7 +68,7 @@ async function change() {
         <h3>{{ preview.rollback ? '回滚' : '切换' }}预览：#{{ preview.from }} → #{{ preview.target }}</h3>
         <ul>
           <li>面板：新增 {{ preview.delta.panel.added.length }}；移出工作视图 {{ preview.delta.panel.removed.length }}；值修订 {{ preview.delta.panel.revised.length }}；仅来源变化 {{ preview.delta.panel.sources_changed.length }}。</li>
-          <li>边界：+{{ preview.delta.boundaries.added.length }} / −{{ preview.delta.boundaries.removed.length }}；栅格：+{{ preview.delta.rasters.added.length }} / −{{ preview.delta.rasters.removed.length }}。</li>
+          <li>边界：+{{ preview.delta.boundaries.added.length }} / −{{ preview.delta.boundaries.removed.length }}；分类栅格：+{{ preview.delta.rasters.added.length }} / −{{ preview.delta.rasters.removed.length }}；DEM：+{{ preview.delta.terrain.added.length }} / −{{ preview.delta.terrain.removed.length }}。</li>
         </ul>
         <details><summary>面板差异摘要</summary><ul>
           <li v-for="row in [...preview.delta.panel.added, ...preview.delta.panel.revised, ...preview.delta.panel.sources_changed, ...preview.delta.panel.removed].slice(0, 30)" :key="row.key_digest">

@@ -6,6 +6,7 @@ export interface Draft {
   boundary: string; editionLabel: string; vintage: string; crs: string; gcj02: boolean
   year: number | ''; product: string; classes: string; built: number | ''
   scope: string; population: string; price: string; baseYear: number | ''; source: string
+  verticalUnit?: '' | 'm' | 'ft'; verticalDatum?: string; sourceTitle?: string; sourceUrl?: string; license?: string
   mapping: Record<number, string>
 }
 
@@ -14,6 +15,7 @@ export function draftFor(upload: UploadStatus, inspection: Inspection, defaultBo
     upload, inspection, kind: inspection.kind ?? '', boundary: defaultBoundary,
     editionLabel: inspection.declarations.edition_label ?? '', vintage: '', crs: '', gcj02: false,
     year: '', product: '', classes: '', built: '', scope: '', population: '', price: '', baseYear: '', source: '', mapping: {},
+    verticalUnit: '', verticalDatum: '', sourceTitle: '', sourceUrl: '', license: '',
   }
 }
 
@@ -81,6 +83,15 @@ export function buildDeclaration(draft: Draft, peers: readonly Draft[]): Declara
     if (!classes || (draft.built !== '' && (!Number.isSafeInteger(draft.built) || !(draft.built in classes)))) return null
     return { kind: 'raster', product: draft.product.trim(), year: draft.year, classes,
       ...(draft.built !== '' ? { built_class: draft.built } : {}),
+      ...(draft.crs.trim() ? { crs: draft.crs.trim() } : {}),
+    }
+  }
+  if (draft.kind === 'terrain' && draft.product.trim() && draft.verticalUnit
+    && draft.verticalDatum?.trim() && draft.sourceTitle?.trim() && draft.license?.trim()) {
+    return { kind: 'terrain', product: draft.product.trim(), vertical_unit: draft.verticalUnit,
+      vertical_datum: draft.verticalDatum.trim(), source_title: draft.sourceTitle.trim(),
+      source_url: draft.sourceUrl?.trim() ?? '', license: draft.license.trim(),
+      ...(draft.vintage.trim() ? { vintage: draft.vintage.trim() } : {}),
       ...(draft.crs.trim() ? { crs: draft.crs.trim() } : {}),
     }
   }

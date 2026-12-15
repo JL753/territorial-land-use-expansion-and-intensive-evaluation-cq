@@ -11,9 +11,19 @@ const boundary = ref<number | null>(null), legend = ref(''), years = ref<number[
 const areaId = ref<number | null>(null), expansionId = ref<number | null>(null), intensiveId = ref<number | null>(null)
 const endYear = ref<number | null>(null), countyText = ref(''), schemeName = ref('')
 const group = ref<GroupId | null>(null), weight = ref<'entropy' | 'equal'>('entropy')
-const indicatorLabels: Record<Indicator, string> = { population_resident: '常住人口', gdp: '地区生产总值', secondary: '第二产业增加值' }
-const allIndicators: Indicator[] = ['population_resident', 'gdp', 'secondary']
-const indicators = ref<Indicator[]>([...allIndicators])
+const indicatorLabels: Record<Indicator, string> = {
+  population_resident: '常住人口承载强度', gdp: '地均 GDP', secondary: '地均第二产业增加值',
+  tertiary: '地均第三产业增加值', fiscal_revenue: '地均一般公共预算收入',
+}
+const allIndicators: Indicator[] = ['population_resident', 'gdp', 'secondary', 'tertiary', 'fiscal_revenue']
+const coreIndicators: Indicator[] = ['population_resident', 'gdp', 'secondary']
+const availableIndicators = computed(() => props.availability?.panel_indicators ?? coreIndicators)
+function defaultIndicatorSelection(): Indicator[] {
+  const core = coreIndicators.filter((key) => availableIndicators.value.includes(key))
+  return core.length ? core : availableIndicators.value.slice(0, 2)
+}
+const unavailableIndicators = computed(() => indicators.value.filter((key) => !availableIndicators.value.includes(key)))
+const indicators = ref<Indicator[]>([...coreIndicators])
 const definitions = ref<Partial<Record<Indicator, string>>>({})
 const products = computed(() => props.availability?.raster_products ?? [])
 const editions = computed(() => props.availability?.boundary_editions.filter((edition) => edition.county_count > 0) ?? [])
@@ -51,7 +61,7 @@ watch(() => [props.availability?.snapshot_id, props.scheme] as const, () => {
   intensiveId.value = params && 'intensive_run_id' in params ? params.intensive_run_id : null
   endYear.value = params && 'year' in params ? params.year : null
   group.value = params && 'group_set_id' in params ? params.group_set_id : null
-  indicators.value = params && 'indicators' in params ? [...params.indicators] : [...allIndicators]
+  indicators.value = params && 'indicators' in params ? [...params.indicators] : defaultIndicatorSelection()
   weight.value = params && 'weight_mode' in params ? params.weight_mode : 'entropy'
   definitions.value = params && 'definitions' in params ? params.definitions ?? {} : {}
   countyText.value = params?.region_codes?.join('，') ?? ''
@@ -70,7 +80,8 @@ const parameters = computed<RunParameterSet | null>(() => {
   }
   if (props.kind === 'intensive') {
     const source = area.value
-    if (!source || !chosen.length || !indicators.value.length || !covers(source, regionCodes, chosen)) return null
+    if (!source || !chosen.length || !indicators.value.length || unavailableIndicators.value.length
+      || !covers(source, regionCodes, chosen)) return null
     const set = Object.fromEntries(Object.entries(definitions.value).filter(([key]) => indicators.value.includes(key as Indicator)))
     return { boundary_edition_id: source.boundary_edition_id, area_run_id: source.run_id, years: chosen,
       region_codes: regionCodes.length ? regionCodes : [...source.region_codes], indicators: indicators.value,
@@ -123,7 +134,9 @@ function save() { if (parameters.value && !props.submitting && schemeName.value.
     <p v-if="kind === 'association' && expansion && !matchingIntensives.length" class="research-warning">没有区划、范围、面积口径与末年均兼容的集约运行。</p>
     <fieldset v-if="kind === 'intensive'">
       <legend>参与评价的指标</legend>
-      <label v-for="key in allIndicators" :key="key" class="research-check"><input v-model="indicators" type="checkbox" :value="key">{{ indicatorLabels[key] }}</label>
+      <label v-for="key in allIndicators" :key="key" class="research-check"><input v-model="indicators" type="checkbox" :value="key" :disabled="!availableIndicators.includes(key)">{{ indicatorLabels[key] }}<span v-if="!availableIndicators.includes(key)">（当前快照缺件）</span></label>
+      <p v-if="unavailableIndicators.length" class="research-warning">当前方案包含未入库指标，请补充统计面板或取消缺件指标后再运行。</p>
+      <p class="research-muted">至少选择一项已入库指标。高相关指标只作诊断提示，不自动剔除；请结合定义和相关性结果判断是否重复表达。</p>
     </fieldset>
     <fieldset v-if="kind !== 'association'">
       <legend>{{ kind === 'expansion' ? '观测年份（至少两期，相邻所选期配对）' : '面积与面板共同期次' }}</legend>

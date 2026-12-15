@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from apps.analysis.statistics import equal_county_means, spearman
+from apps.analysis.statistics import equal_county_means, indicator_correlations, median_quadrants, spearman
 
 
 class StatisticsTests(SimpleTestCase):
@@ -26,3 +26,25 @@ class StatisticsTests(SimpleTestCase):
         self.assertEqual((result["g"].valid, result["g"].members), (2, 3))
         self.assertAlmostEqual(result["g"].coverage, 2/3)
         self.assertIsNone(result["empty"].mean)
+
+
+    def test_indicator_correlations_are_calculated_within_each_year(self):
+        keys = [("A", 2020), ("B", 2020), ("C", 2020), ("A", 2021), ("B", 2021), ("C", 2021)]
+        values = [[1, 3], [2, 2], [3, 1], [1, 1], [2, 2], [3, 3]]
+        rows = indicator_correlations(keys, ["population", "gdp"], values,
+                                      {"population": "人口", "gdp": "GDP"})
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([row["year"] for row in rows], [2020, 2021])
+        self.assertEqual([row["rho"] for row in rows], [-1.0, 1.0])
+        self.assertTrue(all(row["high_correlation"] for row in rows))
+        self.assertEqual(rows[0]["indicator_a_label"], "人口")
+
+
+    def test_median_quadrants_cover_all_four_relative_groups(self):
+        result = median_quadrants(
+            {"A": 1, "B": 3, "C": 1, "D": 3},
+            {"A": 1, "B": 1, "C": 3, "D": 3},
+        )
+        self.assertEqual((result["x_threshold"], result["y_threshold"]), (2, 2))
+        self.assertEqual({item["region_code"]: item["quadrant"] for item in result["points"]},
+                         {"A": "LL", "B": "HL", "C": "LH", "D": "HH"})

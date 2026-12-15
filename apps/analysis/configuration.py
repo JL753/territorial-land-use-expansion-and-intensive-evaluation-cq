@@ -85,6 +85,9 @@ def availability(request: Request) -> Response:
                    "county_count": row.counties} for row in editions(snapshot).annotate(counties=Count("features", filter=Q(features__level="county")))]
     products = _raster_inventory(snapshot)
     panel_years = sorted(set(panel_choices(snapshot).values_list("fact__year", flat=True)))
+    panel_indicators = sorted(set(panel_choices(snapshot, indicators=DENSITY_INDICATORS)
+                                  .filter(fact__definition__scope="whole_region")
+                                  .values_list("fact__indicator_key", flat=True)))
     expansion_reasons = []
     if not any(row["county_count"] for row in boundaries):
         expansion_reasons.append("缺少可用县级边界。")
@@ -114,7 +117,7 @@ def availability(request: Request) -> Response:
             reasons.append("当前方法不可执行。")
         flags.append({"kind": kind, "available": not reasons, "reasons": reasons})
     return Response(Availability({"snapshot_id": snapshot.pk, "boundary_editions": boundaries, "raster_products": products,
-                                  "panel_years": panel_years, "runs": options, "templates": flags}).data)
+                                  "panel_years": panel_years, "panel_indicators": panel_indicators, "runs": options, "templates": flags}).data)
 
 
 def _save_version(model, owner, name: str, **fields):

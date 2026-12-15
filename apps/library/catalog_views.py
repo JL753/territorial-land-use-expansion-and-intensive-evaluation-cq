@@ -31,8 +31,13 @@ from apps.library.models import (
     PanelPartition,
     PanelFact,
     RasterScene,
+    TerrainSurface,
 )
 from apps.library.panel_units import CANONICAL_NAMES
+from apps.library.archive import ArchiveStore
+from apps.library.terrain import read_terrain_grid
+from apps.library.uploads import library_root
+from rasterio.errors import RasterioIOError
 from apps.library.publish import StaleCatalog, update_head
 from apps.library.serializers import (
     ExpectedRevisionSerializer,
@@ -177,8 +182,8 @@ def _raster_page(snapshot, year, page):
 @api_view(["GET"])
 def catalog_listing(request):
     kind = request.query_params.get("kind")
-    if kind not in ("panel", "boundary", "raster"):
-        return json_error("invalid_query", "kind 必须是 panel/boundary/raster。", status=400,
+    if kind not in ("panel", "boundary", "raster", "terrain"):
+        return json_error("invalid_query", "kind 必须是 panel/boundary/raster/terrain。", status=400,
                           fields={"kind": kind})
     year = None
     if request.query_params.get("year"):
@@ -198,9 +203,59 @@ def catalog_listing(request):
         count, results, coverage = _panel_page(snapshot, year, page)
     elif kind == "boundary":
         count, results, coverage = _boundary_page(snapshot, page)
-    else:
+    elif kind == "raster":
         count, results, coverage = _raster_page(snapshot, year, page)
+    else:
+        count, results, coverage = _terrain_page(snapshot, page)
     return _page_response(count, page, results, snapshot_id=snapshot.id, coverage=coverage)
+
+
+def _terrain_page(snapshot, page):
+    surfaces = TerrainSurface.objects.filter(pk__in=snapshot.manifest.get("terrain", []))
+    count = surfaces.count()
+    selected = surfaces.select_related("asset").order_by("product", "vintage", "pk")[_page_slice(page)]
+    results = []
+    for surface in selected:
+        evidence_ids = [surface.evidence_id] if surface.evidence_id is not None else []
+        results.append({
+            "surface_id": surface.id, "product": surface.product, "vintage": surface.vintage,
+            "crs": surface.crs, "width": surface.width, "height": surface.height,
+            "bounds_wgs84": surface.bounds_wgs84, "vertical_unit": surface.vertical_unit,
+            "vertical_datum": surface.vertical_datum, "min_elevation": surface.min_elevation,
+            "max_elevation": surface.max_elevation, "mean_elevation": surface.mean_elevation,
+            "valid_pixels": surface.valid_pixels, "source_title": surface.source_title,
+            "source_url": surface.source_url, "license": surface.license,
+            "asset_sha256": surface.asset_id, "evidence": _evidence_rows(evidence_ids),
+        })
+    return count, results, {"surfaces": count}
+
+
+@extend_schema(parameters=[library_schema.SNAPSHOT_PARAMETER, library_schema.TERRAIN_DIMENSION_PARAMETER],
+               responses={200: library_schema.TerrainGridSerializer, **library_schema.AUTH_ERRORS,
+                          400: library_schema.ErrorEnvelopeSerializer, 404: library_schema.ErrorEnvelopeSerializer})
+@api_view(["GET"])
+def terrain_grid(request, surface_id):
+    try:
+        max_dimension = _parse_int(request.query_params.get("max_dimension", 257), "max_dimension")
+        if not 65 <= max_dimension <= 513:
+            raise ValueError("max_dimension")
+    except (TypeError, ValueError):
+        return json_error("invalid_query", "max_dimension 必须是 65–513 的整数。", status=400)
+    head = CatalogHead.objects.select_related("snapshot").get(pk=1)
+    snapshot = _snapshot_or_404(request.query_params.get("snapshot_id"), head.snapshot)
+    if snapshot is None:
+        return json_error("unknown_snapshot", "快照不存在。", status=404)
+    if surface_id not in set(snapshot.manifest.get("terrain", [])):
+        return json_error("unknown_terrain", "该 DEM 不属于所选资料快照。", status=404)
+    surface = TerrainSurface.objects.filter(pk=surface_id).first()
+    if surface is None:
+        return json_error("unknown_terrain", "DEM 记录不存在。", status=404)
+    try:
+        result = read_terrain_grid(surface, ArchiveStore(library_root()), max_dimension=max_dimension)
+    except (OSError, ValueError, RasterioIOError):
+        return json_error("terrain_unavailable", "DEM 原件无法读取或无法生成预览网格。", status=422)
+    result["snapshot_id"] = snapshot.id
+    return Response(result, headers={"Cache-Control": "private, max-age=300"})
 
 
 # —— 核对 ——
@@ -571,6 +626,10 @@ def version_diff(request, snapshot_id):
         "rasters": {
             "added": sorted(set(target.manifest.get("rasters", [])) - set(other.manifest.get("rasters", []))),
             "removed": sorted(set(other.manifest.get("rasters", [])) - set(target.manifest.get("rasters", []))),
+        },
+        "terrain": {
+            "added": sorted(set(target.manifest.get("terrain", [])) - set(other.manifest.get("terrain", []))),
+            "removed": sorted(set(other.manifest.get("terrain", [])) - set(target.manifest.get("terrain", []))),
         },
         "periods": {
             "added": sorted([list(item) for item in target_periods - other_periods]),

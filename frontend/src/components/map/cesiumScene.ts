@@ -3,6 +3,8 @@ import {
   ScreenSpaceEventHandler, ScreenSpaceEventType, Viewer,
 } from 'cesium'
 import 'cesium/Build/Cesium/Widgets/widgets.css'
+import type { TerrainGrid } from '../../api/library'
+import { createTerrainProvider, terrainHeightMeters } from './terrain'
 import { atlasBackground, atlasBase, layerBounds, spanMeters, type AtlasFeature, type AtlasRenderer, type RendererEvents } from './atlas'
 import { maxMetricHeight } from './metricStyle'
 
@@ -10,7 +12,7 @@ function ringPositions(ring: number[][], height: number): Cartesian3[] {
   return Cartesian3.fromDegreesArrayHeights(ring.flatMap(([lon, lat]) => [lon, lat, height]))
 }
 
-function addFeature(viewer: Viewer, feature: AtlasFeature, heightLimit: number, picks: Map<Entity, AtlasFeature>) {
+function addFeature(viewer: Viewer, feature: AtlasFeature, heightLimit: number, picks: Map<Entity, AtlasFeature>, terrain: TerrainGrid | null) {
   const { geometry, properties } = feature
   const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
   const height = properties.height * heightLimit / maxMetricHeight
@@ -18,6 +20,20 @@ function addFeature(viewer: Viewer, feature: AtlasFeature, heightLimit: number, 
   for (const rings of polygons) {
     const [shell, ...holes] = rings
     if (!shell || shell.length < 4) continue
+    if (terrain) {
+      for (const ring of rings) {
+        const positions = ring.map(([lon, lat]) => Cartesian3.fromDegrees(
+          lon, lat, (terrainHeightMeters(terrain, lon, lat) ?? 0) + 8,
+        ))
+        const edge = viewer.entities.add({ polyline: {
+          positions,
+          width: properties.selected ? 3 : 1.2,
+          material: Color.fromCssColorString(properties.selected ? '#e45b42' : '#4f7771'),
+        } })
+        picks.set(edge, feature)
+      }
+      continue
+    }
     const body = viewer.entities.add({ polygon: {
       hierarchy: new PolygonHierarchy(ringPositions(shell, 0), holes.map((ring) => new PolygonHierarchy(ringPositions(ring, 0)))),
       height: base,
@@ -53,6 +69,7 @@ export function createCesiumScene(container: HTMLElement, events: RendererEvents
   const canvas = scene.canvas
   canvas.setAttribute('aria-label', 'Cesium 三维地图画布')
   const picks = new Map<Entity, AtlasFeature>()
+  let activeTerrain: TerrainGrid | null = null
   const handler = new ScreenSpaceEventHandler(canvas)
   const at = (position: Parameters<typeof scene.pick>[0]) => {
     const hit = scene.pick(position) as { id?: unknown } | undefined
@@ -77,6 +94,12 @@ export function createCesiumScene(container: HTMLElement, events: RendererEvents
   const stopReady = scene.postRender.addEventListener(() => { stopReady(); events.ready() })
 
   return {
+    setTerrain(grid) {
+      activeTerrain = grid
+      scene.globe.terrainProvider = grid ? createTerrainProvider(grid) : new EllipsoidTerrainProvider()
+      scene.globe.baseColor = Color.fromCssColorString(grid ? '#b9cdbd' : atlasBase)
+      scene.requestRender()
+    },
     update(layer) {
       const bounds = layerBounds(layer.features)
       // Cap height by the fixed geographic extent so small counties stay navigable.
@@ -86,7 +109,7 @@ export function createCesiumScene(container: HTMLElement, events: RendererEvents
       try {
         entities.removeAll()
         picks.clear()
-        for (const feature of layer.features) addFeature(viewer, feature, limit, picks)
+        for (const feature of layer.features) addFeature(viewer, feature, limit, picks, activeTerrain)
       } finally { entities.resumeEvents() }
       scene.requestRender()
     },
@@ -94,8 +117,11 @@ export function createCesiumScene(container: HTMLElement, events: RendererEvents
       if (!bounds) viewer.camera.setView({ destination: Cartesian3.fromDegrees(104, 34, 8_000_000) })
       else {
         const [w, s, e, n] = bounds
-        const center = Cartesian3.fromDegrees((w + e) / 2, (s + n) / 2)
-        const range = Math.max(220, spanMeters(bounds) * (local ? 1.65 : 1.5))
+        const centerLon = (w + e) / 2, centerLat = (s + n) / 2
+        const centerHeight = activeTerrain ? terrainHeightMeters(activeTerrain, centerLon, centerLat) ?? 0 : 0
+        const center = Cartesian3.fromDegrees(centerLon, centerLat, centerHeight)
+        const relief = activeTerrain ? Math.max(0, (activeTerrain.max_elevation - activeTerrain.min_elevation) * (activeTerrain.vertical_unit === 'ft' ? 0.3048 : 1)) : 0
+        const range = Math.max(220, spanMeters(bounds) * (local ? 1.65 : 1.5) + relief * 0.8)
         viewer.camera.lookAt(center, new HeadingPitchRange(0, local ? -Math.PI / 3 : -Math.PI / 2, range))
         viewer.camera.lookAtTransform(Matrix4.IDENTITY)
       }

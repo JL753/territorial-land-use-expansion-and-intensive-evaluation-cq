@@ -35,6 +35,10 @@ def _method_lines(run: AnalysisRun, output: ComputedRun) -> list[str]:
             lines.append(f"- `{key}`：{_definition_label(definition)}（{definition['original_unit']}），"
                          f"定义 `{quality['definition_digests'][key]}`。")
         lines.append("- 权重：" + "、".join(f"`{key}` {value:.12g}" for key, value in quality["weights"].items()))
+        correlations = output.charts.get("indicator_correlations", [])
+        threshold = output.charts.get("correlation_threshold", 0.8)
+        high = sum(item["high_correlation"] for item in correlations)
+        lines.append(f"- 指标冗余诊断：按年度县级横截面计算 Spearman ρ，共 {len(correlations)} 个指标组合；|ρ|≥{threshold:g} 的高相关组合 {high} 个。该诊断仅提示潜在冗余，不自动删除指标。")
         return lines
     return [f"- 固定上游：扩张运行 #{run.fixed_inputs['expansion']['run_id']}；集约运行 #{run.fixed_inputs['intensive']['run_id']}。",
             f"- 配对期间：{quality['period']['start_year']}—{quality['period']['year']}。"]
@@ -60,6 +64,13 @@ def render_report(run: AnalysisRun, output: ComputedRun, metrics: list[dict[str,
         rho = item["rho"]
         rendered = f"{rho:.12g}" if rho is not None else f"无值（{item['reason']}）"
         lines.append(f"- Spearman ρ：{rendered}，有效匹配 {item['n']} 县；仅描述性，不证明因果。")
+        thresholds = output.charts.get("quadrant_thresholds")
+        quadrants = output.charts.get("quadrants", [])
+        if thresholds:
+            counts = Counter(row["quadrant"] for row in quadrants)
+            labels = {"HH": "高扩张-高集约", "HL": "高扩张-低集约", "LH": "低扩张-高集约", "LL": "低扩张-低集约"}
+            summary = "、".join(f"{labels[key]} {counts.get(key, 0)} 县" for key in ("HH", "HL", "LH", "LL"))
+            lines.append(f"- 四象限：按匹配样本中位数阈值（扩张 {thresholds['x']:.12g}、集约 {thresholds['y']:.12g}）划分；{summary}。分类为相对分组，不代表因果或政策等级。")
     if group := quality.get("group_set"):
         source = group["source"]
         lines.extend(["", "## 分组来源", f"- {_markdown_text(group['name'])}（版本 {group['version']}），县级等权汇总。",

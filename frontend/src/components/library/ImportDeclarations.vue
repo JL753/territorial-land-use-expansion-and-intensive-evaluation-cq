@@ -11,7 +11,7 @@ const fields = {
 </script>
 
 <template>
-  <details class="asset-card" :open="!props.draft.inspection.kind || props.draft.kind === 'raster' || (props.draft.kind === 'panel' && !props.draft.boundary)">
+  <details class="asset-card" :open="!props.draft.inspection.kind || (props.draft.kind === 'raster' || props.draft.kind === 'terrain') || (props.draft.kind === 'panel' && !props.draft.boundary)">
     <summary>{{ props.draft.upload.filename }} <span class="muted">· {{ props.draft.inspection.format ?? '待识别' }} · 已归档</span></summary>
     <p v-for="hint in props.draft.inspection.hints" :key="hint" class="muted">{{ hint }}</p>
     <section v-if="props.draft.inspection.raster_preview" class="raster-preflight wide"
@@ -78,6 +78,17 @@ const fields = {
         <label>不透水 / 建设用地代理类别<input v-model.number="props.draft.built" type="number" min="0" step="1" placeholder="未确定时留空"></label>
         <label>栅格原始坐标系<input v-model="props.draft.crs" maxlength="128" placeholder="留空则读取 GeoTIFF 元数据"></label>
         <label class="wide">分类字典（每行一条“编码=名称”）<textarea v-model="props.draft.classes" maxlength="6000" rows="4" placeholder="例如：8=不透水面；按产品真实编码填写"></textarea></label>
+      </template>
+      <template v-else-if="props.draft.kind === 'terrain'">
+        <p class="wide muted">DEM 仅用于真实三维地形显示，不参与建设用地面积或扩张统计。建议上传已裁剪到研究区的单波段 GeoTIFF。</p>
+        <label>DEM 产品名称<input v-model="props.draft.product" maxlength="64" required placeholder="如 Copernicus DEM GLO-30"></label>
+        <label>数据年代 / 版本<input v-model="props.draft.vintage" maxlength="32" placeholder="如 2024_1 / 2000 / V4.1"></label>
+        <label>原始坐标系<input v-model="props.draft.crs" maxlength="128" placeholder="留空读取 GeoTIFF 内嵌 CRS"></label>
+        <label>高程垂直单位<select v-model="props.draft.verticalUnit" name="vertical_unit" required><option value="">请选择</option><option value="m">米（m）</option><option value="ft">英尺（ft）</option></select></label>
+        <label>垂直高程基准<input v-model="props.draft.verticalDatum" maxlength="64" required placeholder="如 EGM96、EGM2008、WGS84 椭球高；未知请明确填写 unknown"></label>
+        <label>来源数据集名称<input v-model="props.draft.sourceTitle" maxlength="255" required placeholder="官方数据集完整名称"></label>
+        <label>官方来源链接<input v-model="props.draft.sourceUrl" maxlength="1000" placeholder="数据集详情页或 DOI"></label>
+        <label>数据许可 / 使用条件<input v-model="props.draft.license" maxlength="255" required placeholder="按官方许可原文填写"></label>
       </template>
     </fieldset>
   </details>

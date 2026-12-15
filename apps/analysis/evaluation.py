@@ -5,13 +5,13 @@ from typing import Any
 import numpy as np
 
 from apps.analysis.contracts import AnalysisProblem
-from apps.analysis.datasets import AreaInput, DENSITY_UNITS, PanelInput, density_dataset
+from apps.analysis.datasets import AreaInput, DENSITY_LABELS, DENSITY_UNITS, PanelInput, density_dataset
 from apps.analysis.evaluation_inputs import load_source, require_panel_originals
 from apps.analysis.models import AnalysisRun
 from apps.analysis.output import ComputedRun, ResultRow
 from apps.analysis.provenance import register_evidence
 from apps.analysis.results import read_dependency_rows
-from apps.analysis.statistics import equal_county_means
+from apps.analysis.statistics import equal_county_means, indicator_correlations
 from apps.analysis.topsis import rank_by_year, sensitivity, topsis
 from apps.analysis.window_store import heartbeat, set_progress
 from apps.jobs.models import Job
@@ -68,12 +68,15 @@ def _evaluate(job: Job, run: AnalysisRun) -> ComputedRun:
     heartbeat(job)
     set_progress(job, "compute", 1, 3)
     variations = sensitivity(matrix, dataset.keys)
-    kept = [dataset.indicators[i] for i in main.kept]
+    kept_indices = list(main.kept)
+    kept = [dataset.indicators[i] for i in kept_indices]
+    correlations = indicator_correlations(dataset.keys, kept, matrix[:, kept_indices].tolist(), DENSITY_LABELS)
     normalization = {indicator: {"min": low, "max": high, "unit": DENSITY_UNITS[indicator]}
                      for indicator, low, high in zip(kept, main.minima, main.maxima, strict=True)}
     weights = dict(zip(kept, main.weights, strict=True))
     group = fixed["group"]
-    output = ComputedRun(years, charts={"groups": [], "sensitivity": {"combinations": variations.combinations, "rank_ranges": []}}, quality={
+    output = ComputedRun(years, charts={"groups": [], "sensitivity": {"combinations": variations.combinations, "rank_ranges": []},
+                                       "indicator_correlations": correlations, "correlation_threshold": 0.8}, quality={
         "cohort": {"counties": sorted({code for code, _ in dataset.keys}), "county_years": len(dataset.keys), "years": years},
         "definition_digests": dataset.definitions,
         "definitions": {key: {**definitions[value].definition, "original_unit": definitions[value].unit}

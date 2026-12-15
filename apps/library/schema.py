@@ -18,10 +18,12 @@ YEAR_PARAMETER = OpenApiParameter("year", OpenApiTypes.INT, OpenApiParameter.QUE
                                   description="按统计/栅格年份筛选。")
 SNAPSHOT_PARAMETER = OpenApiParameter("snapshot_id", OpenApiTypes.INT, OpenApiParameter.QUERY,
                                       default=None, description="只读查看的固定快照；缺省为当前工作快照。")
+TERRAIN_DIMENSION_PARAMETER = OpenApiParameter("max_dimension", OpenApiTypes.INT, OpenApiParameter.QUERY,
+                                               default=257, description="DEM 预览网格最长边，范围 65–513。")
 OTHER_PARAMETER = OpenApiParameter("other", OpenApiTypes.INT, OpenApiParameter.QUERY, required=True,
                                    description="对比的另一快照 ID。")
 KIND_PARAMETER = OpenApiParameter("kind", OpenApiTypes.STR, OpenApiParameter.QUERY, required=True,
-                                  enum=["panel", "boundary", "raster"], description="资料目录类型。")
+                                  enum=["panel", "boundary", "raster", "terrain"], description="资料目录类型。")
 
 
 class UploadCreateRequestSerializer(serializers.Serializer):
@@ -140,6 +142,50 @@ class RasterItemSerializer(serializers.Serializer):
     evidence = EvidenceSerializer(many=True)
 
 
+class TerrainItemSerializer(serializers.Serializer):
+    surface_id = serializers.IntegerField()
+    product = serializers.CharField()
+    vintage = serializers.CharField(allow_null=True)
+    crs = serializers.CharField()
+    width = serializers.IntegerField()
+    height = serializers.IntegerField()
+    bounds_wgs84 = serializers.ListField(child=serializers.FloatField())
+    vertical_unit = serializers.CharField()
+    vertical_datum = serializers.CharField()
+    min_elevation = serializers.FloatField()
+    max_elevation = serializers.FloatField()
+    mean_elevation = serializers.FloatField()
+    valid_pixels = serializers.IntegerField()
+    source_title = serializers.CharField()
+    source_url = serializers.CharField()
+    license = serializers.CharField()
+    asset_sha256 = serializers.CharField()
+    evidence = EvidenceSerializer(many=True)
+
+
+class TerrainCatalogPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.IntegerField(allow_null=True)
+    results = TerrainItemSerializer(many=True)
+    snapshot_id = serializers.IntegerField()
+    coverage = serializers.DictField()
+
+
+class TerrainGridSerializer(serializers.Serializer):
+    surface_id = serializers.IntegerField()
+    product = serializers.CharField()
+    snapshot_id = serializers.IntegerField()
+    width = serializers.IntegerField()
+    height = serializers.IntegerField()
+    transform = serializers.ListField(child=serializers.FloatField())
+    bounds_wgs84 = serializers.ListField(child=serializers.FloatField())
+    heights = serializers.ListField(child=serializers.FloatField(allow_null=True))
+    vertical_unit = serializers.CharField()
+    vertical_datum = serializers.CharField()
+    min_elevation = serializers.FloatField()
+    max_elevation = serializers.FloatField()
+
+
 class PanelCatalogPageSerializer(serializers.Serializer):
     count = serializers.IntegerField()
     next = serializers.IntegerField(allow_null=True)
@@ -168,7 +214,8 @@ catalog_page = PolymorphicProxySerializer(
     component_name="LibraryCatalogPage",
     serializers={"panel": PanelCatalogPageSerializer,
                  "boundary": BoundaryCatalogPageSerializer,
-                 "raster": RasterCatalogPageSerializer},
+                 "raster": RasterCatalogPageSerializer,
+                 "terrain": TerrainCatalogPageSerializer},
     resource_type_field_name=None,
 )
 
@@ -299,6 +346,7 @@ class VersionDiffSerializer(serializers.Serializer):
     panel = PanelDiffSerializer()
     boundaries = IdSetDiffSerializer()
     rasters = IdSetDiffSerializer()
+    terrain = IdSetDiffSerializer()
     periods = PeriodDiffSerializer()
 
 

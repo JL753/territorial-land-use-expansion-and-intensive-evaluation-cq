@@ -8,6 +8,9 @@ const sources = [
   { name: '国家青藏高原科学数据中心', short: 'TPDC', category: '专题科学数据', href: 'https://data.tpdc.ac.cn/login', focus: '专题科学数据检索入口，部分资源需登录或申请', tags: ['专题数据', '申请制资源'] },
   { name: '天地图目录', short: 'Tianditu', category: '地图与地理服务', href: 'https://mulu.tianditu.gov.cn/', focus: '地图服务与地理信息资源目录', tags: ['地图服务', '地理信息'] },
   { name: 'GISREAL', short: 'GISREAL', category: 'GIS 与遥感工具', href: 'https://www.gisreal.cn/', focus: 'GIS 与遥感相关资源检索入口', tags: ['GIS', '遥感'] },
+  { name: 'Copernicus Data Space · DEM GLO-30', short: 'COP-DEM', category: '高程与地形', href: 'https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM', focus: '全球 30 m 数字表面模型（DSM）；下载需注册并遵守数据许可', tags: ['DEM', '30 m', 'DSM'] },
+  { name: 'NASA Earthdata · SRTMGL1 V003', short: 'SRTM', category: '高程与地形', href: 'https://search.earthdata.nasa.gov/search?q=SRTM', focus: '全球约 30 m SRTM 高程产品；下载需要 Earthdata 登录', tags: ['DEM', '30 m', 'SRTM'] },
+  { name: 'JAXA · ALOS AW3D30', short: 'AW3D30', category: '高程与地形', href: 'https://www.eorc.jaxa.jp/ALOS/en/aw3d30/data/index.htm', focus: '全球约 30 m ALOS 数字表面模型；需注册，按 JAXA 条款署名', tags: ['DEM', '30 m', 'DSM'] },
 ]
 const categories = ['全部类型', ...new Set(sources.map((item) => item.category))]
 const filtered = computed(() => sources.filter((item) => (category.value === '全部类型' || item.category === category.value)
@@ -20,7 +23,7 @@ const checks = ['数据年份与时间范围', '空间分辨率、坐标系和�
     <header class="source-heading">
       <div><p class="source-kicker">DATA DISCOVERY / VERIFIED INPUTS</p><h2 id="source-directory-title">数据源检索目录</h2>
         <p>这些是外部数据平台入口。平台页面可用于检索和下载；系统不会仅凭链接自动抓取、授权或认定数据已经入库。</p></div>
-      <span class="source-count">05 SOURCES</span>
+      <span class="source-count">08 SOURCES</span>
     </header>
     <div class="source-filters" role="search" aria-label="筛选数据源">
       <label>检索平台 <input v-model="query" type="search" placeholder="输入平台、遥感、土地覆盖…" /></label>

@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection } from 'geojson'
 import type { RegionLevel, RegionShape } from '../../api/analysis'
+import type { TerrainGrid } from '../../api/library'
 
 export type MapMode = '3d' | '2d' | 'table'
 export type SpatialMode = Exclude<MapMode, 'table'>
@@ -33,6 +34,7 @@ export function spanMeters([west, south, east, north]: Bounds): number {
 
 export interface AtlasRenderer {
   update(layer: AtlasLayer): void
+  setTerrain?(grid: TerrainGrid | null): void
   fit(bounds: Bounds | null, local: boolean): void
   resize(): void
   destroy(): void

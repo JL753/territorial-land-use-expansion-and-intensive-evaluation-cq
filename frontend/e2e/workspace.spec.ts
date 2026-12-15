@@ -82,7 +82,7 @@ test('数据中心栏目深链接、URL 状态和数据源入口保持一致', a
   await loginAt(page, '/data')
   await page.goto('/data?section=sources')
   await expect(page.getByRole('heading', { name: '数据源检索目录', exact: true })).toBeVisible()
-  await expect(page.locator('a[target="_blank"]')).toHaveCount(5)
+  await expect(page.locator('a[target="_blank"]')).toHaveCount(8)
   await page.getByRole('link', { name: /返回导入与任务/ }).click()
   await expect(page).toHaveURL((url) => url.pathname === '/data' && !url.searchParams.has('section'))
   await page.getByRole('button', { name: /数据源/ }).click()
