@@ -29,7 +29,7 @@ it('exposes the DEM declaration fields separately from categorical land-cover cl
   })
   try {
     expect(view.text()).toContain('DEM 仅用于真实三维地形显示')
-    expect(view.get('select').text()).toContain('米（m）')
+    expect(view.get('select[name="vertical_unit"]').text()).toContain('米（m）')
     expect(view.findAll('textarea')).toHaveLength(0)
     expect(view.find('input[placeholder*="EGM96"]').exists()).toBe(true)
   } finally { view.unmount() }
