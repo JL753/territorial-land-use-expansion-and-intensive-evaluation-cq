@@ -53,7 +53,8 @@ class ScopeParameters(StrictSerializer):
 
 
 class ExpansionParameters(ScopeParameters):
-    years = serializers.ListField(child=Year(), min_length=2, max_length=100, help_text="Strictly increasing unique years.")
+    stock_only = serializers.BooleanField(required=False, help_text="Single-year stock only, without transitions.")
+    years = serializers.ListField(child=Year(), min_length=1, max_length=100, help_text="One year with stock_only, otherwise at least two increasing years.")
     product = serializers.CharField(max_length=64)
     legend_digest = Sha256()
     minimum_coverage = CoverageThreshold(default=1.0, help_text="Coverage below this threshold is excluded, not zero-filled.")

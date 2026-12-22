@@ -3,7 +3,7 @@ import json
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from math import isfinite
+from math import isfinite, prod
 from numbers import Real
 from types import MappingProxyType
 from typing import Literal
@@ -154,6 +154,14 @@ class PeriodCounts:
 
 def _grouped_histogram(*keys: np.ndarray) -> Iterator[tuple[tuple[int, ...], int]]:
     """Sparse vectorized group-by; neither owner IDs nor class codes size an array."""
+    if not keys[0].size:
+        return iter(())
+    # Dense counting only for small nonnegative dictionaries. Preserve sparse fallback.
+    sizes = tuple(int(col.max()) + 1 for col in keys)
+    if all(0 < n <= 65536 for n in sizes) and prod(sizes) <= 65536 and all(col.min() >= 0 for col in keys):
+        packed = np.ravel_multi_index(keys, sizes)
+        hist = np.bincount(packed)
+        return ((tuple(map(int, np.unravel_index(i, sizes))), int(hist[i])) for i in np.flatnonzero(hist))
     unique, counts = np.unique(np.column_stack(keys), axis=0, return_counts=True)
     return ((tuple(map(int, row)), int(count)) for row, count in zip(unique, counts, strict=True))
 

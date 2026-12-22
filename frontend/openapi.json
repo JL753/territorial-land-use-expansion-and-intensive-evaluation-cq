@@ -20,7 +20,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "requestBody": {
                     "content": {
@@ -127,7 +127,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "security": [
                     {
@@ -162,7 +162,7 @@
             "get": {
                 "operationId": "agent_status",
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "security": [
                     {
@@ -209,7 +209,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "security": [
                     {
@@ -242,7 +242,7 @@
             "post": {
                 "operationId": "agent_create_thread",
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "requestBody": {
                     "content": {
@@ -327,7 +327,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "security": [
                     {
@@ -393,7 +393,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "security": [
                     {
@@ -447,7 +447,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "requestBody": {
                     "content": {
@@ -553,7 +553,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "requestBody": {
                     "content": {
@@ -666,7 +666,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "agent"
                 ],
                 "security": [
                     {
@@ -738,7 +738,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -830,7 +830,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -894,7 +894,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "requestBody": {
                     "content": {
@@ -1061,7 +1061,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -1116,7 +1116,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "requestBody": {
                     "content": {
@@ -1224,7 +1224,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -1313,7 +1313,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -1413,7 +1413,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -1529,7 +1529,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -1677,7 +1677,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -1776,7 +1776,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "requestBody": {
                     "content": {
@@ -1924,7 +1924,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -2013,7 +2013,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -2078,7 +2078,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "requestBody": {
                     "content": {
@@ -2162,7 +2162,7 @@
             "get": {
                 "operationId": "analysis_template_list",
                 "tags": [
-                    "api"
+                    "analysis"
                 ],
                 "security": [
                     {
@@ -2217,7 +2217,7 @@
             "get": {
                 "operationId": "workbench_health",
                 "tags": [
-                    "api"
+                    "health"
                 ],
                 "security": [
                     {
@@ -2326,7 +2326,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "indicators"
                 ],
                 "security": [
                     {
@@ -2379,9 +2379,9 @@
         },
         "/api/v1/ingest/confirm": {
             "post": {
-                "operationId": "api_v1_ingest_confirm_create",
+                "operationId": "ingest_confirm_create",
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "security": [
                     {
@@ -2397,7 +2397,7 @@
         },
         "/api/v1/ingest/tasks/{task_id}": {
             "get": {
-                "operationId": "api_v1_ingest_tasks_retrieve",
+                "operationId": "ingest_tasks_retrieve",
                 "parameters": [
                     {
                         "in": "path",
@@ -2409,7 +2409,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "security": [
                     {
@@ -2452,9 +2452,9 @@
         },
         "/api/v1/ingest/upload": {
             "post": {
-                "operationId": "api_v1_ingest_upload_create",
+                "operationId": "ingest_upload_create",
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "security": [
                     {
@@ -2470,9 +2470,9 @@
         },
         "/api/v1/ingest/versions": {
             "get": {
-                "operationId": "api_v1_ingest_versions_list",
+                "operationId": "ingest_versions_list",
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "security": [
                     {
@@ -2508,7 +2508,7 @@
         },
         "/api/v1/ingest/versions/{version_id}/activate": {
             "post": {
-                "operationId": "api_v1_ingest_versions_activate_create",
+                "operationId": "ingest_versions_activate_create",
                 "parameters": [
                     {
                         "in": "path",
@@ -2520,7 +2520,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "security": [
                     {
@@ -2536,9 +2536,9 @@
         },
         "/api/v1/ingest/versions/diff": {
             "post": {
-                "operationId": "api_v1_ingest_versions_diff_create",
+                "operationId": "ingest_versions_diff_create",
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "requestBody": {
                     "content": {
@@ -2604,9 +2604,9 @@
         },
         "/api/v1/ingest/versions/rollback": {
             "post": {
-                "operationId": "api_v1_ingest_versions_rollback_create",
+                "operationId": "ingest_versions_rollback_create",
                 "tags": [
-                    "api"
+                    "ingest"
                 ],
                 "security": [
                     {
@@ -2622,7 +2622,7 @@
         },
         "/api/v1/jobs/{job_id}": {
             "get": {
-                "operationId": "api_v1_jobs_retrieve",
+                "operationId": "jobs_retrieve",
                 "parameters": [
                     {
                         "in": "path",
@@ -2635,7 +2635,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "jobs"
                 ],
                 "security": [
                     {
@@ -2698,7 +2698,7 @@
         },
         "/api/v1/jobs/{job_id}/retry": {
             "post": {
-                "operationId": "api_v1_jobs_retry_create",
+                "operationId": "jobs_retry_create",
                 "parameters": [
                     {
                         "in": "header",
@@ -2720,7 +2720,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "jobs"
                 ],
                 "security": [
                     {
@@ -2783,7 +2783,7 @@
         },
         "/api/v1/library/assets": {
             "get": {
-                "operationId": "api_v1_library_assets_retrieve",
+                "operationId": "library_assets_retrieve",
                 "parameters": [
                     {
                         "in": "query",
@@ -2796,7 +2796,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -2849,7 +2849,7 @@
         },
         "/api/v1/library/assets/{asset_sha256}/download": {
             "get": {
-                "operationId": "api_v1_library_assets_download_retrieve",
+                "operationId": "library_assets_download_retrieve",
                 "parameters": [
                     {
                         "in": "path",
@@ -2861,7 +2861,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -2915,7 +2915,7 @@
         },
         "/api/v1/library/catalog": {
             "get": {
-                "operationId": "api_v1_library_catalog_retrieve",
+                "operationId": "library_catalog_retrieve",
                 "parameters": [
                     {
                         "in": "query",
@@ -2925,7 +2925,8 @@
                             "enum": [
                                 "boundary",
                                 "panel",
-                                "raster"
+                                "raster",
+                                "terrain"
                             ]
                         },
                         "description": "资料目录类型。",
@@ -2958,7 +2959,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3021,7 +3022,7 @@
         },
         "/api/v1/library/conflicts": {
             "get": {
-                "operationId": "api_v1_library_conflicts_retrieve",
+                "operationId": "library_conflicts_retrieve",
                 "parameters": [
                     {
                         "in": "query",
@@ -3034,7 +3035,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3087,7 +3088,7 @@
         },
         "/api/v1/library/conflicts/{conflict_id}/resolve": {
             "post": {
-                "operationId": "api_v1_library_conflicts_resolve_create",
+                "operationId": "library_conflicts_resolve_create",
                 "parameters": [
                     {
                         "in": "header",
@@ -3108,7 +3109,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "requestBody": {
                     "content": {
@@ -3201,9 +3202,9 @@
         },
         "/api/v1/library/current": {
             "get": {
-                "operationId": "api_v1_library_current_retrieve",
+                "operationId": "library_current_retrieve",
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3246,7 +3247,7 @@
         },
         "/api/v1/library/imports": {
             "post": {
-                "operationId": "api_v1_library_imports_create",
+                "operationId": "library_imports_create",
                 "parameters": [
                     {
                         "in": "header",
@@ -3259,7 +3260,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "requestBody": {
                     "content": {
@@ -3352,7 +3353,7 @@
         },
         "/api/v1/library/imports/{batch_id}": {
             "get": {
-                "operationId": "api_v1_library_imports_retrieve",
+                "operationId": "library_imports_retrieve",
                 "parameters": [
                     {
                         "in": "path",
@@ -3364,7 +3365,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3417,7 +3418,7 @@
         },
         "/api/v1/library/imports/{batch_id}/retry": {
             "post": {
-                "operationId": "api_v1_library_imports_retry_create",
+                "operationId": "library_imports_retry_create",
                 "parameters": [
                     {
                         "in": "header",
@@ -3438,7 +3439,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3501,7 +3502,7 @@
         },
         "/api/v1/library/imports/history": {
             "get": {
-                "operationId": "api_v1_library_imports_history_retrieve",
+                "operationId": "library_imports_history_retrieve",
                 "parameters": [
                     {
                         "in": "query",
@@ -3514,7 +3515,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3565,11 +3566,103 @@
                 }
             }
         },
+        "/api/v1/library/terrain/{surface_id}/grid": {
+            "get": {
+                "operationId": "library_terrain_grid_retrieve",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "max_dimension",
+                        "schema": {
+                            "type": "integer",
+                            "default": 257
+                        },
+                        "description": "DEM 预览网格最长边，范围 65–513。"
+                    },
+                    {
+                        "in": "query",
+                        "name": "snapshot_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "只读查看的固定快照；缺省为当前工作快照。"
+                    },
+                    {
+                        "in": "path",
+                        "name": "surface_id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "library"
+                ],
+                "security": [
+                    {
+                        "cookieAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TerrainGrid"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorEnvelope"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/library/uploads": {
             "post": {
-                "operationId": "api_v1_library_uploads_create",
+                "operationId": "library_uploads_create",
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "requestBody": {
                     "content": {
@@ -3642,7 +3735,7 @@
         },
         "/api/v1/library/uploads/{upload_id}": {
             "get": {
-                "operationId": "api_v1_library_uploads_retrieve",
+                "operationId": "library_uploads_retrieve",
                 "parameters": [
                     {
                         "in": "path",
@@ -3655,7 +3748,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3708,7 +3801,7 @@
         },
         "/api/v1/library/uploads/{upload_id}/complete": {
             "post": {
-                "operationId": "api_v1_library_uploads_complete_create",
+                "operationId": "library_uploads_complete_create",
                 "parameters": [
                     {
                         "in": "path",
@@ -3721,7 +3814,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3784,7 +3877,7 @@
         },
         "/api/v1/library/uploads/{upload_id}/inspect": {
             "get": {
-                "operationId": "api_v1_library_uploads_inspect_retrieve",
+                "operationId": "library_uploads_inspect_retrieve",
                 "parameters": [
                     {
                         "in": "path",
@@ -3797,7 +3890,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -3860,7 +3953,7 @@
         },
         "/api/v1/library/uploads/{upload_id}/parts/{index}": {
             "put": {
-                "operationId": "api_v1_library_uploads_parts_update",
+                "operationId": "library_uploads_parts_update",
                 "parameters": [
                     {
                         "in": "header",
@@ -3899,7 +3992,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "requestBody": {
                     "content": {
@@ -3975,7 +4068,7 @@
         },
         "/api/v1/library/versions": {
             "get": {
-                "operationId": "api_v1_library_versions_retrieve",
+                "operationId": "library_versions_retrieve",
                 "parameters": [
                     {
                         "in": "query",
@@ -3988,7 +4081,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -4041,7 +4134,7 @@
         },
         "/api/v1/library/versions/{snapshot_id}/activate": {
             "post": {
-                "operationId": "api_v1_library_versions_activate_create",
+                "operationId": "library_versions_activate_create",
                 "parameters": [
                     {
                         "in": "header",
@@ -4062,7 +4155,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "requestBody": {
                     "content": {
@@ -4155,7 +4248,7 @@
         },
         "/api/v1/library/versions/{snapshot_id}/diff": {
             "get": {
-                "operationId": "api_v1_library_versions_diff_retrieve",
+                "operationId": "library_versions_diff_retrieve",
                 "parameters": [
                     {
                         "in": "query",
@@ -4176,7 +4269,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "security": [
                     {
@@ -4239,7 +4332,7 @@
         },
         "/api/v1/library/versions/rollback": {
             "post": {
-                "operationId": "api_v1_library_versions_rollback_create",
+                "operationId": "library_versions_rollback_create",
                 "parameters": [
                     {
                         "in": "header",
@@ -4252,7 +4345,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "library"
                 ],
                 "requestBody": {
                     "content": {
@@ -4401,7 +4494,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "observations"
                 ],
                 "security": [
                     {
@@ -4516,7 +4609,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "regions"
                 ],
                 "security": [
                     {
@@ -4569,7 +4662,7 @@
         },
         "/api/v1/schema/": {
             "get": {
-                "operationId": "api_v1_schema_retrieve",
+                "operationId": "schema_retrieve",
                 "description": "OpenApi3 schema for this API. Format can be selected via content negotiation.\n\n- YAML: application/vnd.oai.openapi\n- JSON: application/vnd.oai.openapi+json",
                 "parameters": [
                     {
@@ -4693,7 +4786,7 @@
                     }
                 ],
                 "tags": [
-                    "api"
+                    "schema"
                 ],
                 "security": [
                     {
@@ -4982,7 +5075,9 @@
                 "enum": [
                     "population_resident",
                     "gdp",
-                    "secondary"
+                    "secondary",
+                    "tertiary",
+                    "fiscal_revenue"
                 ]
             },
             "AnalysisDependencyKind": {
@@ -6174,6 +6269,12 @@
                             "minimum": 1
                         }
                     },
+                    "panel_indicators": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AnalysisDensityIndicator"
+                        }
+                    },
                     "runs": {
                         "type": "array",
                         "items": {
@@ -6189,6 +6290,7 @@
                 },
                 "required": [
                     "boundary_editions",
+                    "panel_indicators",
                     "panel_years",
                     "raster_products",
                     "runs",
@@ -6548,11 +6650,41 @@
                         "items": {
                             "$ref": "#/components/schemas/AnalysisGroupChart"
                         }
+                    },
+                    "indicator_correlations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/IndicatorCorrelation"
+                        }
+                    },
+                    "correlation_threshold": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 1,
+                        "minimum": 0
+                    },
+                    "quadrants": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/QuadrantPoint"
+                        }
+                    },
+                    "quadrant_thresholds": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/QuadrantThresholds"
+                            }
+                        ],
+                        "nullable": true
                     }
                 },
                 "required": [
                     "association",
+                    "correlation_threshold",
                     "groups",
+                    "indicator_correlations",
+                    "quadrant_thresholds",
+                    "quadrants",
                     "ranking",
                     "run_id",
                     "scatter",
@@ -7001,11 +7133,12 @@
                         "enum": [
                             "panel",
                             "boundary",
-                            "raster"
+                            "raster",
+                            "terrain"
                         ],
                         "type": "string",
-                        "description": "* `panel` - panel\n* `boundary` - boundary\n* `raster` - raster",
-                        "x-spec-enum-id": "122da83a140f1b3f"
+                        "description": "* `panel` - panel\n* `boundary` - boundary\n* `raster` - raster\n* `terrain` - terrain",
+                        "x-spec-enum-id": "9a02b8342e0d2d7f"
                     },
                     "boundary_edition_id": {
                         "type": "integer",
@@ -7107,6 +7240,31 @@
                     "built_class": {
                         "type": "integer",
                         "nullable": true
+                    },
+                    "vertical_unit": {
+                        "enum": [
+                            "m",
+                            "ft"
+                        ],
+                        "type": "string",
+                        "description": "* `m` - m\n* `ft` - ft",
+                        "x-spec-enum-id": "316968059f249676"
+                    },
+                    "vertical_datum": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "source_title": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "source_url": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "license": {
+                        "type": "string",
+                        "maxLength": 255
                     }
                 },
                 "required": [
@@ -7412,9 +7570,13 @@
                             "maximum": 9999,
                             "minimum": 1
                         },
-                        "description": "Strictly increasing unique years.",
+                        "description": "One year with stock_only, otherwise at least two increasing years.",
                         "maxItems": 100,
-                        "minItems": 2
+                        "minItems": 1
+                    },
+                    "stock_only": {
+                        "type": "boolean",
+                        "description": "Single-year stock only, without transitions."
                     },
                     "product": {
                         "type": "string",
@@ -7467,9 +7629,13 @@
                             "maximum": 9999,
                             "minimum": 1
                         },
-                        "description": "Strictly increasing unique years.",
+                        "description": "One year with stock_only, otherwise at least two increasing years.",
                         "maxItems": 100,
-                        "minItems": 2
+                        "minItems": 1
+                    },
+                    "stock_only": {
+                        "type": "boolean",
+                        "description": "Single-year stock only, without transitions."
                     },
                     "product": {
                         "type": "string",
@@ -8198,6 +8364,61 @@
                     "unit"
                 ]
             },
+            "IndicatorCorrelation": {
+                "type": "object",
+                "properties": {
+                    "rho": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 1,
+                        "minimum": -1,
+                        "nullable": true
+                    },
+                    "n": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "reason": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/AnalysisSpearmanReason"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "year": {
+                        "type": "integer",
+                        "maximum": 9999,
+                        "minimum": 1
+                    },
+                    "indicator_a": {
+                        "type": "string"
+                    },
+                    "indicator_a_label": {
+                        "type": "string"
+                    },
+                    "indicator_b": {
+                        "type": "string"
+                    },
+                    "indicator_b_label": {
+                        "type": "string"
+                    },
+                    "high_correlation": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "high_correlation",
+                    "indicator_a",
+                    "indicator_a_label",
+                    "indicator_b",
+                    "indicator_b_label",
+                    "n",
+                    "reason",
+                    "rho",
+                    "year"
+                ]
+            },
             "IndicatorPage": {
                 "type": "object",
                 "properties": {
@@ -8300,6 +8521,14 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "raster_preview": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/RasterPreview"
+                            }
+                        ],
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -8307,7 +8536,8 @@
                     "declarations",
                     "format",
                     "hints",
-                    "kind"
+                    "kind",
+                    "raster_preview"
                 ]
             },
             "InspectionColumn": {
@@ -8535,9 +8765,11 @@
                         "default": [
                             "population_resident",
                             "gdp",
-                            "secondary"
+                            "secondary",
+                            "tertiary",
+                            "fiscal_revenue"
                         ],
-                        "maxItems": 3,
+                        "maxItems": 5,
                         "minItems": 1
                     },
                     "definitions": {
@@ -8631,7 +8863,7 @@
                         "items": {
                             "$ref": "#/components/schemas/AnalysisDensityIndicator"
                         },
-                        "maxItems": 3,
+                        "maxItems": 5,
                         "minItems": 1
                     },
                     "definitions": {
@@ -9105,6 +9337,9 @@
                     },
                     {
                         "$ref": "#/components/schemas/RasterCatalogPage"
+                    },
+                    {
+                        "$ref": "#/components/schemas/TerrainCatalogPage"
                     }
                 ]
             },
@@ -9835,6 +10070,81 @@
                     "region_code"
                 ]
             },
+            "QuadrantPoint": {
+                "type": "object",
+                "properties": {
+                    "region_code": {
+                        "type": "string"
+                    },
+                    "year": {
+                        "type": "integer",
+                        "maximum": 9999,
+                        "minimum": 1
+                    },
+                    "start_year": {
+                        "type": "integer",
+                        "maximum": 9999,
+                        "minimum": 1
+                    },
+                    "x": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "y": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "quadrant": {
+                        "enum": [
+                            "HH",
+                            "HL",
+                            "LH",
+                            "LL"
+                        ],
+                        "type": "string",
+                        "description": "* `HH` - HH\n* `HL` - HL\n* `LH` - LH\n* `LL` - LL",
+                        "x-spec-enum-id": "467abbf1e8313eee"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "label",
+                    "quadrant",
+                    "region_code",
+                    "start_year",
+                    "x",
+                    "y",
+                    "year"
+                ]
+            },
+            "QuadrantThresholds": {
+                "type": "object",
+                "properties": {
+                    "x": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "y": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "method": {
+                        "enum": [
+                            "median"
+                        ],
+                        "type": "string",
+                        "description": "* `median` - median",
+                        "x-spec-enum-id": "8484456ed3c3adb1"
+                    }
+                },
+                "required": [
+                    "method",
+                    "x",
+                    "y"
+                ]
+            },
             "RankRange": {
                 "type": "object",
                 "properties": {
@@ -10063,6 +10373,132 @@
                     "tile_footprint",
                     "tile_transform",
                     "year"
+                ]
+            },
+            "RasterPreview": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "enum": [
+                            "raster"
+                        ],
+                        "type": "string",
+                        "description": "* `raster` - raster",
+                        "x-spec-enum-id": "2462c505c3e634fd"
+                    },
+                    "sampling": {
+                        "enum": [
+                            "decimated"
+                        ],
+                        "type": "string",
+                        "description": "* `decimated` - decimated",
+                        "x-spec-enum-id": "acd215620f996e6e"
+                    },
+                    "sampling_note": {
+                        "type": "string"
+                    },
+                    "sample_shape": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2
+                    },
+                    "full_shape": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2
+                    },
+                    "dtype": {
+                        "type": "string"
+                    },
+                    "band_count": {
+                        "type": "integer"
+                    },
+                    "integer_band": {
+                        "type": "boolean"
+                    },
+                    "sample_unique_values": {
+                        "type": "array",
+                        "items": {
+                            "type": "integer"
+                        }
+                    },
+                    "sampled_unique_count": {
+                        "type": "integer"
+                    },
+                    "sample_valid_count": {
+                        "type": "integer"
+                    },
+                    "sample_min": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "sample_max": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "classification_hint": {
+                        "enum": [
+                            "categorical_candidate",
+                            "continuous_or_many_values",
+                            "no_valid_sample"
+                        ],
+                        "type": "string",
+                        "description": "* `categorical_candidate` - categorical_candidate\n* `continuous_or_many_values` - continuous_or_many_values\n* `no_valid_sample` - no_valid_sample",
+                        "x-spec-enum-id": "6ba4dd8cc990089e"
+                    },
+                    "resolution": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double"
+                        },
+                        "maxItems": 2,
+                        "minItems": 2
+                    },
+                    "nodata": {
+                        "type": "number",
+                        "format": "double",
+                        "nullable": true
+                    },
+                    "crs": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "bounds": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "number",
+                            "format": "double"
+                        }
+                    }
+                },
+                "required": [
+                    "band_count",
+                    "bounds",
+                    "classification_hint",
+                    "crs",
+                    "dtype",
+                    "full_shape",
+                    "integer_band",
+                    "nodata",
+                    "resolution",
+                    "sample_max",
+                    "sample_min",
+                    "sample_shape",
+                    "sample_unique_values",
+                    "sample_valid_count",
+                    "sampled_unique_count",
+                    "sampling",
+                    "sampling_note",
+                    "type"
                 ]
             },
             "RasterProduct": {
@@ -10903,6 +11339,198 @@
                     "results"
                 ]
             },
+            "TerrainCatalogPage": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer"
+                    },
+                    "next": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "results": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TerrainItem"
+                        }
+                    },
+                    "snapshot_id": {
+                        "type": "integer"
+                    },
+                    "coverage": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "count",
+                    "coverage",
+                    "next",
+                    "results",
+                    "snapshot_id"
+                ]
+            },
+            "TerrainGrid": {
+                "type": "object",
+                "properties": {
+                    "surface_id": {
+                        "type": "integer"
+                    },
+                    "product": {
+                        "type": "string"
+                    },
+                    "snapshot_id": {
+                        "type": "integer"
+                    },
+                    "width": {
+                        "type": "integer"
+                    },
+                    "height": {
+                        "type": "integer"
+                    },
+                    "transform": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double"
+                        }
+                    },
+                    "bounds_wgs84": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double"
+                        }
+                    },
+                    "heights": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double",
+                            "nullable": true
+                        }
+                    },
+                    "vertical_unit": {
+                        "type": "string"
+                    },
+                    "vertical_datum": {
+                        "type": "string"
+                    },
+                    "min_elevation": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "max_elevation": {
+                        "type": "number",
+                        "format": "double"
+                    }
+                },
+                "required": [
+                    "bounds_wgs84",
+                    "height",
+                    "heights",
+                    "max_elevation",
+                    "min_elevation",
+                    "product",
+                    "snapshot_id",
+                    "surface_id",
+                    "transform",
+                    "vertical_datum",
+                    "vertical_unit",
+                    "width"
+                ]
+            },
+            "TerrainItem": {
+                "type": "object",
+                "properties": {
+                    "surface_id": {
+                        "type": "integer"
+                    },
+                    "product": {
+                        "type": "string"
+                    },
+                    "vintage": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "crs": {
+                        "type": "string"
+                    },
+                    "width": {
+                        "type": "integer"
+                    },
+                    "height": {
+                        "type": "integer"
+                    },
+                    "bounds_wgs84": {
+                        "type": "array",
+                        "items": {
+                            "type": "number",
+                            "format": "double"
+                        }
+                    },
+                    "vertical_unit": {
+                        "type": "string"
+                    },
+                    "vertical_datum": {
+                        "type": "string"
+                    },
+                    "min_elevation": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "max_elevation": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "mean_elevation": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "valid_pixels": {
+                        "type": "integer"
+                    },
+                    "source_title": {
+                        "type": "string"
+                    },
+                    "source_url": {
+                        "type": "string"
+                    },
+                    "license": {
+                        "type": "string"
+                    },
+                    "asset_sha256": {
+                        "type": "string"
+                    },
+                    "evidence": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Evidence"
+                        }
+                    }
+                },
+                "required": [
+                    "asset_sha256",
+                    "bounds_wgs84",
+                    "crs",
+                    "evidence",
+                    "height",
+                    "license",
+                    "max_elevation",
+                    "mean_elevation",
+                    "min_elevation",
+                    "product",
+                    "source_title",
+                    "source_url",
+                    "surface_id",
+                    "valid_pixels",
+                    "vertical_datum",
+                    "vertical_unit",
+                    "vintage",
+                    "width"
+                ]
+            },
             "ThreadCreate": {
                 "type": "object",
                 "properties": {
@@ -11172,6 +11800,9 @@
                     "rasters": {
                         "$ref": "#/components/schemas/IdSetDiff"
                     },
+                    "terrain": {
+                        "$ref": "#/components/schemas/IdSetDiff"
+                    },
                     "periods": {
                         "$ref": "#/components/schemas/PeriodDiff"
                     }
@@ -11182,7 +11813,8 @@
                     "other_snapshot_id",
                     "panel",
                     "periods",
-                    "rasters"
+                    "rasters",
+                    "terrain"
                 ]
             },
             "VersionItem": {

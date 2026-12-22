@@ -64,7 +64,8 @@ class AnalysisSchemaTests(SimpleTestCase):
                 params = self.dereference(item["properties"]["parameters"])
                 self.assert_fields(params, *fields)
                 if kind == "expansion":
-                    self.assertEqual(params["properties"]["years"]["minItems"], 2)
+                    self.assertEqual(params["properties"]["years"]["minItems"], 1)
+                    self.assertIn("stock_only", params["properties"])
                     self.assertNotIn("minimum_coverage", params["required"])
             result = self.response(operation, status)
             self.assertIn("oneOf" if status == "201" else "properties", result)

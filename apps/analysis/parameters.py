@@ -33,11 +33,16 @@ def _base_scope(data, minimum_years):
 
 
 def _expansion(data):
-    object_fields(data, "parameters", required=EXPANSION_REQUIRED, optional=("minimum_coverage",))
+    object_fields(data, "parameters", required=EXPANSION_REQUIRED, optional=("minimum_coverage","stock_only"))
     coverage = data.get("minimum_coverage", 1)
     if type(coverage) not in (float, int) or not 0 < coverage <= 1 or not isfinite(coverage):
         raise invalid("minimum_coverage", "minimum_coverage 必须大于 0 且不超过 1。")
-    return {**_base_scope(data, 2), "product": text(data["product"], "product", 64),
+    stock = data.get("stock_only", False)
+    if text(data['product'], 'product', 64) == 'WorldCover-CQ-v100-v200-cross-section' and not stock:
+        raise invalid("product", "WorldCover 本研究包跨算法版本，仅可做单期存量。")
+    if not isinstance(stock, bool) or (stock and len(_years(data["years"], 1)) != 1):
+        raise invalid("stock_only", "单期存量模式只允许一个年份。")
+    return {**_base_scope(data, 1 if stock else 2), **({"stock_only": True} if stock else {}), "product": text(data["product"], "product", 64),
             "legend_digest": hex_digest(data["legend_digest"], "legend_digest"), "minimum_coverage": float(coverage)}
 
 
