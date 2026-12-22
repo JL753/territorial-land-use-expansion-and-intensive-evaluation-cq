@@ -1,14 +1,16 @@
 """Orchestrate the B1/B2 kernels on pinned raster scenes one interval at a time."""
 from typing import Any
 
+from collections import defaultdict
+
 import rasterio
 from rasterio.errors import RasterioError
 
 from apps.analysis.checkpoints import merge_windows
 from apps.analysis.contracts import AnalysisProblem
-from apps.analysis.coverage import CountyIndex
+from apps.analysis.coverage import CountyIndex, count_period, merge_period_counts
 from apps.analysis.expansion import CountyTally, WindowScope, aggregate_window
-from apps.analysis.grid import WINDOW_SIZE, GridSpec, RasterSceneInput, aligned_grid, open_aligned_scene, window_count
+from apps.analysis.grid import iter_windows, WINDOW_SIZE, GridSpec, RasterSceneInput, aligned_grid, open_aligned_scene, window_count
 from apps.analysis.inputs import blob_path, pinned_features
 from apps.analysis.models import AnalysisRun
 from apps.analysis.output import ComputedRun
@@ -57,6 +59,27 @@ def _compute(job: Job, run: AnalysisRun) -> ComputedRun:
                   "扩张强度用等积行政区面积作分母；重心位移与方位使用等积网格与网格北。"],
     })
     per_interval = window_count(grid, WINDOW_SIZE)
+    if run.parameters.get("stock_only"):
+        # A single scene has no interval, transitions or inferred change.
+        output.quality["notes"] = ["仅统计单期遥感建成类别面积，不推断跨产品用地变化。"]
+        tally = defaultdict(list)
+        set_progress(job, "compute", 0, per_interval)
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"), open_aligned_scene(pinned[0], grid) as scene:
+            for w in iter_windows(grid, WINDOW_SIZE):
+                if w.index % 16 == 0:
+                    heartbeat(job)
+                    set_progress(job, "compute", w.index, per_interval)
+                owners = index.ownership(grid, w.core)
+                if owners.any():
+                    counts = count_period(owners, scene.read(w.core), scenes[0]["built_class"])
+                    for owner, value in counts.items():
+                        tally[owner].append(value)
+        for owner, code in index.county_codes.items():
+            add_period(output, run, code=code,
+                       boundary_ids=(features[code].evidence_id, run.fixed_inputs["boundary"]["evidence_id"]),
+                       county_area=index.county_areas_km2[owner], counts=merge_period_counts(tally[owner]), scene=scenes[0])
+        set_progress(job, "compute", per_interval, per_interval)
+        return output
     total = per_interval * (len(scenes) - 1)
     heartbeat(job)
     set_progress(job, "compute", 0, total)

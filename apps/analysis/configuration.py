@@ -91,8 +91,8 @@ def availability(request: Request) -> Response:
     expansion_reasons = []
     if not any(row["county_count"] for row in boundaries):
         expansion_reasons.append("缺少可用县级边界。")
-    if not any(len(item["years"]) >= 2 for item in products):
-        expansion_reasons.append("同一产品、分类体系及目标类至少需要两个可唯一选择的年份。")
+    if not any(item["years"] for item in products):
+        expansion_reasons.append("至少需要一个可唯一选择的分类年份。")
     options = [_dependency_option(row) for row in AnalysisRun.objects.filter(
         owner=request.user, snapshot=snapshot, job__status="succeeded", kind__in=("expansion", "intensive"),
     )]

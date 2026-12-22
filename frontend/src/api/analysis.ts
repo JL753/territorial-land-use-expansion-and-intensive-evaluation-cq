@@ -74,6 +74,7 @@ export interface Group {
 }
 export interface SnapshotVersion { snapshot_id: number; created_at: string; revision: number; summary: string }
 export interface ExpansionParameters {
+  stock_only?: boolean
   boundary_edition_id: number; region_codes: string[]; years: number[]
   product: string; legend_digest: string; minimum_coverage: number
 }

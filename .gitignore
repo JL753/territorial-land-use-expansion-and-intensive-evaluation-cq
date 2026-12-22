@@ -9,3 +9,7 @@ db.sqlite3
 !.env.example
 downloads/
 media/
+
+/state/
+/research/data/*
+!/research/data/yearbook.json

@@ -8,6 +8,7 @@ import GroupSelector from './GroupSelector.vue'
 const props = defineProps<{ kind: RunKind; availability: Availability | null; submitting: boolean; blocked: boolean; scheme: Scheme | null }>()
 const emit = defineEmits<{ run: [parameters: RunParameterSet]; save: [name: string, parameters: RunParameterSet] }>()
 const boundary = ref<number | null>(null), legend = ref(''), years = ref<number[]>([]), coverage = ref(1)
+const stockOnly = ref(false)
 const areaId = ref<number | null>(null), expansionId = ref<number | null>(null), intensiveId = ref<number | null>(null)
 const endYear = ref<number | null>(null), countyText = ref(''), schemeName = ref('')
 const group = ref<GroupId | null>(null), weight = ref<'entropy' | 'equal'>('entropy')
@@ -19,6 +20,8 @@ const allIndicators: Indicator[] = ['population_resident', 'gdp', 'secondary', '
 const coreIndicators: Indicator[] = ['population_resident', 'gdp', 'secondary']
 const availableIndicators = computed(() => props.availability?.panel_indicators ?? coreIndicators)
 function defaultIndicatorSelection(): Indicator[] {
+  const preferred: Indicator[] = ['population_resident', 'secondary', 'tertiary']
+  if (preferred.every((key) => availableIndicators.value.includes(key))) return preferred
   const core = coreIndicators.filter((key) => availableIndicators.value.includes(key))
   return core.length ? core : availableIndicators.value.slice(0, 2)
 }
@@ -28,6 +31,7 @@ const definitions = ref<Partial<Record<Indicator, string>>>({})
 const products = computed(() => props.availability?.raster_products ?? [])
 const editions = computed(() => props.availability?.boundary_editions.filter((edition) => edition.county_count > 0) ?? [])
 const productKey = (product: RasterProduct) => `${product.product}:${product.legend_digest}:${product.built_class}`
+const single = computed(() => stockOnly.value || product.value?.product === 'WorldCover-CQ-v100-v200-cross-section' || product.value?.years.length === 1)
 const product = computed(() => products.value.find((item) => productKey(item) === legend.value))
 const counties = computed(() => parseCounties(countyText.value))
 const expansions = computed(() => (props.availability?.runs ?? []).filter((run) => run.kind === 'expansion'))
@@ -55,6 +59,7 @@ watch(() => [props.availability?.snapshot_id, props.scheme] as const, () => {
     legend.value = matched ? productKey(matched) : ''
   } else legend.value = products.value[0] ? productKey(products.value[0]) : ''
   years.value = params && 'years' in params ? [...params.years] : []
+  stockOnly.value = !!(params && 'stock_only' in params && params.stock_only)
   coverage.value = params && 'minimum_coverage' in params ? params.minimum_coverage : 1
   areaId.value = params && 'area_run_id' in params ? params.area_run_id : null
   expansionId.value = params && 'expansion_run_id' in params ? params.expansion_run_id : null
@@ -74,9 +79,9 @@ const parameters = computed<RunParameterSet | null>(() => {
   const chosen = orderedYears(years.value.filter((year) => options.value.includes(year)))
   if (props.kind === 'expansion') {
     if (boundary.value === null || !editions.value.some((item) => item.id === boundary.value) || !product.value
-      || chosen.length < 2 || !(coverage.value > 0 && coverage.value <= 1)) return null
+      || (single.value ? chosen.length !== 1 : chosen.length < 2) || !(coverage.value > 0 && coverage.value <= 1)) return null
     return { boundary_edition_id: boundary.value, product: product.value.product, legend_digest: product.value.legend_digest,
-      years: chosen, minimum_coverage: coverage.value, region_codes: regionCodes }
+      ...(single.value ? { stock_only: true } : {}), years: chosen, minimum_coverage: coverage.value, region_codes: regionCodes }
   }
   if (props.kind === 'intensive') {
     const source = area.value
@@ -103,10 +108,12 @@ function save() { if (parameters.value && !props.submitting && schemeName.value.
           <option :value="null" disabled>没有可用边界</option>
           <option v-for="item in editions" :key="item.id" :value="item.id">{{ item.label }} · #{{ item.id }}</option>
         </select></label>
-        <label>分类产品 <select v-model="legend" name="legend_digest" @change="years = []">
+        <label>分类产品 <select v-model="legend" name="legend_digest" @change="years = []; stockOnly = false">
           <option value="" disabled>没有可用栅格</option>
           <option v-for="item in products" :key="productKey(item)" :value="productKey(item)">{{ item.product }} · 类 {{ item.built_class }} · {{ item.legend_digest.slice(0, 8) }}</option>
         </select></label>
+        <p v-if="product?.product === 'WorldCover-CQ-v100-v200-cross-section'" class="research-muted">WorldCover 两年算法版本不同，仅可分年计算建成类存量及承载强度。</p>
+        <label v-else-if="product && product.years.length > 1" class="research-check"><input v-model="stockOnly" type="checkbox" name="stock_only" @change="years = []">只算单期存量</label>
         <label>最低有效覆盖（0–1）<input v-model.number="coverage" type="number" name="minimum_coverage" min="0" max="1" step="any" required></label>
       </template>
       <template v-else-if="kind === 'intensive'">
@@ -139,7 +146,7 @@ function save() { if (parameters.value && !props.submitting && schemeName.value.
       <p class="research-muted">至少选择一项已入库指标。高相关指标只作诊断提示，不自动剔除；请结合定义和相关性结果判断是否重复表达。</p>
     </fieldset>
     <fieldset v-if="kind !== 'association'">
-      <legend>{{ kind === 'expansion' ? '观测年份（至少两期，相邻所选期配对）' : '面积与面板共同期次' }}</legend>
+      <legend>{{ kind === 'expansion' ? (single ? '存量年份（仅选一期）' : '观测年份（至少两期，相邻所选期配对）') : '面积与面板共同期次' }}</legend>
       <label v-for="year in options" :key="year" class="research-check"><input v-model="years" type="checkbox" name="year" :value="year"> {{ year }}</label>
       <p v-if="!options.length">没有可选择的期次。</p>
     </fieldset>

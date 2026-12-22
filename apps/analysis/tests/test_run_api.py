@@ -11,6 +11,15 @@ class RunCreationTests(AnalysisFixture):
         self.empty = self.head().snapshot_id
         self.prepare()
 
+    def test_single_period_stock(self):
+        params = self.expansion_params(years=[2020], stock_only=True)
+        area = self.execute("expansion", params)
+        self.assertTrue(self.get_rows(area, metric="target_area_km2"))
+        self.assertEqual(self.create("expansion", self.expansion_params(years=[2020])).status_code, 400)
+        self.assertEqual(self.create("expansion", self.expansion_params(stock_only=True)).status_code, 400)
+        params = self.expansion_params(product="WorldCover-CQ-v100-v200-cross-section")
+        self.assertEqual(self.create("expansion", params).status_code, 400)
+
     def test_session_scope_and_pending_exports(self):
         anonymous = self.client.get(f"{API}/analysis/templates")
         self.assertEqual(anonymous.status_code, 401)
