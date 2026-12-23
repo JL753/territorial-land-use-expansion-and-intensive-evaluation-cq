@@ -14,7 +14,13 @@ import PageHeading from '../components/ui/PageHeading.vue'
 
 <template>
   <div class="overview-workspace">
-    <PageHeading kicker="山城地研 · CHONGQING LAND INTELLIGENCE / 00" title="研究总览" description="以重庆市区县为核心研究单元，围绕建设用地扩张、集约利用和空间关联开展多年度实证分析。" />
+    <PageHeading kicker="山城地研 · CHONGQING LAND INTELLIGENCE / 00" title="研究总览" description="以重庆市区县为核心研究单元，围绕建设用地扩张、集约利用和空间关联开展多年度实证分析。">
+      <template #actions>
+        <a class="atlas-link" href="/atlas/index.html" target="_blank" rel="noopener">
+          星夜指挥台 · 2017–2023 研究快照 <span aria-hidden="true">↗</span>
+        </a>
+      </template>
+    </PageHeading>
     <section class="research-scope" aria-label="毕业设计研究范围">
       <div><span>研究区域</span><strong>重庆市</strong><small>区县尺度 · 多年度序列</small></div>
       <div><span>核心研究一</span><strong>建设用地扩张</strong><small>规模 / 速度 / 转移 / 空间格局</small></div>
@@ -29,6 +35,9 @@ import PageHeading from '../components/ui/PageHeading.vue'
 </template>
 
 <style scoped>
+.atlas-link { padding: .7rem 1rem; border-radius: var(--radius-lg); color: #fff; background: linear-gradient(110deg, #075861, #26356b 65%, #473881); text-decoration: none; font-weight: 650; font-size: .87rem; }
+.atlas-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+.atlas-link:focus-visible { outline: 3px solid var(--brand-500); outline-offset: 3px; }
 .overview-workspace { display: grid; gap: var(--space-md); }
 .research-scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-card); }
 .research-scope div { display: grid; gap: .2rem; padding: .35rem .65rem; border-inline-start: 2px solid var(--brand-500); }

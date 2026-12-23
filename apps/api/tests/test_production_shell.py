@@ -192,3 +192,36 @@ class ProductionShellConfigurationTests(SimpleTestCase):
         self.assertFalse(selected['SESSION_COOKIE_SECURE'])
         self.assertIn('127.0.0.1', selected['ALLOWED_HOSTS'])
         self.assertEqual(selected['LAND_FRONTEND_DIST'], settings.BASE_DIR / 'frontend' / 'dist')
+
+
+class ResearchAtlasTests(TestCase):
+    def test_fixed_snapshot_only_serves_listed_release_files_after_login(self):
+        from config.web import _ATLAS_FILES
+
+        source = settings.BASE_DIR / "frontend" / "public" / "atlas"
+        if source.is_dir():
+            self.assertEqual(_ATLAS_FILES, {
+                path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_file()
+            })
+        with TemporaryDirectory() as tmp, self.settings(
+            DEBUG=False, LAND_SERVE_FRONTEND=True, LAND_FRONTEND_DIST=tmp,
+        ):
+            root = Path(tmp)
+            for name in ("index.html", "land-shell-worker.js"):
+                (root / name).write_bytes(FILES[name])
+            (root / "shell-assets.json").write_text(json.dumps([ASSET]), encoding="utf-8")
+            (root / "atlas/vendor").mkdir(parents=True)
+            for name in ("index.html", "vendor/bayes.js", "private.js"):
+                (root / "atlas" / name).write_bytes(b"test")
+            self.assertEqual(self.client.get("/atlas/index.html").status_code, 404)
+            self.client.force_login(get_user_model().objects.create_user(username="atlas-reviewer"))
+            for name, mime in (("index.html", "text/html"), ("vendor/bayes.js", "application/javascript")):
+                response = self.client.get(f"/atlas/{name}?style=night&page=20")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(mime, response.headers["Content-Type"])
+                self.assertIn("no-store", response.headers["Cache-Control"])
+                self.assertEqual(b"".join(response.streaming_content), b"test")
+            for name in ("private.js", "data.js", "../index.html"):
+                self.assertEqual(self.client.get(f"/atlas/{name}").status_code, 404)
+            with self.settings(LAND_SERVE_FRONTEND=False):
+                self.assertEqual(self.client.get("/atlas/index.html").status_code, 404)

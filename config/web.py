@@ -121,3 +121,29 @@ def private_responses(get_response):
         return response
 
     return middleware
+
+
+# Frozen research atlas, separate from the public service worker cache.
+_ATLAS_FILES = frozenset("""
+    index.html app.js atlas.js atlas.css catalog.js copilot.js data.js icons.js
+    nova.css nova.js studio.css studio.js style.css terrain.js three.js zip.js
+    chongqing.png contours.svg elevation.png peninsula.jpg skyline.png
+    icons-license.txt three-license.txt zip-license.txt
+    vendor/bayes.js vendor/bayes-LICENSE.txt vendor/echarts.min.js
+    vendor/echarts-LICENSE.txt vendor/echarts-NOTICE.txt
+    vendor/fuse.min.js vendor/fuse-LICENSE.txt
+""".split())
+_ATLAS_TYPES = {**_MIME_TYPES, ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8"}
+
+
+@require_safe
+def research_atlas(request, file_name):
+    if file_name not in _ATLAS_FILES or not request.user.is_authenticated:
+        raise Http404
+    release = _release()
+    if not release:
+        raise Http404
+    try:
+        return _file(release[0], f"atlas/{file_name}", _ATLAS_TYPES[Path(file_name).suffix], "private, no-store")
+    except (OSError, RuntimeError):
+        raise Http404 from None

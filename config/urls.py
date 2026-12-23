@@ -9,6 +9,7 @@ urlpatterns = [
     path("api/v1/", include("apps.api.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/v1/schema/swagger/", SpectacularSwaggerView.as_view(url_name="schema")),
+    path("atlas/<path:file_name>", web.research_atlas),
     path("assets/<str:file_name>", web.public_asset, {"prefix": "assets/"}),
     path("templates/<path:file_name>", web.public_asset, {"prefix": "templates/"}),
     path("cesium/<path:file_name>", web.public_asset, {"prefix": "cesium/"}),
