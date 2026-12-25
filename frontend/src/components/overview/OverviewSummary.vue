@@ -14,6 +14,8 @@ const panel = useAnalysisQuery((signal) => catalog.head
 const runs = useAnalysisQuery((signal) => catalog.head
   ? analysisApi.list({ status: 'succeeded', snapshot_id: catalog.head.snapshot_id }, signal) : null)
 const conflicts = useAnalysisQuery((signal) => catalog.head ? libraryApi.conflicts(1, signal) : null)
+const published = computed(() => (runs.data.value?.results ?? []).filter(run =>
+  run.status === 'succeeded' && run.snapshot_id === catalog.head?.snapshot_id))
 const queries = [panel, runs, conflicts]
 const number = new Intl.NumberFormat('zh-CN')
 const coverage = computed(() => panel.data.value?.snapshot_id === catalog.head?.snapshot_id
@@ -94,6 +96,7 @@ async function refresh() {
 </script>
 
 <template>
+  <slot :published="published" :pending="runs.loading.value" :failed="runs.problem.value" />
   <section aria-labelledby="overview-basis" class="overview-basis">
     <div class="basis-header">
       <h2 id="overview-basis">活动资料</h2>

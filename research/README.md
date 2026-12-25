@@ -4,10 +4,7 @@
 
 ## 打开交付包
 
-在解压后的系统目录，用 Python 3.12 的虚拟环境运行以下命令。首次为 research 设置个人密码，之后打开 http://127.0.0.1:8000/ 。仅供本机演示。
-
-    python -m pip install -r requirements.txt
-    python run_private.py
+请将交付包解压至新目录，保留完整的 `state/`。安装 Python 3.12 后，在系统目录双击 `start.bat` 或运行 `python start.py`。首次联网安装依赖，为 `research` 设置本地密码，登录 http://127.0.0.1:8000/ 。在「当前资料库」查看已发布运行和对应证据。原件与数据库仅随私有交付包提供。使用 GitHub 源码新建的库为空，可直接访问「重庆实证图集」浏览固定成果。
 
 ## 从头复算
 

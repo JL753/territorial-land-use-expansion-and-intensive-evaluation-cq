@@ -13,3 +13,6 @@ media/
 /state/
 /research/data/*
 !/research/data/yearbook.json
+
+/.land-runtime/
+/private/

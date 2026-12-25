@@ -2,12 +2,12 @@ import { computed, readonly, ref } from 'vue'
 import { defineStore } from 'pinia'
 
 export const themes = [
-  { id: 'mountain-mist', label: '山城雾蓝', dark: false },
-  { id: 'forest', label: '森林绿', dark: false },
+  { id: 'mountain-mist', label: '实证研究室', dark: false },
+  { id: 'forest', label: '山水图志', dark: false },
   { id: 'sakura', label: '樱语粉', dark: false },
   { id: 'midnight', label: '深夜琥珀', dark: true },
   { id: 'nebula', label: '星云紫', dark: true },
-  { id: 'cyber', label: '霓虹青', dark: true },
+  { id: 'cyber', label: '星夜指挥台', dark: true },
 ] as const
 export type ThemeId = (typeof themes)[number]['id']
 const storageKey = 'land-observatory-theme-v1'

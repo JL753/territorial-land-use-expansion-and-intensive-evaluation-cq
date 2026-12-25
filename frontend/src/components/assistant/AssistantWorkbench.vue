@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunFocus from '../atlas/RunFocus.vue'
 import { ref } from 'vue'
 import { useAssistantScope } from './useAssistantScope'
 import { useAssistantThreads } from './useAssistantThreads'
@@ -44,6 +45,8 @@ const { data: status, loading: checkingStatus, problem: statusProblem } = servic
       <p class="assistant-warning" role="status">{{ statusProblem || status?.reason }}</p>
       <div class="assistant-controls"><RouterLink to="/data">数据中心</RouterLink><RouterLink to="/analysis">分析实验室</RouterLink></div>
     </div>
+    <RunFocus v-if="pinnedRun" :run="pinnedRun" assistant />
+    <p v-else class="assistant-muted">选定已发布运行即可使用渝见区县排序，无需模型。 <RouterLink to="/?source=archive&page=27">打开重庆实证归档问答</RouterLink></p>
     <AuditPanel v-if="showAudit" />
     <div class="assistant-grid">
       <ThreadSidebar v-model:title="title" v-model:page="threadPage" :selected="selected" :threads="threads.data.value"

@@ -30,7 +30,7 @@ async function regions(run: Run, level: 'province' | 'city', signal: AbortSignal
   }, signal)
 }
 
-async function counties(run: Run, filters: MapFilters, signal: AbortSignal): Promise<MapPage[]> {
+export async function counties(run: Run, filters: MapFilters, signal: AbortSignal): Promise<MapPage[]> {
   return collectPages(async (page) => {
     const result = await analysisApi.map(run.run_id, { ...filters, page }, signal)
     if (result.run_id !== run.run_id || result.snapshot_id !== run.snapshot_id || result.boundary_edition_id !== run.boundary_edition_id

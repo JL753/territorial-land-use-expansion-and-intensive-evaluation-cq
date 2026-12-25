@@ -84,3 +84,25 @@
 .workspace-ai-entry:hover { background: var(--surface-selected); }
 .workspace-content { padding-bottom: 4.5rem; }
 @media (max-width: 44rem) { .workspace-ai-entry { padding: .65rem; } .workspace-ai-entry span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+/* Chongqing atlas shared palette, including real data and analysis tools. */
+:root[data-theme='cyber'] {
+  --surface-page:#080d20; --surface-card:#101932; --surface-field:#101c38;
+  --line:#304164; --text-body:#e1ebff; --text-heading:#f7fbff; --text-muted:#b7c8e6;
+  --brand-500:#72f0de; --text-brand:#89f7e5; --text-on-brand:#082638;
+  --sidebar-ink:#ecf8ff; --sidebar-muted:#bdcceb; --sidebar-highlight:#71f7e6;
+}
+:root[data-theme='cyber'] .workspace-sidebar{background:linear-gradient(175deg,#0c1330,#101736 60%,#152441)}
+:root[data-theme='cyber'] .workspace-toolbar{background:#0a132bea}
+:root[data-theme='cyber'] .workspace-main:before{background:radial-gradient(ellipse at 8% 40%,#06527155,transparent 58%),radial-gradient(ellipse at 88% 4%,#49299866,transparent 48%)}
+:root[data-theme='forest'] .workspace-sidebar{background:linear-gradient(158deg,#063732,#0f3f39 62%,#0b4a44)}
+:root[data-theme='mountain-mist'] .workspace-sidebar{background:#172855}
+.workspace-sidebar{isolation:isolate}
+.workspace-sidebar:after{content:'';position:absolute;inset:auto 0 0;pointer-events:none;z-index:-1;height:34%;opacity:.29;background:url(/atlas/contours.svg) center / cover;mask-image:linear-gradient(transparent,#000)}
+.workspace-nav{gap:.45rem}
+.workspace-nav a[aria-current='page']{border-radius:.75rem;background:linear-gradient(110deg,#206269,#273a60);color:white;box-shadow:inset 3px 0 #78ffdd,0 4px 20px #02092420}
+.workspace-nav a{font-size:.925rem;padding-block:.8rem}
+.workspace-content>*{min-width:0}
+@media (min-width:75.01rem) and (min-height:45rem){
+  .workspace-ai-entry{bottom:5.75rem;left:1.5rem;right:auto}
+}

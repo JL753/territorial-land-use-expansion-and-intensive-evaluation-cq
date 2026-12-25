@@ -1,9 +1,9 @@
 let dem=new Image(),heightData,geoView,zoom=1,dx=0,dy=0,tilt=true,labels=true,angle=0;
-dem.onload=()=>{let c=document.createElement('canvas');c.width=590;c.height=486;let g=c.getContext('2d');g.drawImage(dem,0,0);heightData=g.getImageData(0,0,590,486).data;if(typeof render==='function'&&document.querySelector('.stage'))mountMap()};dem.src='elevation.png'
+dem.onload=()=>{let c=document.createElement('canvas');c.width=590;c.height=486;let g=c.getContext('2d');g.drawImage(dem,0,0);heightData=g.getImageData(0,0,590,486).data;if(typeof render==='function'&&$('.stage'))mountMap()};dem.src='/atlas/elevation.png'
 const lookup=(x,y)=>heightData?.[(Math.min(485,Math.max(0,Math.floor(y)))*590+Math.min(589,Math.max(0,Math.floor(x))))*4]||0;
 function mountMap(){
  geoView?.dispose()
- const el=document.querySelector('.terrain'),label=document.querySelector('.labels')
+ const el=$('.terrain'),label=$('.labels')
  if(!el)return
  let canvas=document.createElement('canvas'),mask=document.createElement('canvas'),ctx=canvas.getContext('2d'),mg=mask.getContext('2d',{willReadFrequently:true}),paths=[];
  canvas.width=1770;canvas.height=1458;mask.width=590;mask.height=486;ctx.scale(3,3)
@@ -36,7 +36,7 @@ function mountMap(){
  else{flat.width=w*2;flat.height=h*2;flat.style.width=w+'px';flat.style.height=h+'px';let c=flat.getContext('2d');c.setTransform(2*s,0,0,2*s*1.14,ox*2,oy*2);c.drawImage(canvas,-295,-243,590,486);if(wipe){c.setTransform(2,0,0,2,0,0);let line=w*split/100;c.save();c.beginPath();c.rect(0,0,line,h);c.clip();c.clearRect(0,0,line,h);c.setTransform(2*s,0,0,2*s*1.14,ox*2,oy*2);c.drawImage(other,-295,-243,590,486);c.restore();c.fillStyle='#fff';c.fillRect(line-2,0,4,h);c.fillStyle='#117576';c.fillRect(line-1,0,2,h)}}
  let boxes=[];label.innerHTML=''
  for(let d of [district(),...D.filter(d=>d.c!==code).sort((a,b)=>+!![0,8,13,26,32,17,1,34,37].includes(D.indexOf(b)) - +!![0,8,13,26,32,17,1,34,37].includes(D.indexOf(a)))]){
- let selected=d.c===code;if(!labels&&!selected)continue
+ let selected=d.c===code||(fn===20&&pairedCode===d.c);if(!labels&&!selected)continue
  let [x,y]=project(...d.p),off=selected?y-28:y
  if(!selected&&(x<35||x>w-35||y<58||y>h-30||boxes.some(([a,b])=>Math.abs(x-a)<(compact?64:77)&&Math.abs(off-b)<(compact?32:36))))continue
  let dark=!wipe&&pal().indexOf(colour(value(d)))>=(theme===2?4:4)&&metric!==1;
@@ -57,6 +57,8 @@ function mountMap(){
  ctx.putImageData(img,0,0)
  }
  ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,0.85)';ctx.lineWidth=1.05;paths.forEach(p=>ctx.stroke(p))
+ const otherIndex=D.findIndex(d=>d.c===pairedCode)
+ if(fn===20&&otherIndex>=0){ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke(paths[otherIndex]);ctx.strokeStyle='#fa60ba';ctx.lineWidth=2.4;ctx.stroke(paths[otherIndex])}
  let p=paths[D.indexOf(district())];ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.stroke(p);ctx.strokeStyle='#ff933e';ctx.lineWidth=2.4;ctx.stroke(p)
  if(wipe){let g=other.getContext('2d');g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,590,486);paths.forEach((p,i)=>{g.fillStyle=colour(value(D[i],ref));g.fill(p,'evenodd');g.strokeStyle=i===D.indexOf(district())?'#ff953a':'white';g.lineWidth=i===D.indexOf(district())?2.5:1;g.stroke(p)})}
  if(tex)tex.needsUpdate=true;draw()

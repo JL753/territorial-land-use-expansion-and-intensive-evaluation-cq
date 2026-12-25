@@ -94,3 +94,14 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--focus-ring)
 .message { color: var(--warning); line-height: 1.5; margin: .3rem 0; font-size: .88rem; }
 @media (max-width: 730px) { .access { grid-template-columns: 1fr; gap: .7rem; min-height: 0; } .survey { padding-block: .6rem; } .lead { margin-bottom: 1.4rem; } }
 </style>
+
+<style scoped>
+.access{position:relative;isolation:isolate}
+.access:before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 75% 15%,#6459dc39,transparent 53%),radial-gradient(ellipse at 15% 74%,#00d6c02e,transparent 48%)}
+.survey{padding:clamp(1.2rem,3vw,2.9rem);border-radius:24px;overflow:hidden;background:linear-gradient(134deg,#0b1838,#075451);color:white;box-shadow:0 14px 60px #03274826}
+.survey h1{color:#fff}.survey h1 em,.survey .eyebrow,.survey .research-path span{color:#a3fce8}
+.survey .lead,.survey li,.survey .research-path{color:#f5ffff}
+.survey-grid{opacity:.5;mask-image:none;inset:35% -10% -40%;background-image:linear-gradient(#65efea4a 1px,transparent 1px),linear-gradient(90deg,#93ebf24a 1px,transparent 1px)}
+.survey-grid i{border-color:#78ffeab0}
+@media(max-width:730px){.access{padding:1.2rem}.research-path{display:none}.survey .lead{margin:.8rem 0}.survey h1{font-size:2rem}}
+</style>

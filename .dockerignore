@@ -15,6 +15,10 @@
 !frontend/shell.build.ts
 !frontend/public/
 !frontend/public/favicon.svg
+!frontend/public/atlas/
+!frontend/public/atlas/**
+!frontend/public/templates/
+!frontend/public/templates/**
 !frontend/src/
 !frontend/src/**
 

@@ -33,16 +33,16 @@ function startOverviewChart(){
  chartObserver.observe(el)
 }
 function overviewHero(){
- return `<section class="panorama"><div class="particles" aria-hidden="true"></div><div class="heroBody"><div class="geoBrand">${ic('orbit',18)} CHONGQING　/　LAND ATLAS</div><h1>山城地研<span>重庆市建设用地扩张与集约利用评价</span></h1>
+ return `<section class="panorama"><div class="particles" aria-hidden="true"></div><div class="heroBody"><div class="geoBrand">${ic('orbit',18)} CHONGQING　/　LAND ATLAS</div><h2 class="heroName">山城地研<span>重庆市建设用地扩张与集约利用评价</span></h2>
  <div class="heroFacts">2017 — 2023　·　38 个区县　·　资料快照 #3</div><div class="tools">${btn('探索三维地图','tilt=true;openF(20)','boxes','btn portal')}${jump(27,'问问渝见 AI','sparkles','btn askPortal')}</div></div>
  <button class="byline" onclick="credits()">${ic('info',14)} ${theme===1?'千厮门夜景 · Maple Doctor':'渝中半岛 · 夏枫水月'}</button></section>`
 }
 function credits(){
  const oss=[['ECharts 6.1.0','apache/echarts','echarts','Apache-2.0'],['Fuse.js 7.1.0','krisk/Fuse','fuse','Apache-2.0'],['Bayes 0.0.7','ttezel/bayes','bayes','MIT']]
  popup('影像与开源组件',`<div class="credits"><h3>重庆城市摄影</h3><p><a href="https://commons.wikimedia.org/wiki/File:Chongqing_Skyline_At_Night.png" target="_blank" rel="noopener">Chongqing Skyline At Night</a> · Maple Doctor</p><p><a href="https://commons.wikimedia.org/wiki/File:重庆市渝中区半岛.jpg" target="_blank" rel="noopener">重庆市渝中区半岛</a> · 夏枫水月</p><p>来源为 Wikimedia Commons。网页使用缩放、局部取景和渐变遮罩，两张照片及其适配图均沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>。城市照片仅作界面背景。</p>
- <h3>新增组件</h3>${oss.map(([label,repo,file,lic])=>'<p><a target="_blank" rel="noopener" href="https://github.com/'+repo+'">'+label+'</a>　<a href="vendor/'+file+'-LICENSE.txt" target="_blank">'+lic+'</a></p>').join('')}
- <p><a href="vendor/echarts-NOTICE.txt" target="_blank">ECharts NOTICE</a> · Bayes 使用浏览器模块封装。对话布局参考 <a href="https://github.com/assistant-ui/assistant-ui" target="_blank" rel="noopener">assistant-ui</a>，问题解析和数据查询为本项目实现。</p>
- <h3>地图与文件</h3><p><a href="three-license.txt" target="_blank">Three.js</a> · <a href="icons-license.txt" target="_blank">Lucide 图标</a> · <a href="zip-license.txt" target="_blank">zip.js</a></p></div>`)
+ <h3>新增组件</h3>${oss.map(([label,repo,file,lic])=>'<p><a target="_blank" rel="noopener" href="https://github.com/'+repo+'">'+label+'</a>　<a href="/atlas/vendor/'+file+'-LICENSE.txt" target="_blank">'+lic+'</a></p>').join('')}
+ <p><a href="/atlas/vendor/echarts-NOTICE.txt" target="_blank">ECharts NOTICE</a> · Bayes 使用浏览器模块封装。对话布局参考 <a href="https://github.com/assistant-ui/assistant-ui" target="_blank" rel="noopener">assistant-ui</a>，问题解析和数据查询为本项目实现。</p>
+ <h3>地图与文件</h3><p><a href="/atlas/three-license.txt" target="_blank">Three.js</a> · <a href="/atlas/icons-license.txt" target="_blank">Lucide 图标</a> · <a href="/atlas/zip-license.txt" target="_blank">zip.js</a></p></div>`)
 }
 function chatRoom(){
  return `<section class="qaGrid">${qaBox()}<div class="qaContext"><section class="contextCard panel"><div class="cityMini"><button class="byline" onclick="credits()">${ic('info',14)} 图片来源</button></div><div class="contextBody"><h3>${ic('map-pin',17)} 当前研究范围</h3>${dSel()}${info('年份',year)}${info(metrics[metric],fmt(value(district()),prec())+' '+unit())}${info('数据版本','快照 3 · #'+activeRun())}${actions(btn('证据追溯','trace()','network'),jump(20,'地图','map'))}</div></section>

@@ -19,7 +19,7 @@ function classifyQuestion(q){
  if(/来源|口径|产品|区别|分类差|可靠|可信|遥感|差异原因/.test(q))return 'source'
  if(/等权|熵权|集约|权重|topsis|得分|评分|评价/i.test(q))return 'score'
  if(/转入|转出|增加|变化|净增|增长|减少|扩张|涨跌|净减/.test(q))return 'shift'
- if(/排名|排行|最大|最多|前[一二三四五六七八九十\d]|第一|最高|最少|最低|最小/.test(q))return 'rank'
+ if(/倒数|后[一二三四五六七八九十\d]|排名|排行|最大|最多|前[一二三四五六七八九十\d]|第一|最高|最少|最低|最小/.test(q))return 'rank'
  if(/面积|建成|多少|平方公里|规模/.test(q))return 'area'
  if(!/全市|用地|城区|区县|覆盖|大小|得分|建设|增长|变化|利用|差别|领先|对比|比较/.test(q))return ''
  return model.categorize(q)
@@ -82,7 +82,11 @@ function queryArchive(raw,priorQA){
  }
  const rows=D.slice().sort((a,b)=>b.a[y-2017][0]-a.a[y-2017][0])
  if(kind==='rank'&&!found.length&&!/本区|当前/.test(q)){
-  const low=/最少|最小|最低/.test(q),m=q.match(/前([一二三四五六七八九十]|\d+)/),n=m?Number(m[1])||' 一二三四五六七八九十'.indexOf(m[1]):5
+  const low=/倒数|后[一二三四五六七八九十\d]|最少|最小|最低/.test(q)
+  if(low&&/前[一二三四五六七八九十\d]|最大|最高|最多/.test(q))return fail('请确认需要面积最小还是最大的区县。')
+  const m=q.match(/(?:倒数|前|后|最大|最多|最小|最少|最低|最高)(?:的)?(\d+|[一二三四五六七八九十两]+)/)
+  const n=!m?5:m[1]==='两'?2:/^\d+$/.test(m[1])?Number(m[1]):' 一二三四五六七八九十'.indexOf(m[1])
+  if(n<1||n>rows.length)return fail('请输入 1 至 38 之间的区县数，多位数请使用阿拉伯数字。')
   let list=(low?rows.reverse():rows).slice(0,Math.min(38,Math.max(1,n)))
   a.result=y+' 年 IO 建成类面积'+(low?'由小到大':'由大到小')+'\n'+list.map((d,i)=>(i+1)+'. '+d.n+'　'+fmt(d.a[y-2017][0])+' km²').join('\n')
   a.map[2]=list[0].c;a.d=list[0];return a
@@ -115,7 +119,7 @@ function sendQA(v){
  composeText='';showQA()
 }
 function clearQA(){historyQA=[];composeText='';showQA()}
-function fromAnswer(i){let [m,y,c,w]=historyQA[i].map;weight=w;goMap(m,y,c)}
+function fromAnswer(i){let answer=historyQA[i],[m,y,c,w]=answer.map;weight=w;goMap(m,y,c,answer.pair?.find(d=>d.c!==c)?.c??null)}
 function toDraft(i){let a=historyQA[i],k=a.refs[0];run=k;openF(28);let el=$('#draft');el.value+='\n\n'+a.result+'\n依据　'+a.refs.map(n=>'运行 #'+n).join('、');edits[k]=el.value;el.scrollTop=el.scrollHeight}
 async function copyQA(i,el){
  let a=historyQA[i],text=a.result+'\n'+a.refs.map(n=>'运行 #'+n).join('、')

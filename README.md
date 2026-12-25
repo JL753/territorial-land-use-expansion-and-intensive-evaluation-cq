@@ -5,17 +5,20 @@
 
 全国县级是架构支持范围，不代表已拥有或验证全国数据；重庆市真实数据也必须先完成导入和核验，目录才会显示可用。CLCD 类别 8 是不透水面研究代理，不等于法定建设用地。DEM 只用于三维地形背景展示，不参与建设用地面积或评价计算。
 
-## 山城地研 · 星夜指挥台
+## 山城地研 · 本机快速启动
 
-登录后打开「研究总览」，点击「星夜指挥台 · 2017–2023 研究快照」在新标签页查看。可以切换三套主题、在三维地图中按年份查看重庆 38 个区县，或在「渝见 AI」里输入「对比万州区和江津区 2023 年面积」，再追问「那 2022 年呢？」。
+1. 从主分支获取完整源码，安装 Python 3.12 和 Node.js 22.12+。Windows 双击根目录的 `start.bat`，其他系统在根目录运行 `python3.12 start.py`。首次安装依赖需要联网。带实证库的私有交付包已预构建前端，未改动源码时可跳过 Node.js。
+2. 终端会提示为本地账户 `research` 设置密码，输入两次，输入时不显示字符。已有账户继续用原密码。程序会在本机启动 Django 和后台任务进程，自动打开 [研究总览](http://127.0.0.1:8000/)。保持窗口开启，按 Ctrl+C 停止。
+3. 登录后可切换「山水图志」「星夜指挥台」「实证研究室」。同一个工作区提供以下两种数据来源。
 
-[前端源码与静态资料](frontend/public/atlas/)对应固定的研究快照与 13 次归档运行。渝见使用浏览器本地意图识别和数据查询，未接入大语言模型。导入、复算和持久化请在原工作区操作，快照不会自动跟随数据库更新。遥感建成类面积不能代替法定建设用地面积。
+| 入口 | 可以做什么 |
+| --- | --- |
+| 当前资料库 | 选择已发布运行、指标、年份和区县，查看地图、直查排名、复算和导出报告。GitHub 源码首次运行时为空，先去数据接入中心导入并发布。私有实证包带配套资料，可直接查看 13 次运行。 |
+| [重庆实证图集](http://127.0.0.1:8000/?source=archive) | 查看 2017–2023 年 38 区县固定研究成果，切换三维地图、双期卷帘和两源对照。试问“2023 年重庆市建成类面积倒数三位是哪些区县”。归档问答使用本地规则查询，数据不会随本机复算改变。 |
 
-仅预览快照时，可在仓库根目录运行以下命令，打开 `http://127.0.0.1:8080/`。该模式和 Vite 开发服务器直接提供静态文件，仅用于本机演示。正式部署请使用下文的 Django 同源模式，登录后访问 `/atlas/index.html`。请勿将私有数据、凭据或用户导入内容放入静态文件夹。
+旧图集链接的 `style`、`page`、`county` 等参数仍可使用。上传、分析、助手和报告使用工作区路由。景观格局、驱动因素和预测专题目前仅说明方法与所需资料。图集资源不再单独启动，升级后请关闭旧服务并从仓库根目录重新启动。旧客户端、历史下载文件和早期设计稿见 [合并前归档](https://github.com/JL753/territorial-land-use-expansion-and-intensive-evaluation-cq/tree/archive/pre-fusion-1239d62)。
 
-```bash
-python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public/atlas
-```
+**保留已有数据**　换版本前先停服务，再整体备份数据库和对应原件目录。启动器优先读取成对指定的 `LAND_DB_PATH` 与 `LAND_LIBRARY_ROOT`，否则按 `state/db.sqlite3`、`private/db.sqlite3`、根目录 `db.sqlite3` 顺序识别，首次使用创建 `state/`。请将带库交付包解压到新目录，避免覆盖旧资料。请勿把私有数据和凭据提交至 Git 或放入静态资源目录。
 
 背景摄影来自 Wikimedia Commons 的 [Maple Doctor](https://commons.wikimedia.org/wiki/File:Chongqing_Skyline_At_Night.png) 和 [夏枫水月](https://commons.wikimedia.org/wiki/File:重庆市渝中区半岛.jpg)，网页显示时有缩放、裁切和渐变遮罩，照片及其适配图沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。点击首页摄影署名可查看组件来源及许可。
 
@@ -26,11 +29,11 @@ python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public/atlas
 - **数据分析室 `/analysis`**：扩张、集约利用、扩张与集约关联三种模板；固定输入与参数；历史运行与复算；CSV / GeoJSON / 报告导出；ECharts 图表与地图联动。
 - **AI 工作台 `/assistant`**：本地模型优先，云端默认关闭；持久事件流可续读；回答附来源并可上墙；敏感动作（切换/回滚、采用候选、暂存导入）须一次一批准，发布前复核修订与登录会话。
 - **报告中心 `/reports`**：已发布运行档案、固定快照/边界/方法来源、筛选/分页/展开状态可分享为 URL，按已登记产物导出。
-- **登录**：本地账号、服务端会话、CSRF；无公开注册。`legacy/` 为旧重庆系统只读归档。
+- **登录**：本地账号、服务端会话、CSRF；无公开注册。
 
 ## 首次使用
 
-初始资料库为空，不会把旧版归档或合成验收数据冒充真实研究数据。首页与数据中心在初始空快照时都会显示首次入库引导，可下载空白统计面板模板，并从数据源目录打开你提供的五个数据平台入口。先核验真实边界、栅格和统计表，再按原件声明、质检、冲突核对与快照发布流程入库。
+从源码新建的资料库为空。首页与数据中心在初始空快照时都会显示首次入库引导，可下载空白统计面板模板，并从数据源目录打开你提供的五个数据平台入口。先核验真实边界、栅格和统计表，再按原件声明、质检、冲突核对与快照发布流程入库。
 
 - 操作流程：[`docs/operation-manual.md`](docs/operation-manual.md)
 - 字段、单位与数据口径：[`docs/data-dictionary.md`](docs/data-dictionary.md)
@@ -38,7 +41,7 @@ python -m http.server 8080 --bind 127.0.0.1 --directory frontend/public/atlas
 - 私有部署、备份与恢复：[`docs/deployment-and-recovery.md`](docs/deployment-and-recovery.md)
 - 自动化验证记录：[`docs/validation-report.md`](docs/validation-report.md)
 
-## 运行
+## 手动开发模式（可选）
 
 需 Python 3.12+、Node.js 22.12+。Windows Git Bash 中把 `npm` 写成 `npm.cmd`。
 
@@ -47,7 +50,8 @@ python -m venv .venv && source .venv/Scripts/activate   # Linux: source .venv/bi
 python -m pip install -r requirements.txt
 (cd frontend && npm ci)
 
-# 选择私有的状态目录（不要放进仓库）
+# 仅用于独立的开发库，切勿提交数据库和原件
+mkdir -p private/library
 export LAND_DB_PATH="$PWD/private/db.sqlite3"
 export LAND_LIBRARY_ROOT="$PWD/private/library"
 python manage.py migrate --noinput
