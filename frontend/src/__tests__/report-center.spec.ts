@@ -28,12 +28,14 @@ const charts: Charts = {
 
 const comparisonRunA: Run = {
   ...run,
+  region_codes: ['500101', '500102', '500103'],
   parameters: { product: 'IO', legend_digest: 'legend-1', built_class: 1, stock_only: false, minimum_coverage: 0.95 },
 }
 const comparisonRunB: Run = {
   ...comparisonRunA,
   run_id: 43,
   title: '扩张方案 B',
+  region_codes: ['500101', '500102', '500103'],
 }
 function stubComparisonReports() {
   const calls: URL[] = []
@@ -154,7 +156,8 @@ it('selects two published runs, persists the A/B comparison in the URL and align
     expect(router.currentRoute.value.query.compare_b).toBe('43')
     const comparison = app.get('[aria-label="运行对比"]')
     await vi.waitFor(() => expect(comparison.get('table').text()).toContain('0.5'))
-    expect(comparison.text()).toContain('共同有效区县 2 / 2')
+    expect(comparison.text()).toContain('共同有效区县 2 / 3')
+    expect(comparison.text()).toContain('500103')
     expect(calls.some((url) => url.pathname.endsWith('/42/rows') && url.searchParams.get('metric') === 'target_area_km2')).toBe(true)
     expect(calls.some((url) => url.pathname.endsWith('/43/rows') && url.searchParams.get('year') === '2020')).toBe(true)
     await router.push('/reports')
