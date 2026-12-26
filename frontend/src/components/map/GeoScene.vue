@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { analysisApi, type ResultRow } from '../../api/analysis'
 import { catalogPage, libraryApi, type TerrainGrid } from '../../api/library'
 import { useCatalogHeadStore } from '../../stores/catalogHead'
@@ -19,6 +20,8 @@ import { useAtlasLayers } from './useAtlasLayers'
 import '../analysis/research.css'
 
 const props = defineProps<{ overview?: boolean }>()
+const route = useRoute()
+const router = useRouter()
 const catalog = useCatalogHeadStore()
 const historyPage = ref(1)
 const { data: history, loading: findingRuns, problem: historyProblem, reload } = useAnalysisQuery((signal) => analysisApi.list({ page: historyPage.value, status: 'succeeded' }, signal))
@@ -28,7 +31,7 @@ const { selection, run, result, loading, problem, linkProblem, pick, openRun, re
 const metric = computed(() => result.value?.metrics.find((item) => item.key === selection.metric))
 const years = computed(() => result.value ? metricYears(result.value, metric.value) : [])
 const webgl = hasWebGL2()
-const mode = ref<MapMode>(webgl ? '3d' : 'table')
+const mode = ref<MapMode>('2d')
 const modeLabels: Record<MapMode, string> = { '3d': '3D 地球', '2d': '2D 地图', table: '结果表' }
 const mapFailure = ref(''), reset = ref(0)
 const requestedMap = computed(() => mode.value !== 'table' && !linkProblem.value && !problem.value)
@@ -37,6 +40,16 @@ const { province, city, area, provinces, cities, layer, names, loading: layerLoa
 const thematic = ref(true)
 const showCharts = ref(false)
 const terrainEnabled = ref(false)
+watch(() => route.query.view, (value) => {
+  const requested: MapMode = value === '3d' ? '3d' : value === 'table' ? 'table' : '2d'
+  const next: MapMode = requested === '3d' && !webgl ? '2d' : requested
+  mode.value = next
+  if (next !== '3d') terrainEnabled.value = false
+  if (requested !== next) {
+    mapFailure.value = '当前环境无法使用 WebGL 2，已回退到二维地图。'
+    void router.replace({ query: { ...route.query, view: next }, hash: route.hash })
+  }
+}, { immediate: true })
 const mapSnapshot = computed(() => result.value?.snapshot_id ?? null)
 const { data: terrainCatalog, loading: terrainCatalogLoading, problem: terrainCatalogProblem, reload: reloadTerrainCatalog }
   = useAnalysisQuery((signal) => mapSnapshot.value ? catalogPage('terrain', { snapshot_id: mapSnapshot.value }, signal) : null)
@@ -96,16 +109,23 @@ function pickFeature(code: string) {
   if (hit?.level === 'province') selectProvince(code)
   if (hit?.level === 'county') pick({ regionCode: code })
 }
-function chooseMode(next: MapMode) { mapFailure.value = ''; if (next !== '3d') terrainEnabled.value = false; mode.value = next }
+function chooseMode(next: MapMode) {
+  if (next === '3d' && !webgl) return
+  mapFailure.value = ''
+  if (next !== '3d') terrainEnabled.value = false
+  mode.value = next
+  if (route.query.view !== next) void router.replace({ query: { ...route.query, view: next }, hash: route.hash })
+}
 function rendererFailed() {
   mapFailure.value = `${modeLabels[mode.value]}未能渲染，已切换到同一运行的结果表。可重试或选择其他视图。`
   mode.value = 'table'
+  if (route.query.view !== 'table') void router.replace({ query: { ...route.query, view: 'table' }, hash: route.hash })
 }
 </script>
 
 <template>
   <section class="geo-scene research-ui" aria-label="空间成果">
-    <PageHeading v-if="!overview" kicker="SPATIAL ATLAS / 01" title="三维空间" description="在同一固定运行下切换地球、地图和结果表。" />
+    <PageHeading v-if="!overview" kicker="SPATIAL ATLAS / 01" title="空间探索" description="默认以二维专题地图阅读区县格局，可切换三维地形与同源结果表。" />
     <header class="scene-title">
       <h2>{{ overview ? '最近空间成果' : '专题地图' }}</h2>
       <p v-if="result" class="research-ident">运行 #{{ result.run_id }} · 快照 #{{ result.snapshot_id }} · 边界 #{{ result.boundary_edition_id }} · {{ result.method_version }}</p>
@@ -138,7 +158,7 @@ function rendererFailed() {
         <div class="scene-toolbar">
           <div class="research-actions" role="group" aria-label="地图视图模式">
             <button v-for="(label, value) in modeLabels" :key="value" type="button" :data-map-mode="value" :aria-pressed="mode === value"
-              :disabled="!webgl && value !== 'table'" @click="chooseMode(value)">{{ label }}</button>
+              :disabled="value === '3d' && !webgl" @click="chooseMode(value)">{{ label }}</button>
           </div>
           <div class="research-actions">
             <MapLayerDrawer v-if="result" v-model="thematic" v-model:terrain="terrainEnabled" :run="result" :visual="requestedMap" :county-layer="countyLayer"
@@ -159,7 +179,7 @@ function rendererFailed() {
           </div>
         </div>
         <p v-if="mapFailure" class="research-warning scene-message" role="alert">{{ mapFailure }}</p>
-        <p v-else-if="!webgl" class="scene-message" role="status">当前环境无法使用 WebGL 2，正在使用同一运行的结果表。</p>
+        <p v-else-if="!webgl && mode !== 'table'" class="scene-message" role="status">当前环境无法使用 WebGL 2，三维地球不可用；二维地图仍可使用。</p>
         <p v-if="linkProblem || problem" class="research-warning scene-message" role="alert">{{ linkProblem || problem }} <button v-if="problem" type="button" @click="refresh">重试</button></p>
         <p v-else-if="loading || findingRuns && !result" class="scene-message" role="status">正在读取运行…</p>
         <p v-else-if="run && !result" class="scene-message">该运行尚未发布结果。请在数据分析室查看进度。</p>

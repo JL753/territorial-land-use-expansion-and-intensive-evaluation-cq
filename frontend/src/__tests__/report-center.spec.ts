@@ -25,6 +25,41 @@ const charts: Charts = {
   ranking: [], transitions: [], scatter: [], sensitivity: null, association: null, groups: [],
 }
 
+
+const comparisonRunA: Run = {
+  ...run,
+  region_codes: ['500101', '500102', '500103'],
+  parameters: { product: 'IO', legend_digest: 'legend-1', built_class: 1, stock_only: false, minimum_coverage: 0.95 },
+}
+const comparisonRunB: Run = {
+  ...comparisonRunA,
+  run_id: 43,
+  title: '扩张方案 B',
+  region_codes: ['500101', '500102', '500103'],
+}
+function stubComparisonReports() {
+  const calls: URL[] = []
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    const url = new URL(request.url)
+    calls.push(url)
+    if (url.pathname === '/api/v1/auth/session') return Response.json({ authenticated: true, username: '研究员', csrf_token: 'fixture' })
+    if (url.pathname === '/api/v1/library/current') return Response.json({ snapshot_id: 99, revision: 6 })
+    if (url.pathname === '/api/v1/analysis/runs') return Response.json({ count: 2, next: null, results: [comparisonRunA, comparisonRunB] })
+    if (url.pathname === '/api/v1/analysis/runs/42') return Response.json(comparisonRunA)
+    if (url.pathname === '/api/v1/analysis/runs/43') return Response.json(comparisonRunB)
+    if (url.pathname === '/api/v1/analysis/runs/42/rows') return Response.json({ count: 2, next: null, results: [
+      { region_code: '500101', year: 2020, start_year: 2015, metric: 'target_area_km2', value: 1.5, unit: 'km²', evidence_key: 'a'.repeat(64) },
+      { region_code: '500102', year: 2020, start_year: 2015, metric: 'target_area_km2', value: 2, unit: 'km²', evidence_key: 'b'.repeat(64) },
+    ] })
+    if (url.pathname === '/api/v1/analysis/runs/43/rows') return Response.json({ count: 2, next: null, results: [
+      { region_code: '500101', year: 2020, start_year: 2015, metric: 'target_area_km2', value: 2, unit: 'km²', evidence_key: 'c'.repeat(64) },
+      { region_code: '500102', year: 2020, start_year: 2015, metric: 'target_area_km2', value: 2.5, unit: 'km²', evidence_key: 'd'.repeat(64) },
+    ] })
+    throw new Error(`Unexpected request: ${url.pathname}`)
+  }))
+  return calls
+}
+
 function stubReports(readCharts: (url: URL) => Charts = () => charts) {
   const calls: URL[] = []
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
@@ -101,6 +136,35 @@ it('lists and previews only fixed, published reports and preserves the registere
     await app.get('form[aria-label="报告筛选"]').findAll('button').find((button) => button.text().includes('清除条件'))!.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({})
+  } finally { app.unmount(); disposePinia(pinia) }
+})
+
+
+it('selects two published runs, persists the A/B comparison in the URL and aligns values by county code', async () => {
+  const calls = stubComparisonReports()
+  const pinia = createPinia()
+  const router = createAppRouter(createMemoryHistory())
+  const app = mount(App, { global: { plugins: [pinia, router] } })
+  try {
+    await router.push('/reports')
+    await flushPromises()
+    await app.get('[data-report-run="42"] button[data-action="compare-a"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.compare_a).toBe('42')
+    await app.get('[data-report-run="43"] button[data-action="compare-b"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.compare_b).toBe('43')
+    const comparison = app.get('[aria-label="运行对比"]')
+    await vi.waitFor(() => expect(comparison.get('table').text()).toContain('0.5'))
+    expect(comparison.text()).toContain('共同有效区县 2 / 3')
+    expect(comparison.text()).toContain('500103')
+    expect(calls.some((url) => url.pathname.endsWith('/42/rows') && url.searchParams.get('metric') === 'target_area_km2')).toBe(true)
+    expect(calls.some((url) => url.pathname.endsWith('/43/rows') && url.searchParams.get('year') === '2020')).toBe(true)
+    await router.push('/reports')
+    await flushPromises()
+    expect(router.currentRoute.value.query.compare_a).toBeUndefined()
+    expect(router.currentRoute.value.query.compare_b).toBeUndefined()
+    expect(app.find('[aria-label="运行对比"]').exists()).toBe(false)
   } finally { app.unmount(); disposePinia(pinia) }
 })
 

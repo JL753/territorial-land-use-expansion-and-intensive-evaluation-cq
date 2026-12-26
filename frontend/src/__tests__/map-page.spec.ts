@@ -76,7 +76,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-async function openMap(handlers?: Parameters<typeof setup>[0], path = '/map?run_id=17&snapshot_id=4') {
+async function openMap(handlers?: Parameters<typeof setup>[0], path = '/map?run_id=17&snapshot_id=4&view=3d') {
   const { calls } = setup(handlers)
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/map', component: MapPage }, { path: '/data', component: { template: '<p>数据</p>' } }, { path: '/analysis', component: { template: '<p>分析</p>' } },
@@ -87,6 +87,36 @@ async function openMap(handlers?: Parameters<typeof setup>[0], path = '/map?run_
   await flushPromises()
   return { page, router, calls, close: () => { page.unmount(); disposePinia(pinia) } }
 }
+
+it('defaults to the 2D map and persists view changes in the URL', async () => {
+  const before = mocks.maplibre.calls
+  const { page, router, close } = await openMap({}, '/map?run_id=17&snapshot_id=4')
+  try {
+    expect(page.get('[data-map-mode="2d"]').attributes('aria-pressed')).toBe('true')
+    expect(page.get('[data-map-mode="3d"]').attributes('aria-pressed')).toBe('false')
+    expect(page.get('[data-map-mode="3d"]').attributes('disabled')).toBeDefined()
+    expect(page.get('[data-map-mode="2d"]').attributes('disabled')).toBeUndefined()
+    await vi.waitFor(() => expect(mocks.maplibre.calls).toBeGreaterThan(before))
+    await page.get('[data-map-mode="table"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.view).toBe('table')
+    await page.get('[data-map-mode="2d"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.view).toBe('2d')
+    expect(page.get('[data-map-mode="2d"]').attributes('aria-pressed')).toBe('true')
+  } finally { close() }
+})
+
+it('downgrades a deep-linked 3D view to the available 2D map when WebGL 2 is missing', async () => {
+  const { page, router, close } = await openMap({}, '/map?run_id=17&snapshot_id=4&view=3d')
+  try {
+    await flushPromises()
+    expect(page.get('[data-map-mode="2d"]').attributes('aria-pressed')).toBe('true')
+    expect(page.get('[data-map-mode="3d"]').attributes('disabled')).toBeDefined()
+    expect(router.currentRoute.value.query.view).toBe('2d')
+    expect(page.text()).toContain('已回退到二维地图')
+  } finally { close() }
+})
 
 it('offers WebGL views and falls back to the same-run table when the renderer fails', async () => {
   stubWebGL()
@@ -140,7 +170,7 @@ it('lets the layer drawer show pinned boundaries without changing the selected m
     showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
     close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } },
   })
-  const { page, calls, router, close } = await openMap({ map: () => Response.json(countyMap) }, '/map?run_id=17&snapshot_id=4&region_code=500102')
+  const { page, calls, router, close } = await openMap({ map: () => Response.json(countyMap) }, '/map?run_id=17&snapshot_id=4&region_code=500102&view=3d')
   try {
     await vi.dynamicImportSettled()
     const latestLayer = () => mocks.cesium.update.at(-1)?.[0] as { features: { properties: { height: number; tooltip: string } }[] }

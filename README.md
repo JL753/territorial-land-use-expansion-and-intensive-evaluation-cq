@@ -22,6 +22,10 @@
 
 背景摄影来自 Wikimedia Commons 的 [Maple Doctor](https://commons.wikimedia.org/wiki/File:Chongqing_Skyline_At_Night.png) 和 [夏枫水月](https://commons.wikimedia.org/wiki/File:重庆市渝中区半岛.jpg)，网页显示时有缩放、裁切和渐变遮罩，照片及其适配图沿用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。点击首页摄影署名可查看组件来源及许可。
 
+## 生产系统完善基线
+
+正式交付不以云端预览为功能完成证明。当前分批实施与验收边界见 [`docs/production-implementation-baseline.md`](docs/production-implementation-baseline.md)。景观格局、驱动机制、情景模拟、监测预警、协同评审及运维恢复按真实输入与权限条件逐步交付；未接入或未验证的能力必须明确标注，不得以演示交互冒充正式计算。
+
 ## 功能
 
 - **数据接入中心 `/data`**：分片续传与内容摘要校验；原件类型按内容探测；同名异内容保留、同字节改名复用；同口径同值只补来源，竞争值进入人工核对；混合批次中安全条目先行发布；快照比对/切换/回滚；批次与任务真实状态；空库首次入库引导、统计 CSV 空模板和五个外部数据平台入口；栏目与历史快照可用 URL 深链接。

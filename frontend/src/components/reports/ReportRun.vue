@@ -4,8 +4,8 @@ import RunExports from '../analysis/RunExports.vue'
 import UiButton from '../ui/UiButton.vue'
 import ReportFigures from './ReportFigures.vue'
 
-defineProps<{ run: Run; open: boolean }>()
-defineEmits<{ toggle: [id: number] }>()
+defineProps<{ run: Run; open: boolean; compareA: boolean; compareB: boolean }>()
+defineEmits<{ toggle: [id: number]; compareA: [id: number]; compareB: [id: number] }>()
 const labels = { expansion: '扩张', intensive: '集约', association: '关联' }
 </script>
 
@@ -18,9 +18,13 @@ const labels = { expansion: '扩张', intensive: '集约', association: '关联'
         <div><dt>边界版本</dt><dd>#{{ run.boundary_edition_id }}</dd></div>
         <div><dt>方法版本</dt><dd>{{ run.method_version }}</dd></div>
       </dl>
-      <UiButton data-action="report-details" :aria-expanded="open" :aria-controls="`report-detail-${run.run_id}`" @click="$emit('toggle', run.run_id)">
-        {{ open ? '收起成果' : '查看成果' }}
-      </UiButton>
+      <div class="report-actions">
+        <UiButton data-action="compare-a" :aria-pressed="compareA" @click="$emit('compareA', run.run_id)">{{ compareA ? 'A 已选' : '设为 A' }}</UiButton>
+        <UiButton data-action="compare-b" :aria-pressed="compareB" @click="$emit('compareB', run.run_id)">{{ compareB ? 'B 已选' : '设为 B' }}</UiButton>
+        <UiButton data-action="report-details" :aria-expanded="open" :aria-controls="`report-detail-${run.run_id}`" @click="$emit('toggle', run.run_id)">
+          {{ open ? '收起成果' : '查看成果' }}
+        </UiButton>
+      </div>
     </div>
     <section :id="`report-detail-${run.run_id}`" v-show="open" :aria-label="`运行 ${run.run_id} 的报告和导出`" class="report-detail">
       <template v-if="open">
@@ -55,6 +59,7 @@ const labels = { expansion: '扩张', intensive: '集约', association: '关联'
 <style scoped>
 .report-run { border-top: 1px solid var(--line); padding-block: .95rem; }
 .report-line { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(14rem, 1.3fr) auto; align-items: center; gap: .65rem 1rem; }
+.report-actions { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
 h3 { margin: .2rem 0 0; font-size: 1.02rem; color: var(--text-heading); overflow-wrap: anywhere; }
 .report-code { margin: 0; font: .75rem var(--font-mono); color: var(--text-brand); }
 dl { display: flex; gap: .75rem; flex-wrap: wrap; margin: 0; }
@@ -70,5 +75,5 @@ dd { margin: 0; font: .82rem/1.45 var(--font-mono); overflow-wrap: anywhere; }
 .report-cover dl { border-top: 1px solid var(--line); padding-top: .75rem; gap: .55rem clamp(.95rem, 2vw, 1.6rem); }
 .metric-list { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; list-style: none; }
 .metric-list li { padding: .24rem .5rem; background: var(--surface-inset); border-radius: var(--radius-sm); font-size: .8rem; }
-@media (max-width: 50rem) { .report-line { grid-template-columns: minmax(0, 1fr) auto; } dl { grid-row: 2; grid-column: 1 / -1; } }
+@media (max-width: 50rem) { .report-line { grid-template-columns: minmax(0, 1fr); } .report-actions { justify-content: flex-start; } dl { grid-row: auto; grid-column: 1; } }
 </style>
