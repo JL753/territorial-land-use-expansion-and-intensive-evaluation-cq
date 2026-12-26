@@ -47,7 +47,7 @@ watch(() => route.query.view, (value) => {
   if (next !== '3d') terrainEnabled.value = false
   if (requested !== next) {
     mapFailure.value = '当前环境无法使用 WebGL 2，已回退到二维地图。'
-    void router.replace({ query: { ...route.query, view: next } })
+    void router.replace({ query: { ...route.query, view: next }, hash: route.hash })
   }
 }, { immediate: true })
 const mapSnapshot = computed(() => result.value?.snapshot_id ?? null)
@@ -114,12 +114,12 @@ function chooseMode(next: MapMode) {
   mapFailure.value = ''
   if (next !== '3d') terrainEnabled.value = false
   mode.value = next
-  if (route.query.view !== next) void router.replace({ query: { ...route.query, view: next } })
+  if (route.query.view !== next) void router.replace({ query: { ...route.query, view: next }, hash: route.hash })
 }
 function rendererFailed() {
   mapFailure.value = `${modeLabels[mode.value]}未能渲染，已切换到同一运行的结果表。可重试或选择其他视图。`
   mode.value = 'table'
-  if (route.query.view !== 'table') void router.replace({ query: { ...route.query, view: 'table' } })
+  if (route.query.view !== 'table') void router.replace({ query: { ...route.query, view: 'table' }, hash: route.hash })
 }
 </script>
 
