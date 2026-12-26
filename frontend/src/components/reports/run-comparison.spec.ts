@@ -34,6 +34,7 @@ describe('固定运行对照资格', () => {
     const left = makeRun()
     expect(compareRuns(left, makeRun({ snapshot_id: 8 })).reason).toContain('资料快照不同')
     expect(compareRuns(left, makeRun({ boundary_edition_id: 4 })).reason).toContain('边界版本不同')
+    expect(compareRuns(left, makeRun({ method_version: 'pooled-topsis-v1' })).reason).toContain('方法版本不同')
     expect(compareRuns(left, makeRun({ region_codes: ['500101'] })).reason).toContain('样本范围不同')
   })
 
