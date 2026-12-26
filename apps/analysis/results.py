@@ -144,8 +144,7 @@ def read_charts(run: AnalysisRun, *, region_code: str | None = None) -> dict[str
     metrics = {"expansion": ["target_area_km2", "net_area_km2", "annual_intensity_pct", "displacement_m",
                              "bearing_deg", "adjacent_pixels", "non_adjacent_pixels", "unknown_adjacency_pixels"],
                "intensive": ["topsis_score", "equal_score", "topsis_rank", "equal_rank"],
-               "association": ["association_intensity_pct", "association_topsis_score", "local_moran_i_expansion",
-                               "lisa_q_expansion", "local_moran_i_intensive", "lisa_q_intensive"]}[run.kind]
+               "association": ["association_intensity_pct", "association_topsis_score"]}[run.kind]
     _, series = _query_rows(artifact_path(run, "rows"), {"metrics": metrics, "region_code": region_code})
     payload = {"run_id": run.pk, "snapshot_id": run.snapshot_id, "series": series,
                "ranking": sorted((row for row in series if row["metric"] == "topsis_rank"),
