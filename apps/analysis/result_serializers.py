@@ -198,8 +198,8 @@ class SpatialAutocorrelation(serializers.Serializer):
 
 class AdjacencyDiagnostic(serializers.Serializer):
     region_code = RegionCode()
-    start_year = PositiveYear()
-    year = PositiveYear()
+    start_year = Year()
+    year = Year()
     adjacent_pixels = serializers.IntegerField(min_value=0, allow_null=True)
     non_adjacent_pixels = serializers.IntegerField(min_value=0, allow_null=True)
     unknown_adjacency_pixels = serializers.IntegerField(min_value=0, allow_null=True)
