@@ -58,10 +58,10 @@ watch(() => route.path, () => toggleNav(false))
       <header class="workspace-toolbar">
         <UiButton class="workspace-menu" variant="ghost" aria-label="打开研究导航" aria-controls="workspace-nav-drawer" :aria-expanded="drawerOpen" @click="toggleNav(true)"><span aria-hidden="true">☰</span></UiButton>
         <div class="workspace-crumb"><span>国土空间研究 /</span> <strong>{{ title }}</strong></div>
-        <div v-if="contextPending" class="workspace-context" aria-label="当前研究上下文">
+        <div v-if="contextPending" class="workspace-context" role="group" aria-label="当前研究上下文">
           <span role="status">正在校验研究链接…</span>
         </div>
-        <div v-else-if="contextSnapshot !== null || research.runId !== null" class="workspace-context" aria-label="当前研究上下文">
+        <div v-else-if="contextSnapshot !== null || research.runId !== null" class="workspace-context" role="group" aria-label="当前研究上下文">
           <span v-if="contextSnapshot !== null" class="workspace-context-primary">快照 #{{ contextSnapshot }}</span>
           <span v-if="research.runId !== null" class="workspace-context-primary">运行 #{{ research.runId }}</span>
           <span v-if="research.regionCode" class="workspace-context-detail">区县 {{ research.regionCode }}</span>
