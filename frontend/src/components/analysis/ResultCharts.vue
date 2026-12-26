@@ -189,14 +189,16 @@ const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => 
             </article>
           </div>
           <p class="research-muted">固定边界 {{ charts.spatial_autocorrelation.geometry_count }} 个；随机种子 {{ charts.spatial_autocorrelation.seed }}。孤岛区县不参与 Moran/LISA 计算，单独列出。</p>
-          <table v-if="spatialRows.length" class="twin spatial-table" aria-label="局部 LISA 区县结果">
-            <thead><tr><th scope="col">区县</th><th scope="col">变量</th><th scope="col">Local I</th><th scope="col">p 值</th><th scope="col">FDR q 值</th><th scope="col">空间类型</th><th scope="col">邻居数</th></tr></thead>
-            <tbody><tr v-for="row in spatialRows" :key="row.variable_label + ':' + row.region_code" :data-cluster="row.cluster">
-              <td><button type="button" @click="$emit('pick', { regionCode: row.region_code, year: props.run.available_years[0], metric: row.metric_key })">{{ countyLabel(row.region_code, names) }}</button></td>
-              <td>{{ row.variable_label }}</td><td>{{ row.local_i.toFixed(4) }}</td><td>{{ row.p_value.toFixed(3) }}</td><td>{{ row.q_value.toFixed(3) }}</td>
-              <td>{{ row.cluster }}<small v-if="row.cluster === 'NS'">（未通过 FDR）</small></td><td>{{ row.neighbors }}</td>
-            </tr></tbody>
-          </table>
+          <div v-if="spatialRows.length" class="spatial-table-wrap" tabindex="0" role="region" aria-label="局部 LISA 数值表">
+            <table class="twin spatial-table" aria-label="局部 LISA 区县结果">
+              <thead><tr><th scope="col">区县</th><th scope="col">变量</th><th scope="col">Local I</th><th scope="col">p 值</th><th scope="col">FDR q 值</th><th scope="col">空间类型</th><th scope="col">邻居数</th></tr></thead>
+              <tbody><tr v-for="row in spatialRows" :key="row.variable_label + ':' + row.region_code" :data-cluster="row.cluster">
+                <td><button type="button" @click="$emit('pick', { regionCode: row.region_code, year: props.run.available_years[0], metric: row.metric_key })">{{ countyLabel(row.region_code, names) }}</button></td>
+                <td>{{ row.variable_label }}</td><td>{{ row.local_i.toFixed(4) }}</td><td>{{ row.p_value.toFixed(3) }}</td><td>{{ row.q_value.toFixed(3) }}</td>
+                <td>{{ row.cluster }}<small v-if="row.cluster === 'NS'">（未通过 FDR）</small></td><td>{{ row.neighbors }}</td>
+              </tr></tbody>
+            </table>
+          </div>
           <p v-else class="research-muted">当前有效邻接样本不足或指标为常数，暂无局部 LISA 结果。</p>
           <p v-for="item in spatialIslands" :key="item.key + ':islands'" class="research-muted">
             {{ item.label }}孤岛区县：{{ item.value.islands.map((code) => countyLabel(code, names)).join('、') }}
@@ -244,6 +246,8 @@ const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => 
 .spatial-summary article { display: grid; gap: .18rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-field); }
 .spatial-summary span, .spatial-summary small { color: var(--text-muted); font-size: .75rem; }
 .spatial-summary strong { color: var(--text-heading); font: 700 1.45rem var(--font-mono); }
+.spatial-table-wrap { max-width: 100%; overflow: auto; }
+.spatial-table { min-width: 42rem; }
 .spatial-table tr[data-cluster='HH'], .spatial-table tr[data-cluster='LL'] { background: var(--positive-surface); }
 .spatial-table tr[data-cluster='HL'], .spatial-table tr[data-cluster='LH'] { background: var(--warning-surface); }
 .spatial-table td small { display: block; color: var(--text-muted); font-size: .7rem; }
@@ -256,6 +260,5 @@ const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => 
 .quadrant-grid small { color: var(--text-muted); }
 @media (max-width: 48rem) {
   .quadrant-grid, .spatial-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .spatial-table { min-width: 42rem; }
 }
 </style>
