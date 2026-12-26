@@ -4,6 +4,8 @@ import math
 METRICS = {
     "target_area_km2": "km²", "net_area_km2": "km²", "annual_intensity_pct": "%",
     "topsis_score": "score", "association_intensity_pct": "%", "association_topsis_score": "score",
+    "local_moran_i_expansion": "I", "lisa_q_expansion": "q",
+    "local_moran_i_intensive": "I", "lisa_q_intensive": "q",
 }
 
 
