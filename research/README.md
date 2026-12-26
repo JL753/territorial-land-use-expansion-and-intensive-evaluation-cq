@@ -42,4 +42,4 @@
 
 - results/annual.csv 保存 38 × 7 行 IO 区县存量与相邻变化。首年无变化列，年标为区间终点。面积单位 km²。IO 2021—2022 的净增 3548.99 km²、次年净减 672.25 km² 是分类跳变信号，不能解读为真实新增供地和拆除量。
 - results/evaluation.csv 有两个 ESA 全区县截面以及两个 IO 严格子样本。2020 年 IO 仅 7 个县、2022 年仅 14 个县达到完整覆盖。相邻变化与评价匹配后分别仅 3 和 5 个县，不向全市外推。基于 2020 年 ESA 的熵权排序与等权排序 Spearman 相关系数为 0.9534，最大位移 12 名。
-- python research/check_results.py 独立核算 97 行指标的熵权、等权、两套名次与 228 行面积恒等式。另安装 geopandas 后可用 python research/moran.py inputs/sources/district.geojson local.csv 复算 results/moran2020.csv，I、p、q 分别为局部统计量、置换概率与 BH 校正概率，后缀是近邻数。空间相关基于质心近邻，在系统外复算。
+- python research/check_results.py 独立核算 97 行指标的熵权、等权、两套名次与 228 行面积恒等式。另安装 geopandas 后可用 python research/moran.py inputs/sources/district.geojson local.csv 复算 results/moran2020.csv；该脚本是历史的质心 K 近邻独立敏感性复算，不是系统当前默认权重。系统新建关联分析使用 `matched-spatial-v2`：基于运行固定边界的 Queen 邻接行标准化权重，计算扩张强度与集约得分的 Global Moran's I、局部 LISA、999 次置换和 BH-FDR 校正，并将 Local Moran's I / q 值发布为可制图指标。

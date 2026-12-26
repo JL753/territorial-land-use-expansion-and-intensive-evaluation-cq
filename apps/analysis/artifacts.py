@@ -29,6 +29,8 @@ LABELS = {
     "equal_score": "等权集约利用得分", "equal_rank": "等权集约利用名次", "population_resident_density": "单位建设用地常住人口",
     "gdp_density": "单位建设用地 GDP", "secondary_density": "单位建设用地第二产业增加值",
     "association_intensity_pct": "关联样本年均扩张强度", "association_topsis_score": "关联样本集约利用得分",
+    "local_moran_i_expansion": "扩张强度局部 Moran's I", "lisa_q_expansion": "扩张强度 LISA FDR q 值",
+    "local_moran_i_intensive": "集约利用局部 Moran's I", "lisa_q_intensive": "集约利用 LISA FDR q 值",
 }
 
 

@@ -124,6 +124,40 @@ export interface IndicatorCorrelation {
   year: number; indicator_a: string; indicator_a_label: string; indicator_b: string; indicator_b_label: string
   rho: number | null; n: number; reason: string | null; high_correlation: boolean
 }
+export interface GlobalMoran {
+  i: number | null
+  expected_i: number | null
+  p_value: number | null
+  n: number
+  reason: 'too_few_neighbors' | 'constant_input' | 'invalid_geometry' | null
+}
+export interface LocalLISA {
+  region_code: string
+  local_i: number
+  z_score: number
+  spatial_lag_z: number
+  p_value: number
+  q_value: number
+  neighbors: number
+  quadrant: 'HH' | 'HL' | 'LH' | 'LL'
+  cluster: 'HH' | 'HL' | 'LH' | 'LL' | 'NS'
+}
+export interface SpatialVariable {
+  global_moran: GlobalMoran
+  local: LocalLISA[]
+  islands: string[]
+}
+export interface SpatialAutocorrelation {
+  available: boolean
+  reason: 'invalid_geometry' | null
+  weights: 'queen_contiguity_row_standardized'
+  permutations: number
+  alpha: number
+  seed: number
+  geometry_count: number
+  expansion_intensity_pct: SpatialVariable
+  intensive_score: SpatialVariable
+}
 export interface Charts {
   run_id: number; snapshot_id: number; series: ResultRow[]; ranking: ResultRow[]; transitions: Transition[]; scatter: AssociationPoint[]
   sensitivity: { combinations: number; rank_ranges: RankRange[] } | null
@@ -133,6 +167,7 @@ export interface Charts {
   correlation_threshold?: number
   quadrants?: QuadrantPoint[]
   quadrant_thresholds?: QuadrantThresholds | null
+  spatial_autocorrelation?: SpatialAutocorrelation | null
 }
 export interface RunEvidence {
   run_id: number; snapshot_id: number; method_version: string; evidence_key: string; details: Record<string, unknown>

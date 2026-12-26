@@ -157,6 +157,45 @@ class AssociationGroup(Period):
 GROUP_CHART = union_schema("AnalysisGroupChart", [IntensiveGroup, AssociationGroup])
 
 
+class GlobalMoran(serializers.Serializer):
+    i = serializers.FloatField(allow_null=True)
+    expected_i = serializers.FloatField(allow_null=True)
+    p_value = serializers.FloatField(min_value=0, max_value=1, allow_null=True)
+    n = serializers.IntegerField(min_value=0)
+    reason = NamedChoice(("too_few_neighbors", "constant_input", "invalid_geometry"),
+                        "SpatialMoranReason", allow_null=True)
+
+
+class LocalLISA(serializers.Serializer):
+    region_code = RegionCode()
+    local_i = serializers.FloatField()
+    z_score = serializers.FloatField()
+    spatial_lag_z = serializers.FloatField()
+    p_value = serializers.FloatField(min_value=0, max_value=1)
+    q_value = serializers.FloatField(min_value=0, max_value=1)
+    neighbors = serializers.IntegerField(min_value=0)
+    quadrant = NamedChoice(("HH", "HL", "LH", "LL"), "SpatialLISAQuadrant")
+    cluster = NamedChoice(("HH", "HL", "LH", "LL", "NS"), "SpatialLISACluster")
+
+
+class SpatialVariable(serializers.Serializer):
+    global_moran = GlobalMoran()
+    local = LocalLISA(many=True)
+    islands = serializers.ListField(child=RegionCode())
+
+
+class SpatialAutocorrelation(serializers.Serializer):
+    available = serializers.BooleanField()
+    reason = NamedChoice(("invalid_geometry",), "SpatialDiagnosticReason", allow_null=True)
+    weights = NamedChoice(("queen_contiguity_row_standardized",), "SpatialWeights")
+    permutations = serializers.IntegerField(min_value=99)
+    alpha = serializers.FloatField(min_value=0, max_value=1)
+    seed = serializers.IntegerField(min_value=0)
+    geometry_count = serializers.IntegerField(min_value=0)
+    expansion_intensity_pct = SpatialVariable()
+    intensive_score = SpatialVariable()
+
+
 class ChartsRead(serializers.Serializer):
     run_id = PositiveId()
     snapshot_id = PositiveId()
@@ -171,3 +210,4 @@ class ChartsRead(serializers.Serializer):
     correlation_threshold = serializers.FloatField(min_value=0, max_value=1)
     quadrants = QuadrantPoint(many=True)
     quadrant_thresholds = QuadrantThresholds(allow_null=True)
+    spatial_autocorrelation = SpatialAutocorrelation(allow_null=True, required=False)

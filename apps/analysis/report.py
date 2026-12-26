@@ -71,6 +71,37 @@ def render_report(run: AnalysisRun, output: ComputedRun, metrics: list[dict[str,
             labels = {"HH": "高扩张-高集约", "HL": "高扩张-低集约", "LH": "低扩张-高集约", "LL": "低扩张-低集约"}
             summary = "、".join(f"{labels[key]} {counts.get(key, 0)} 县" for key in ("HH", "HL", "LH", "LL"))
             lines.append(f"- 四象限：按匹配样本中位数阈值（扩张 {thresholds['x']:.12g}、集约 {thresholds['y']:.12g}）划分；{summary}。分类为相对分组，不代表因果或政策等级。")
+    spatial = output.charts.get("spatial_autocorrelation")
+    if spatial is not None:
+        lines.extend(["", "## 空间自相关诊断"])
+        if not spatial["available"]:
+            lines.append("- 未计算：固定区县边界几何无效或不可用；未自动替换为空间权重矩阵。")
+        else:
+            lines.append(
+                f"- 权重：Queen 邻接、行标准化；置换次数 {spatial['permutations']}；"
+                f"随机种子 {spatial['seed']}；局部检验 BH-FDR 阈值 {spatial['alpha']:g}。"
+            )
+            variable_labels = {
+                "expansion_intensity_pct": "年均扩张强度",
+                "intensive_score": "集约利用得分",
+            }
+            for key, label in variable_labels.items():
+                variable = spatial[key]
+                global_result = variable["global_moran"]
+                if global_result["i"] is None:
+                    lines.append(f"- {label}：Global Moran's I 无法计算（{global_result['reason']}），有效邻接样本 {global_result['n']}。")
+                else:
+                    lines.append(
+                        f"- {label}：Global Moran's I={global_result['i']:.6g}，"
+                        f"期望值={global_result['expected_i']:.6g}，"
+                        f"置换 p={global_result['p_value']:.6g}，n={global_result['n']}。"
+                    )
+                clusters = Counter(item["cluster"] for item in variable["local"])
+                summary = "、".join(f"{name} {clusters.get(name, 0)} 县" for name in ("HH", "HL", "LH", "LL", "NS"))
+                lines.append(f"  - 局部 LISA（FDR 校正后）：{summary}。")
+                if variable["islands"]:
+                    lines.append(f"  - 孤岛区县（无样本内邻居）：{'、'.join(variable['islands'])}。")
+            lines.append("- 空间自相关用于描述空间集聚，不证明因果；局部显著性使用 Benjamini-Hochberg FDR 校正。")
     if group := quality.get("group_set"):
         source = group["source"]
         lines.extend(["", "## 分组来源", f"- {_markdown_text(group['name'])}（版本 {group['version']}），县级等权汇总。",

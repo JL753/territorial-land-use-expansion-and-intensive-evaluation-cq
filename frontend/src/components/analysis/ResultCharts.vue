@@ -13,9 +13,9 @@ import type { ChartOption } from './echartsSetup'
 
 const props = defineProps<{ run: Run; focus: ResultSelection; names?: Record<string, string>; chooseMetric?: boolean }>()
 const emit = defineEmits<{ pick: [focus: Partial<SelectionFocus>] }>()
-type ChartKind = 'trend' | 'ranking' | 'transitions' | 'sensitivity' | 'association' | 'groups' | 'correlation'
+type ChartKind = 'trend' | 'ranking' | 'transitions' | 'sensitivity' | 'association' | 'groups' | 'correlation' | 'spatial'
 const labels: Record<ChartKind, string> = { trend: '趋势', ranking: '排行', transitions: '地类转移',
-  sensitivity: '权重敏感性', association: '扩张-集约关联', groups: '分组均值', correlation: '指标相关性' }
+  sensitivity: '权重敏感性', association: '扩张-集约关联', groups: '分组均值', correlation: '指标相关性', spatial: '空间自相关' }
 const county = computed(() => props.focus.regionCode)
 const { data: charts, loading, problem, reload } = useAnalysisQuery(async (signal) => {
   const { run_id, snapshot_id } = props.run
@@ -27,7 +27,8 @@ const { data: charts, loading, problem, reload } = useAnalysisQuery(async (signa
 })
 const kind = ref<ChartKind>('trend')
 const hasRanking = computed(() => props.run.metrics.some((item) => item.key === 'topsis_rank'))
-const kinds = computed<ChartKind[]>(() => props.run.kind === 'association' ? ['association']
+const kinds = computed<ChartKind[]>(() => props.run.kind === 'association'
+  ? props.run.method_version === 'matched-spatial-v2' ? ['association', 'spatial'] : ['association']
   : props.run.kind === 'intensive' ? (hasRanking.value ? ['ranking', 'sensitivity', 'trend', 'correlation'] : ['sensitivity', 'trend', 'correlation']) : ['trend', 'transitions'])
 watch(() => props.run.run_id, () => {
   kind.value = props.run.kind === 'association' ? 'association' : props.run.kind === 'intensive' && hasRanking.value ? 'ranking' : 'trend'
@@ -63,6 +64,7 @@ const alt = computed(() => {
   if (kind.value === 'transitions') return `${name}，地类转移面积最大的 ${transitionTotals(value.transitions).slice(0, 12).length} 对，单位 km²。`
   if (kind.value === 'sensitivity') return `${name}，权重敏感性名次跨度 ${sensitivityExtent(value.sensitivity?.rank_ranges ?? null)} 名以内。`
   if (kind.value === 'correlation') return `按年度县级横截面计算指标 Spearman 相关系数；绝对值达到 ${value.correlation_threshold ?? 0.8} 时提示潜在冗余，不自动剔除指标。`
+  if (kind.value === 'spatial') return '基于固定区县边界构建 Queen 邻接行标准化权重，分别计算扩张强度和集约得分的 Global Moran’s I 与局部 LISA；置换检验不作因果解释。'
   return `${name}，扩张强度与集约得分散点，n=${value.association?.n ?? value.scatter.length}；附中位数四象限分组，描述性口径，不证明因果。`
 })
 function pickChart(data: Record<string, unknown>) {
@@ -87,6 +89,18 @@ const quadrantCounts = computed(() => {
   for (const row of quadrantRows.value) counts[row.quadrant]++
   return counts
 })
+const spatialDiagnostics = computed(() => {
+  const value = charts.value?.spatial_autocorrelation
+  if (!value) return []
+  return [
+    { key: 'expansion_intensity_pct', label: '年均扩张强度', metricKey: 'local_moran_i_expansion', value: value.expansion_intensity_pct },
+    { key: 'intensive_score', label: '集约利用得分', metricKey: 'local_moran_i_intensive', value: value.intensive_score },
+  ] as const
+})
+const spatialRows = computed(() => spatialDiagnostics.value.flatMap((item) =>
+  item.value.local.map((row) => ({ ...row, variable_label: item.label, metric_key: item.metricKey })),
+))
+const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => item.value.islands.length > 0))
 </script>
 
 <template>
@@ -111,7 +125,7 @@ const quadrantCounts = computed(() => {
     <template v-else-if="charts">
       <p v-if="kind === 'trend' && !county" class="research-muted">按区划代码展示运行范围内前四县；选择区县可查看单县趋势。</p>
       <p v-if="kind === 'transitions'" class="research-muted">绘制面积最大的 12 对，表格列出前 40 对。</p>
-      <ChartPanel v-if="kind !== 'correlation'" :key="`${kind}:${kind === 'trend' ? metric?.key ?? '' : ''}`" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
+      <ChartPanel v-if="kind !== 'correlation' && kind !== 'spatial'" :key="`${kind}:${kind === 'trend' ? metric?.key ?? '' : ''}`" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
         <table v-if="kind === 'trend'" class="twin" aria-label="趋势表格视图">
           <thead><tr><th scope="col">区县</th><th scope="col">期次</th><th scope="col">数值</th></tr></thead>
           <tbody><tr v-for="row in trendTwin" :key="`${row.region_code}:${row.year}`">
@@ -148,7 +162,7 @@ const quadrantCounts = computed(() => {
           </tr></tbody>
         </table>
       </ChartPanel>
-      <section v-else class="correlation-panel" aria-label="年度指标相关性诊断">
+      <section v-else-if="kind === 'correlation'" class="correlation-panel" aria-label="年度指标相关性诊断">
         <p>按每个年度的县级横截面计算 Spearman ρ，避免把共同时间趋势误当成指标冗余。|ρ| ≥ {{ correlationThreshold.toFixed(1) }} 标记为高相关；该结果只作诊断，不自动删除指标。</p>
         <p v-if="!correlationTwin.length" class="research-muted">本次运行少于两项非恒定指标，暂无可计算的指标组合。</p>
         <table v-else class="twin" aria-label="指标相关性诊断表">
@@ -159,6 +173,37 @@ const quadrantCounts = computed(() => {
             <td>{{ row.reason ? '无法计算：' + row.reason : row.high_correlation ? '高相关，检查指标冗余' : '未触发阈值' }}</td>
           </tr></tbody>
         </table>
+      </section>
+      <section v-else class="spatial-panel" aria-label="全局与局部空间自相关诊断">
+        <p>权重：Queen 邻接、行标准化。Global Moran's I 使用 {{ charts.spatial_autocorrelation?.permutations ?? 999 }} 次随机置换；局部 LISA 使用条件置换与 Benjamini-Hochberg FDR 校正（α={{ charts.spatial_autocorrelation?.alpha ?? 0.05 }}）。仅描述空间集聚，不代表因果关系。</p>
+        <p v-if="!charts.spatial_autocorrelation" class="research-muted">该历史运行没有保存空间自相关产物；请使用当前关联分析方法重新运行。</p>
+        <p v-else-if="!charts.spatial_autocorrelation.available" class="research-warning">空间诊断不可用：固定区县边界几何无效或缺失。请先核验边界拓扑，不会自动改用其他权重矩阵。</p>
+        <template v-else>
+          <div class="spatial-summary">
+            <article v-for="item in spatialDiagnostics" :key="item.key">
+              <span>{{ item.label }}</span>
+              <strong>{{ resultNumber(item.value.global_moran.i) }}</strong>
+              <small>Global Moran's I · n={{ item.value.global_moran.n }}</small>
+              <small>置换 p={{ resultNumber(item.value.global_moran.p_value) }}</small>
+              <small v-if="item.value.global_moran.reason">无法计算：{{ item.value.global_moran.reason }}</small>
+            </article>
+          </div>
+          <p class="research-muted">固定边界 {{ charts.spatial_autocorrelation.geometry_count }} 个；随机种子 {{ charts.spatial_autocorrelation.seed }}。孤岛区县不参与 Moran/LISA 计算，单独列出。</p>
+          <div v-if="spatialRows.length" class="spatial-table-wrap" tabindex="0" role="region" aria-label="局部 LISA 数值表">
+            <table class="twin spatial-table" aria-label="局部 LISA 区县结果">
+              <thead><tr><th scope="col">区县</th><th scope="col">变量</th><th scope="col">Local I</th><th scope="col">p 值</th><th scope="col">FDR q 值</th><th scope="col">空间类型</th><th scope="col">邻居数</th></tr></thead>
+              <tbody><tr v-for="row in spatialRows" :key="row.variable_label + ':' + row.region_code" :data-cluster="row.cluster">
+                <td><button type="button" @click="$emit('pick', { regionCode: row.region_code, year: props.run.available_years[0], metric: row.metric_key })">{{ countyLabel(row.region_code, names) }}</button></td>
+                <td>{{ row.variable_label }}</td><td>{{ row.local_i.toFixed(4) }}</td><td>{{ row.p_value.toFixed(3) }}</td><td>{{ row.q_value.toFixed(3) }}</td>
+                <td>{{ row.cluster }}<small v-if="row.cluster === 'NS'">（未通过 FDR）</small></td><td>{{ row.neighbors }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+          <p v-else class="research-muted">当前有效邻接样本不足或指标为常数，暂无局部 LISA 结果。</p>
+          <p v-for="item in spatialIslands" :key="item.key + ':islands'" class="research-muted">
+            {{ item.label }}孤岛区县：{{ item.value.islands.map((code) => countyLabel(code, names)).join('、') }}
+          </p>
+        </template>
       </section>
       <section v-if="kind === 'association'" class="quadrant-panel" aria-label="扩张与集约四象限分析">
         <p v-if="quadrantThresholds">按匹配区县样本中位数划分，扩张阈值 {{ quadrantThresholds.x.toFixed(3) }}，集约阈值 {{ quadrantThresholds.y.toFixed(3) }}；高值采用大于等于阈值。四象限是相对分组，不是政策等级。</p>
@@ -195,6 +240,17 @@ const quadrantCounts = computed(() => {
 .correlation-panel { display: grid; gap: .5rem; padding: .6rem 0; }
 .correlation-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
 .correlation-panel tr[data-high-correlation='true'] { background: var(--warning-surface); }
+.spatial-panel { display: grid; gap: .6rem; padding: .65rem 0; }
+.spatial-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.spatial-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.spatial-summary article { display: grid; gap: .18rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-field); }
+.spatial-summary span, .spatial-summary small { color: var(--text-muted); font-size: .75rem; }
+.spatial-summary strong { color: var(--text-heading); font: 700 1.45rem var(--font-mono); }
+.spatial-table-wrap { max-width: 100%; overflow: auto; }
+.spatial-table { min-width: 42rem; }
+.spatial-table tr[data-cluster='HH'], .spatial-table tr[data-cluster='LL'] { background: var(--positive-surface); }
+.spatial-table tr[data-cluster='HL'], .spatial-table tr[data-cluster='LH'] { background: var(--warning-surface); }
+.spatial-table td small { display: block; color: var(--text-muted); font-size: .7rem; }
 .quadrant-panel { display: grid; gap: .55rem; margin-top: .65rem; }
 .quadrant-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
 .quadrant-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
@@ -202,5 +258,7 @@ const quadrantCounts = computed(() => {
 .quadrant-grid span { color: var(--text-muted); font-size: .72rem; }
 .quadrant-grid strong { color: var(--text-heading); font-size: 1.25rem; }
 .quadrant-grid small { color: var(--text-muted); }
-@media (max-width: 48rem) { .quadrant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 48rem) {
+  .quadrant-grid, .spatial-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

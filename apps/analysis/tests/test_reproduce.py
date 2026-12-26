@@ -79,7 +79,11 @@ class ReproducibilityTests(AnalysisFixture):
         expansion = self.execute("expansion", self.expansion_params(minimum_coverage=0.8))
         intensive = self.execute("intensive", self.intensive_params(expansion))
         association = self.execute("association", {"expansion_run_id": expansion, "intensive_run_id": intensive, "year": 2020})
-        for previous, metric in ((intensive, "topsis_score"), (association, "association_topsis_score")):
+        for previous, metrics in (
+            (intensive, ("topsis_score",)),
+            (association, ("association_topsis_score", "local_moran_i_expansion", "lisa_q_expansion",
+                           "local_moran_i_intensive", "lisa_q_intensive")),
+        ):
             with self.subTest(previous=previous):
                 replay = self.complete(self.rerun(previous, self.snapshot_id))
                 self.assertNotEqual(replay, previous)
@@ -87,11 +91,19 @@ class ReproducibilityTests(AnalysisFixture):
                 old = self.detail(previous)
                 for field in ("snapshot_id", "method_version", "parameters", "dependency_digest", "quality"):
                     self.assertEqual(current[field], old[field])
-                for first, second in zip(self.get_rows(previous, metric=metric), self.get_rows(replay, metric=metric), strict=True):
-                    self.assertNotEqual(first["evidence_key"], second["evidence_key"])
-                    self.assertEqual((first["region_code"], first["year"], first["start_year"], first["unit"]),
-                                     (second["region_code"], second["year"], second["start_year"], second["unit"]))
-                    self.assertLessEqual(abs(first["value"] - second["value"]), 1e-12)
+                for metric in metrics:
+                    with self.subTest(metric=metric):
+                        first_rows = self.get_rows(previous, metric=metric)
+                        second_rows = self.get_rows(replay, metric=metric)
+                        for first, second in zip(first_rows, second_rows, strict=True):
+                            self.assertNotEqual(first["evidence_key"], second["evidence_key"])
+                            self.assertEqual((first["region_code"], first["year"], first["start_year"], first["unit"]),
+                                             (second["region_code"], second["year"], second["start_year"], second["unit"]))
+                            if first["value"] is None or second["value"] is None:
+                                self.assertIsNone(first["value"])
+                                self.assertIsNone(second["value"])
+                            else:
+                                self.assertLessEqual(abs(first["value"] - second["value"]), 1e-12)
 
     def test_missing_panel_original_does_not_appear_to_be_reproducible(self):
         expansion = self.execute("expansion", self.expansion_params())

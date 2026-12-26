@@ -122,12 +122,20 @@ def read_charts(run: AnalysisRun, *, region_code: str | None = None) -> dict[str
                "ranking": sorted((row for row in series if row["metric"] == "topsis_rank"),
                                  key=lambda row: (row["year"], row["value"], row["region_code"])),
                "transitions": [], "scatter": [], "sensitivity": None, "association": None, "groups": [],
-               "indicator_correlations": [], "correlation_threshold": 0.8, "quadrants": [], "quadrant_thresholds": None, **data}
+               "indicator_correlations": [], "correlation_threshold": 0.8, "quadrants": [], "quadrant_thresholds": None,
+               "spatial_autocorrelation": None, **data}
     if region_code is not None:
         for key in ("transitions", "scatter"):
             payload[key] = [row for row in payload[key] if row["region_code"] == region_code]
         if payload["sensitivity"] is not None:
             payload["sensitivity"]["rank_ranges"] = [row for row in payload["sensitivity"]["rank_ranges"] if row["region_code"] == region_code]
+        spatial = payload.get("spatial_autocorrelation")
+        if spatial is not None:
+            for variable_name in ("expansion_intensity_pct", "intensive_score"):
+                variable = spatial.get(variable_name)
+                if variable is not None:
+                    variable["local"] = [row for row in variable["local"] if row["region_code"] == region_code]
+                    variable["islands"] = [code for code in variable["islands"] if code == region_code]
     return payload
 
 
