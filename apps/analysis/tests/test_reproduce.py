@@ -99,7 +99,11 @@ class ReproducibilityTests(AnalysisFixture):
                             self.assertNotEqual(first["evidence_key"], second["evidence_key"])
                             self.assertEqual((first["region_code"], first["year"], first["start_year"], first["unit"]),
                                              (second["region_code"], second["year"], second["start_year"], second["unit"]))
-                            self.assertLessEqual(abs(first["value"] - second["value"]), 1e-12)
+                            if first["value"] is None or second["value"] is None:
+                                self.assertIsNone(first["value"])
+                                self.assertIsNone(second["value"])
+                            else:
+                                self.assertLessEqual(abs(first["value"] - second["value"]), 1e-12)
 
     def test_missing_panel_original_does_not_appear_to_be_reproducible(self):
         expansion = self.execute("expansion", self.expansion_params())
