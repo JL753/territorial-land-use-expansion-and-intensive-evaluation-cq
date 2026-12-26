@@ -59,7 +59,7 @@ function syncRoute(nextFilters: ReportFilters, nextPage: number, nextSelected: n
   if (nextSelected !== null) query.run_id = String(nextSelected)
   if (nextCompareA !== null) query.compare_a = String(nextCompareA)
   if (nextCompareB !== null) query.compare_b = String(nextCompareB)
-  void router.replace({ query })
+  void router.replace({ query, hash: route.hash })
 }
 
 const { data, loading, problem, reload } = useAnalysisQuery((signal) => analysisApi.list({
