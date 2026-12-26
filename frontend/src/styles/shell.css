@@ -133,7 +133,7 @@
 .scope-label{font-size:.8rem;color:var(--text-muted)}
 .workspace-actions{margin-left:0}
 .workspace-snapshot{font-family:var(--font-body)}
-.workspace-main .workspace-ai-entry{background:var(--surface-card)}
+
 .workspace-ai-entry{background:var(--brand-500);color:var(--text-on-brand)}
 .workspace-ai-entry:hover{background:var(--surface-card);color:var(--text-brand)}
 :root[data-theme='cyber'] .workspace-brand svg{filter:hue-rotate(37deg) saturate(1.6)}
@@ -178,3 +178,19 @@
   .theme-control{margin-left:auto}
 }
 @media print{.workspace-sidebar,.workspace-toolbar,.workspace-ai-entry{display:none}.workspace-shell{display:block}.workspace-content{padding:0}}
+
+.workspace-content :is(.ui-card,.research-panel,.library-panel){
+  border-radius:var(--radius-md);box-shadow:var(--shadow-card);border-color:var(--line)
+}
+.workspace-content .library-tabs button[aria-pressed='true']{
+  border-color:var(--brand-500);color:var(--text-on-brand);background:var(--brand-500)
+}
+.workspace-content .library-tabs [aria-pressed='true'] span{color:inherit}
+.workspace-content .library-tabs button[aria-pressed='true']:hover{background:var(--brand-500)}
+.workspace-toolbar .ui-button{white-space:nowrap}
+@media(min-width:71.01rem){
+  .theme-control{position:relative}
+  .theme-control select{appearance:none;text-indent:3rem;overflow:hidden}
+  .theme-control select option{text-indent:0;color:var(--text-body);background:var(--surface-card)}
+  .theme-control:after{content:'⌄';position:absolute;pointer-events:none;right:.68rem;top:50%;transform:translateY(-65%);color:var(--text-heading)}
+}

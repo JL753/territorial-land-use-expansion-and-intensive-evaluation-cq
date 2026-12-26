@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from './api/http'
+import ResearchPage from './views/ResearchPage.vue'
 import WorkspaceFrame from './components/workspace/WorkspaceFrame.vue'
 import { loginLocation } from './router'
 import { useCatalogHeadStore } from './stores/catalogHead'
@@ -45,7 +46,7 @@ async function signOut() {
 
 <template>
   <WorkspaceFrame v-if="showWorkspace" :signing-out="signingOut" :logout-problem="logoutProblem" @logout="signOut">
-    <RouterView />
+    <ResearchPage />
   </WorkspaceFrame>
   <main v-else-if="route.meta.public"><RouterView /></main>
   <p v-else class="waiting" role="status">正在检查本地会话…</p>

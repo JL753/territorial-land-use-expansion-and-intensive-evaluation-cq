@@ -16,7 +16,7 @@ withDefaults(defineProps<{ kicker: string; title: string; description?: string; 
 <style scoped>
 .page-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .65rem 1rem; padding: .25rem 0 .8rem; min-width: 0; }
 .folio { margin: 0 0 .45rem; color: var(--text-brand); font: 650 .69rem/1.45 var(--font-mono); letter-spacing: .15em; }
-.title { margin: 0; color: var(--text-heading); font: 760 clamp(1.52rem, 3vw, 2.2rem)/1.25 var(--font-display); letter-spacing: -.025em; }
+.title { margin: 0; color: var(--text-heading); font: 740 clamp(1.35rem, 2vw, 1.75rem)/1.35 var(--font-body); letter-spacing: .01em; }
 .lead { margin: .45rem 0 0; color: var(--text-muted); font-size: .88rem; line-height: 1.65; }
 .heading-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 </style>
