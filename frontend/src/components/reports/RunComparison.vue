@@ -62,6 +62,7 @@ const { data: comparedRows, loading: loadingRows, problem: rowsProblem, reload: 
       unit: left?.unit ?? right?.unit ?? metric.unit,
     }
   }).sort((a, b) => {
+    if (a.delta === null && b.delta === null) return 0
     if (a.delta === null) return 1
     if (b.delta === null) return -1
     return Math.abs(b.delta) - Math.abs(a.delta)
