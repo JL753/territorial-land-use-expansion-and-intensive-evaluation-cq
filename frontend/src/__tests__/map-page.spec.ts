@@ -107,6 +107,17 @@ it('defaults to the 2D map and persists view changes in the URL', async () => {
   } finally { close() }
 })
 
+it('downgrades a deep-linked 3D view to the available 2D map when WebGL 2 is missing', async () => {
+  const { page, router, close } = await openMap({}, '/map?run_id=17&snapshot_id=4&view=3d')
+  try {
+    await flushPromises()
+    expect(page.get('[data-map-mode="2d"]').attributes('aria-pressed')).toBe('true')
+    expect(page.get('[data-map-mode="3d"]').attributes('disabled')).toBeDefined()
+    expect(router.currentRoute.value.query.view).toBe('2d')
+    expect(page.text()).toContain('已回退到二维地图')
+  } finally { close() }
+})
+
 it('offers WebGL views and falls back to the same-run table when the renderer fails', async () => {
   stubWebGL()
   const { page, close } = await openMap()
