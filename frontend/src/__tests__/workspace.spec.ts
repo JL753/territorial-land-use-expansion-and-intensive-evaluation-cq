@@ -3,6 +3,7 @@ import { createPinia, disposePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from '../App.vue'
 import { endSession } from '../api/http'
+import { useSelectionStore } from '../stores/selection'
 import { useToastStore } from '../stores/toasts'
 
 const storageKey = 'land-observatory-theme-v1'
@@ -91,6 +92,28 @@ it('keeps a single primary nav, reports entry, current location, and real snapsh
     expect(app.get('a[aria-label="打开 AI 研究助手"]').attributes('href')).toBe('/assistant')
     await router.push('/reports')
     expect(nav.get('a[aria-current="page"]').attributes('href')).toBe('/reports')
+  } finally { close() }
+})
+
+
+it('keeps the selected historical run context in the global toolbar and never shows a stale run for a new link', async () => {
+  const { app, pinia, router, close } = await openWorkspace()
+  try {
+    const selection = useSelectionStore(pinia)
+    selection.state = { snapshotId: 4, runId: 17, regionCode: '500101', year: 2023, metric: 'topsis_score' }
+    await flushPromises()
+    const context = app.get('[aria-label="当前研究上下文"]')
+    expect(context.text()).toContain('快照 #4')
+    expect(context.text()).toContain('运行 #17')
+    expect(context.text()).toContain('区县 500101')
+    expect(context.text()).toContain('年份 2023')
+    expect(context.text()).toContain('指标 topsis_score')
+    expect(context.text()).not.toContain('快照 #7')
+
+    await router.push('/map?run_id=99&snapshot_id=8')
+    await flushPromises()
+    expect(app.get('[aria-label="当前研究上下文"]').text()).toContain('正在校验研究链接')
+    expect(app.get('[aria-label="当前研究上下文"]').text()).not.toContain('运行 #17')
   } finally { close() }
 })
 
@@ -198,7 +221,7 @@ it('opens the command palette, filters destinations and navigates with Enter', a
     await input.setValue('三维')
     const options = dialog.findAll('[role="option"]')
     expect(options).toHaveLength(1)
-    expect(options[0].text()).toContain('三维空间')
+    expect(options[0].text()).toContain('空间探索')
     await input.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/map')
