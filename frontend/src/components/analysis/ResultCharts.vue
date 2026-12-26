@@ -266,8 +266,8 @@ function barWidth(value: number | null) {
           </tr></tbody>
         </table>
       </section>
-      <ChartPanel v-if="kind === 'association' && charts.groups.length" kind="groups" title="分组均值（年均扩张强度）"
-        :alt="`分组等权均值柱图，单位 %/年，共 ${charts.groups.length} 组。`" :options="groupsOption" :run="run" :year="focus.year" @pick="pickChart" />
+      <ChartPanel v-if="kind === 'association' && (charts?.groups.length ?? 0) > 0" kind="groups" title="分组均值（年均扩张强度）"
+        :alt="`分组等权均值柱图，单位 %/年，共 ${charts?.groups.length ?? 0} 组。`" :options="groupsOption" :run="run" :year="focus.year" @pick="pickChart" />
       <p class="research-muted">逐县逐年的完整数值、单位与证据见同一运行的结果表和来源证据。</p>
     </template>
   </section>
