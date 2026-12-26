@@ -9,7 +9,7 @@
 
 1. 从主分支获取完整源码，安装 Python 3.12 和 Node.js 22.12+。Windows 双击根目录的 `start.bat`，其他系统在根目录运行 `python3.12 start.py`。首次安装依赖需要联网。带实证库的私有交付包已预构建前端，未改动源码时可跳过 Node.js。
 2. 终端会提示为本地账户 `research` 设置密码，输入两次，输入时不显示字符。已有账户继续用原密码。程序会在本机启动 Django 和后台任务进程，自动打开 [研究总览](http://127.0.0.1:8000/)。保持窗口开启，按 Ctrl+C 停止。
-3. 登录后默认进入与云端演示同布局的重庆实证图集。点击顶部数据库按钮可切到本机资料库或退出登录。可切换「山水图志」「星夜指挥台」「实证研究室」。同一个工作区提供以下两种数据来源。
+3. 登录后进入山城地研。顶栏选择「重庆图集」或「当前资料库」，左侧八个栏目、搜索、主题、账户和退出按钮保持一致。首次访问默认显示重庆图集与星夜指挥台。按 Ctrl+K 搜索区县、F01–F33 或本地地理数据。
 
 | 入口 | 可以做什么 |
 | --- | --- |
@@ -18,7 +18,7 @@
 
 [星夜指挥台](http://127.0.0.1:8000/?style=night&page=0&county=500101&year=2023&metric=0&weight=entropy&run=1&view=3d) · [三维地形](http://127.0.0.1:8000/?style=night&page=20&county=500101&year=2023&metric=0&weight=entropy&run=1&view=3d) · [功能说明与核验步骤](docs/atlas-studio.md)
 
-旧图集链接的 `style`、`page`、`county` 等参数仍可使用。上传、分析、助手和报告使用工作区路由。景观格局、因子分层和情景推演使用图集的冻结数据在浏览器计算，适用范围见功能说明。图集资源不再单独启动，升级后请关闭旧服务并从仓库根目录重新启动。旧客户端、历史下载文件和早期设计稿见 [合并前归档](https://github.com/JL753/territorial-land-use-expansion-and-intensive-evaluation-cq/tree/archive/pre-fusion-1239d62)。
+在地图、分析、数据、报告或助手页切换来源，会留在对应栏目。当前登录页面内分别记住两类数据的查询参数，图集编号不会直接当作本机运行编号。旧图集链接的 `style`、`page`、`county` 等参数仍可使用。上传、分析、助手和报告使用工作区路由。景观格局、因子分层和情景推演使用图集的冻结数据在浏览器计算，适用范围见功能说明。图集资源不再单独启动，升级后请关闭旧服务并从仓库根目录重新启动。旧客户端、历史下载文件和早期设计稿见 [合并前归档](https://github.com/JL753/territorial-land-use-expansion-and-intensive-evaluation-cq/tree/archive/pre-fusion-1239d62)。
 
 **保留已有数据**　换版本前先停服务，再整体备份数据库和对应原件目录。启动器优先读取成对指定的 `LAND_DB_PATH` 与 `LAND_LIBRARY_ROOT`，否则按 `state/db.sqlite3`、`private/db.sqlite3`、根目录 `db.sqlite3` 顺序识别，首次使用创建 `state/`。请将带库交付包解压到新目录，避免覆盖旧资料。请勿把私有数据和凭据提交至 Git 或放入静态资源目录。
 

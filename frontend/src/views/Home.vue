@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCatalogHeadStore } from '../stores/catalogHead'
 import OverviewHero from '../components/overview/OverviewHero.vue'
