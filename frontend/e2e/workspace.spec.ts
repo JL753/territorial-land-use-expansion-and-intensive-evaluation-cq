@@ -6,7 +6,7 @@ import { loginAt } from './fixtures'
 const require = createRequire(import.meta.url)
 const axePath = require.resolve('axe-core/axe.min.js')
 const routes = [
-  ['/', '研究总览', '研究总览', 'overview'], ['/map', '三维空间', '空间探索', 'map'], ['/analysis', '分析实验室', '研究分析', 'analysis'],
+  ['/', '研究总览', '研究总览', 'overview'], ['/map', '空间探索', '空间探索', 'map'], ['/analysis', '分析实验室', '研究分析', 'analysis'],
   ['/data', '数据中心', '数据中心', 'data'], ['/assistant', 'AI 研究助手', '研究助手', 'assistant'], ['/reports', '报告中心', '报告中心', 'reports'],
 ] as const
 const viewports = [{ width: 1366, height: 768 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]
