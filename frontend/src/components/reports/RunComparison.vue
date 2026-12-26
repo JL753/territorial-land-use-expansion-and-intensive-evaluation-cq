@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { analysisApi, type ResultRow } from '../../api/analysis'
+import { analysisApi, type ResultRow, type Run } from '../../api/analysis'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
 import { compareRuns, sharedMetrics } from './runComparison'
 
@@ -72,6 +72,12 @@ const { data: comparedRows, loading: loadingRows, problem: rowsProblem, reload: 
 const matchedCount = computed(() => comparedRows.value?.filter((row) => row.leftValue !== null && row.rightValue !== null).length ?? 0)
 const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 8 })
 function format(value: number | null) { return value === null ? '缺测' : number.format(value) }
+function basisLabel(run: Run) {
+  const p = run.parameters
+  if (run.kind === 'expansion') return ['产品', p.product ?? '未标注', '目标类别', p.built_class ?? '未标注'].join(' ')
+  if (run.kind === 'intensive') return ['面积运行', `#${p.area_run_id ?? '未标注'}`, '权重', p.weight_mode ?? '未标注'].join(' ')
+  return ['扩张运行', `#${p.expansion_run_id ?? '未标注'}`, '集约运行', `#${p.intensive_run_id ?? '未标注'}`].join(' ')
+}
 </script>
 
 <template>
@@ -84,8 +90,8 @@ function format(value: number | null) { return value === null ? '缺测' : numbe
     <p v-else-if="runProblem" class="research-warning" role="alert">{{ runProblem }} <button type="button" @click="reloadRuns">重试</button></p>
     <template v-else-if="pair && compatibility">
       <div class="comparison-meta">
-        <div><strong>A · {{ pair.left.title }}</strong><span>快照 #{{ pair.left.snapshot_id }} · 边界 #{{ pair.left.boundary_edition_id }} · {{ pair.left.method_version }}</span></div>
-        <div><strong>B · {{ pair.right.title }}</strong><span>快照 #{{ pair.right.snapshot_id }} · 边界 #{{ pair.right.boundary_edition_id }} · {{ pair.right.method_version }}</span></div>
+        <div><strong>A · {{ pair.left.title }}</strong><span>快照 #{{ pair.left.snapshot_id }} · 边界 #{{ pair.left.boundary_edition_id }} · {{ pair.left.method_version }}</span><span>{{ basisLabel(pair.left) }}</span></div>
+        <div><strong>B · {{ pair.right.title }}</strong><span>快照 #{{ pair.right.snapshot_id }} · 边界 #{{ pair.right.boundary_edition_id }} · {{ pair.right.method_version }}</span><span>{{ basisLabel(pair.right) }}</span></div>
       </div>
       <p :class="compatibility.comparable ? 'comparison-ok' : 'research-warning'">{{ compatibility.reason }}</p>
       <p v-if="compatibility.note" class="research-muted">{{ compatibility.note }}</p>
