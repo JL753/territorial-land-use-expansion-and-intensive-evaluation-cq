@@ -66,7 +66,8 @@ export async function runResearch(page: Page, baseline: number, files: Synthetic
   await expect(page.getByRole('button', { name: '空间自相关', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '空间自相关', exact: true }).click()
   await expect(page.getByRole('region', { name: '全局与局部空间自相关诊断' })).toBeVisible()
-  await expect(page.getByRole('table', { name: '局部 LISA 区县结果' })).toBeVisible()
+  await expect(page.getByText('当前有效邻接样本不足或指标为常数，暂无局部 LISA 结果。')).toBeVisible()
+  await expect(page.getByText(/孤岛区县：/).first()).toBeVisible()
   return { expansion, intensive, association }
 }
 export type Research = Awaited<ReturnType<typeof runResearch>>
@@ -114,13 +115,15 @@ export async function confirmNumbers(page: Page, files: SyntheticFixtures, runs:
   expect(chart.spatial_autocorrelation).toMatchObject({
     available: true, weights: 'queen_contiguity_row_standardized', permutations: 999,
   })
-  expect(chart.spatial_autocorrelation?.expansion_intensity_pct.global_moran.n).toBe(chart.association?.n)
-  expect(chart.spatial_autocorrelation?.intensive_score.local.length).toBe(chart.association?.n)
+  expect(chart.spatial_autocorrelation?.expansion_intensity_pct.global_moran.n).toBe(0)
+  expect(chart.spatial_autocorrelation?.expansion_intensity_pct.islands).toEqual(Object.keys(files.counties).sort())
+  expect(chart.spatial_autocorrelation?.intensive_score.local).toHaveLength(0)
   const lisaMap = await json<MapPage>(await page.request.get(`${RUNS}/${association.run_id}/map`, {
     params: { metric: 'local_moran_i_expansion', year: 2020 },
   }))
   expect(lisaMap).toMatchObject({ run_id: association.run_id, year: 2020, metric: 'local_moran_i_expansion' })
-  expect(lisaMap.features.some((feature) => feature.properties.value !== null)).toBe(true)
+  expect(lisaMap.features).toHaveLength(Object.keys(files.counties).length)
+  expect(lisaMap.features.every((feature) => feature.properties.value === null)).toBe(true)
   return net
 }
 
