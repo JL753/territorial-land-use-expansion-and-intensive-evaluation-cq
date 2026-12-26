@@ -70,7 +70,7 @@ const { data: comparedRows, loading: loadingRows, problem: rowsProblem, reload: 
 })
 
 const matchedCount = computed(() => comparedRows.value?.filter((row) => row.leftValue !== null && row.rightValue !== null).length ?? 0)
-const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 4 })
+const number = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 8 })
 function format(value: number | null) { return value === null ? '缺测' : number.format(value) }
 </script>
 
@@ -89,6 +89,7 @@ function format(value: number | null) { return value === null ? '缺测' : numbe
       </div>
       <p :class="compatibility.comparable ? 'comparison-ok' : 'research-warning'">{{ compatibility.reason }}</p>
       <p v-if="compatibility.note" class="research-muted">{{ compatibility.note }}</p>
+      <p v-if="compatibility.comparable" class="research-muted">差值仅表示 B 相对 A 的数值变化，不直接代表优劣；排名等反向指标需结合指标方向解释。</p>
       <template v-if="compatibility.comparable">
         <div v-if="metricOptions.length" class="comparison-controls">
           <label>共同指标
@@ -114,7 +115,7 @@ function format(value: number | null) { return value === null ? '缺测' : numbe
                 <th scope="row">{{ row.regionCode }}</th>
                 <td>{{ format(row.leftValue) }} <small v-if="row.leftValue !== null">{{ row.unit }}</small></td>
                 <td>{{ format(row.rightValue) }} <small v-if="row.rightValue !== null">{{ row.unit }}</small></td>
-                <td :class="{ positive: row.delta !== null && row.delta > 0, negative: row.delta !== null && row.delta < 0 }">
+                <td>
                   {{ format(row.delta) }} <small v-if="row.delta !== null">{{ row.unit }}</small>
                 </td>
               </tr>
@@ -144,7 +145,5 @@ th:first-child, td:first-child { text-align: left; }
 thead { background: var(--surface-inset); }
 tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
 small { color: var(--text-muted); }
-.positive { color: var(--positive); }
-.negative { color: var(--danger); }
 @media (max-width: 48rem) { .comparison-meta { grid-template-columns: 1fr; } }
 </style>
