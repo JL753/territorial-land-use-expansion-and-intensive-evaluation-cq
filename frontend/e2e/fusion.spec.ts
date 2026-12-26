@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { loginAt } from './fixtures'
 
-test('云端图集在工作区内查询，资料上传进入真实入库页', async ({page}) => {
+test('云端图集在工作区内查询，资料上传进入真实入库页', async ({page},info) => {
   const errors: string[] = []
   page.on('pageerror',e=>errors.push(e.message))
   await loginAt(page,'/')
@@ -9,6 +9,8 @@ test('云端图集在工作区内查询，资料上传进入真实入库页', as
   await expect(page.locator('.workspace-toolbar')).toHaveCount(0)
   await expect(page.locator('.atlas-host.night aside button')).toHaveCount(8)
   await expect(page.locator('.heroBody')).toBeVisible()
+  await expect(page.locator('#yearChart svg')).toBeVisible()
+  await info.attach('night-overview',{body:await page.screenshot({animations:'disabled'}),contentType:'image/png'})
   await page.locator('aside').getByRole('button',{name:'AI 研究助手'}).click()
   await page.locator('.compose textarea').fill('2023年重庆市建成类面积排名倒数三位是哪些区县')
   await page.locator('.compose button').last().click()
@@ -29,6 +31,7 @@ test('云端图集在工作区内查询，资料上传进入真实入库页', as
   await expect(page.locator('.atlas-host.jade .heroBody')).toBeVisible()
   await page.locator('.portal').first().click()
   await expect(page.locator('.terrain canvas').first()).toBeVisible()
+  await info.attach('jade-map',{body:await page.screenshot({animations:'disabled'}),contentType:'image/png'})
   await page.getByRole('button',{name:'卷帘对比',exact:true}).click()
   await expect(page).toHaveURL(/page=21/)
   await expect(page.locator('iframe')).toHaveCount(0)
@@ -77,4 +80,45 @@ test('窄屏导航支持键盘关闭和切换页面', async ({page}) => {
   await page.locator('aside').getByRole('button',{name:'报告中心'}).click()
   await expect(page.getByRole('heading',{name:'运行档案'})).toBeVisible()
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391)
+})
+
+test('归档专题计算、参数恢复、表格与评审下载', async ({page}) => {
+  const errors: string[] = []
+  page.on('pageerror',e=>errors.push(e.message))
+  await loginAt(page,'/')
+  await page.goto('/?page=15&county=500101&period=2023')
+  await expect(page.getByRole('heading',{name:'历年变化 · 万州区'})).toBeVisible()
+  const downloadText = async (name:string) => {
+    const waiting = page.waitForEvent('download')
+    await page.getByRole('button',{name,exact:true}).click()
+    const file = await waiting
+    const {readFile} = await import('node:fs/promises')
+    return (await readFile(await file.path(),'utf8')).replace(/^\uFEFF/,'')
+  }
+  const csv = await downloadText('导出格局 CSV')
+  expect(csv.trim().split(/\r?\n/)).toHaveLength(229)
+  expect(csv).toContain('500101,万州区,2018,127776,116966,13,')
+  await page.goto('/?page=16&base=2020&strata=4')
+  await expect(page.getByText('q = 0.2371',{exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'5 层',exact:true}).click()
+  await expect(page).toHaveURL(/strata=5/)
+  await page.reload()
+  await expect(page.getByText('q = 0.3394',{exact:true})).toBeVisible()
+  await page.goto('/?page=18&target=2040&rate=0')
+  const rows = (await downloadText('导出情景 CSV')).trim().split(/\r?\n/).slice(1)
+  expect(rows).toHaveLength(38)
+  for (const row of rows) {
+    const fields = row.split(',')
+    expect(Number(fields[4])).toBe(Number(fields[2]))
+    expect(Number(fields[3])).toBeLessThanOrEqual(Number(fields[4]))
+    expect(Number(fields[5])).toBeGreaterThanOrEqual(Number(fields[4]))
+  }
+  await page.goto('/?page=32&run=1')
+  await page.locator('#comment').fill('复核转入面积')
+  await page.getByRole('button',{name:'新增批注'}).click()
+  await page.getByRole('button',{name:'标记处理'}).click()
+  expect(JSON.parse(await downloadText('下载评审记录'))).toMatchObject({
+    snapshot:3,run:1,review:[{msg:'复核转入面积',done:true}],
+  })
+  expect(errors).toEqual([])
 })

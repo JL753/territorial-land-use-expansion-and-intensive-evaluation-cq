@@ -54,6 +54,12 @@ function remember(){
  let q=new URLSearchParams({style:['jade','night','paper'][theme],page:fn,county:code,year,metric,weight:weight?'equal':'entropy',run,view:tilt?'3d':'2d'})
  if(pairedCode&&fn===20)q.set('compare',pairedCode)
  if(wipe){q.set('ref',ref);q.set('split',split)}
+ if(fn===15)q.set('period',patternYear)
+ if(fn===16){q.set('base',factorYear);q.set('strata',strata)}
+ if(fn===17)q.set('k',neigh)
+ if(fn===18){q.set('target',horizon);q.set('rate',rate)}
+ if(fn===19){q.set('interval',ruleY);q.set('threshold',limit)}
+ if(fn===23)q.set('prior',prior)
  atlasBridge.sync(q)
 }
 function render(){
@@ -84,7 +90,7 @@ function content(){
  if(fn===25)return studyStrip()+reports()
  if(fn===27)return chatRoom()
  if(fn>=11&&fn<=13)return analysis()+(fn===11?expansion():fn===12?actions(jump(23),jump(17),jump(24)):matched())
- return title(name(fn),B[fn][4],tag(how(fn))+btn('设计说明','brief('+fn+')','info'))+({9:providers,10:quality,14:shock,17:spatialStats,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments,33:recoveryGuide}[fn]||workflow)()
+ return title(name(fn),B[fn][4],tag(how(fn))+btn('设计说明','brief('+fn+')','info'))+({9:providers,10:quality,14:shock,15:patternPanel,16:factorPanel,17:spatialStats,18:scenarioPanel,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments,33:recoveryGuide}[fn])()
 }
 function about(){popup('山城地研 · 三套方案',btn('影像与开源组件','credits()','book-open')+actions(...styles.map((v,i)=>btn(v,'closePop();styleTo('+i+')')))+tip('山水图志以地图选区为主。星夜指挥台同时对照全市变化和区县结果。实证研究室突出区县指标与方法核验。三套方案共用所有功能。')+tip('实证数据来自项目已发布的快照 3。交互分析在浏览器计算或读取归档结果。通过“当前资料库”进入本机服务，执行导入、审批、复算和报告导出。')+jump(34,'打开完整功能索引','grid-2x2','btn solid'))}
 function directory(){return title('功能索引','F01 — F33　·　按原始蓝图逐项查看用途、联动页面和实现范围',btn('图集说明','about()','info'))+'<div class="tools space">'+seg(['全部','实证数据','交互分析','工作区','操作指引'],kind,'setKind')+'<input type="search" class="entry finder" placeholder="搜索功能编号或名称" value="'+esc(searchTerm)+'" oninput="searchTerm=this.value;directoryRows()"></div><div id="directory">'+dirRows()+'</div>'}
@@ -152,7 +158,7 @@ function spatialStats(){let i=[4,6,8].indexOf(neigh);return actions(seg(['4 近�
 function setK(i){neigh=[4,6,8][i];render()}
 function alerts(){return card('分类突变筛查',actions(drop(allYears.slice(1).map(y=>y+' 年'),ruleY-2018,'setRuleY'),'<label class="flex">净变化绝对值 ≥ <input type="range" min="0" max="250" step="5" value="'+limit+'" oninput="limit=+this.value;updateAlerts()"><b id="threshold">'+limit+'</b> km²</label>')+tip('只对历史数据试算。阈值可调整，不发送通知，也不判断违法用地。')+'<div id="warnings">'+alertRows()+'</div>')}
 function alertRows(){let a=D.filter(d=>Math.abs(d.a[ruleY-2017][1])>=limit).sort((a,b)=>Math.abs(b.a[ruleY-2017][1])-Math.abs(a.a[ruleY-2017][1]));return tag(a.length+' 个区县达到阈值')+table(['区县','净变化 km²','方向','定位'],a.map(d=>[d.n,fmt(d.a[ruleY-2017][1]),d.a[ruleY-2017][1]>0?'净增加':'净减少',btn('地图',"goMap(1,"+ruleY+",'"+d.c+"')",'map','ink')]))}
-function updateAlerts(){$('#threshold').textContent=limit;$('#warnings').innerHTML=alertRows()}
+function updateAlerts(){remember();$('#threshold').textContent=limit;$('#warnings').innerHTML=alertRows()}
 function setRuleY(i){ruleY=i+2018;render()}
 const runSelect=(n,f)=>drop(runs.map((x,i)=>'#'+(i+1)+' '+x+' '+periods[i]),n-1,f)
 function runPick(i){run=i+1;render()}
@@ -165,19 +171,116 @@ function resultCSV(){csv('运行'+run,rowsOut())}
 function geoJSON(){download('运行'+run+'.geojson',JSON.stringify({type:'FeatureCollection',features:D.filter(d=>archive[run].rows[d.c]).map(d=>({type:'Feature',properties:{name:d.n,code:d.c,run,results:archive[run].rows[d.c]},geometry:{type:'Polygon',coordinates:d.r.map(r=>r.map(([x,y])=>[105.28333333+x/120,32.20833333-y/120]))}}))}))}
 async function makeZip(){let n=run,w=new zip.ZipWriter(new zip.BlobWriter('application/zip'),{useWebWorkers:false,level:0});for(let [k,v] of Object.entries({'results.csv':'\ufeff'+rowsOut().map(x=>x.join(',')).join('\r\n'),'parameters.json':JSON.stringify(archive[n].params,null,2),'assets.json':JSON.stringify(assets,null,2),'readme.txt':'重庆市资料快照 3 · 运行 '+n+' · 结果核验包。未附栅格原件。'}))await w.add(k,new zip.TextReader(v),{level:0});let a=document.createElement('a');a.href=URL.createObjectURL(await w.close());a.download='快照3_运行'+n+'.zip';a.click();if($('#exportstate'))$('#exportstate').textContent='已生成运行 #'+n+' 的核验包。'}
 function mapSVG(){let y=years().includes(year)?year:years().at(-1);download('重庆市'+metrics[metric]+y+'.svg',`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="880" viewBox="0 0 1000 880"><rect width="100%" height="100%" fill="white"/><text x="44" y="52" font-size="26">重庆市 · ${metrics[metric]}（${unit()}）　${y} 年</text><text x="44" y="83" font-size="16">${mode()}</text><g transform="translate(135 105) scale(1.2 1.37)">${D.map(d=>'<path d="'+d.r.map(r=>'M'+r.join('L')+'Z').join('')+'" fill="'+colour(value(d,y))+'" fill-rule="evenodd" stroke="white"/>').join('')}</g>${pal().map((x,i)=>'<rect x="'+(45+i*128)+'" y="790" width="128" height="12" fill="'+x+'"/><text x="'+(45+i*128)+'" y="825">'+(i?'≥ '+breaks()[i-1]:'＜ '+breaks()[0])+'</text>').join('')}<text x="45" y="860">DataV 近似校正界线 · 仅作区县研究 · 遥感建成类不等于法定建设用地</text></svg>`)}
-function workflow(){
- const methods={
-   15:'景观指标需要斑块级栅格和邻域定义。当前成果仅支持核查区县转移与空间统计。',
-   16:'驱动分析需要额外的解释变量和样本外验证，不能将现有相关系数解释为因果效应。',
-   18:'情景预测尚无验证后的模型，现有历史数据仅供对照。'
- }
- return card('方法范围',tip(methods[fn]||'该功能未配置。')+actions(btn('进入分析实验室','nav(2)'),jump(17,'查看实证空间统计')))
+// Derived from the fixed atlas only. Never write scenario output into observations.
+let patternYear=2023, factorYear=2020, strata=4, horizon=2030, rate=1
+
+function patternRows(d){
+ return allYears.slice(1).map(y=>{
+   const [adjacent,isolated,unknown]=stats[d.c+'-'+y].slice(3).map(Number)
+   const known=adjacent+isolated
+   const gains=(flows[d.c+'-'+y]||[]).filter(row=>row[1]==='建成区域'&&row[2]>0)
+   const totalGain=sum(gains.map(row=>row[2]))
+   const diversity=totalGain?sum(gains.map(row=>{
+     const p=row[2]/totalGain
+     return -p*Math.log(p)
+   })):null
+   return [d.c,d.n,y,adjacent,isolated,unknown,known?100*adjacent/known:null,diversity]
+ })
 }
-function draft(){let n=run,r=archive[n],draftText=runs[n-1]+'（'+periods[n-1]+'）\n\n基于重庆市资料快照 3、运行 #'+n+'，研究样本涉及 '+Object.keys(r.rows).length+' 个区县。'+(n===1?'2021—2022 年 IO 建成分类净增 3548.99 km²，下一年净减 672.25 km²。应回查影像和分类变化。':n===10||n===13?'共同有效范围完整的样本较少，相关系数为 '+(n===10?'0.50':'−0.20')+'，不能向全市外推。':n===2||n===5?'仅用于本年度存量描述，不跨算法版本推断变化。':'本组采用'+(r.params.weight_mode==='entropy'?'熵权':'等权')+' TOPSIS。承载强度和产出表现限于同组比较。')+'\n\n遥感建成类不能替代法定调查地类。';return card('选择运行并审校',actions(runSelect(run,'runPick'),tag('本地模板 · 无外部模型'))+tip('在当前页面按运行暂存修改。刷新前请下载需要保留的草稿。')+'<textarea id="draft" rows="10" class="entry">'+draftText+'</textarea>'+actions(btn('下载当前草稿',"download('报告草稿.txt',$('#draft').value)",'download'),jump(32,'进入评审')))}
-function comments(){return card('本地评审记录',actions(runSelect(run,'runPick'),drop(['研究者','指导教师','复核者'],role,'roleTo'))+tip('角色和批注仅供预演，不会发送给其他人。')+'<textarea id="comment" class="entry" rows="3" placeholder="记录该运行需要复核的指标或来源"></textarea>'+btn('新增批注','postComment()','plus','btn solid')+notes.filter(x=>x.n===run).map(x=>'<div class="box space">'+info(x.role,x.done?'已处理':'待复核')+tip(esc(x.msg))+btn(x.done?'重新打开':'标记处理','toggleNote('+notes.indexOf(x)+')')+'</div>').join(''))}
+function patternPanel(){
+ const rows=patternRows(district())
+ const now=rows[patternYear-2018]
+ const gains=(flows[code+'-'+patternYear]||[]).filter(r=>r[1]==='建成区域'&&r[2]>0).sort((a,b)=>b[2]-a[2])
+ const area=sum(gains.map(row=>row[2]))
+ return actions(dSel(),drop(allYears.slice(1).map(y=>(y-1)+' — '+y),patternYear-2018,'patternPeriod'),
+   btn('导出格局 CSV','exportPatterns()','download'),btn('转入地图','goMap(3,patternYear)','map'))+
+   '<div class="grid space">'+card('新增像元的邻接结构',info('邻接占比',now[6]==null?'—':fmt(now[6])+'%')+
+     info('邻接 / 非邻接',now[3]+' / '+now[4])+info('未知',now[5])+
+     tip('以四邻域判断与原有建成类的邻接关系。未知像元不计入比例。'))+
+   card('转入来源的多样性',info('Shannon 指数 H',fmt(now[7],4))+
+     gains.map(([label,,v])=>bar(label,fmt(v)+' km²',100*v/area)).join('')+
+     tip('H = −Σ p ln p，p 为各来源在转入面积中的份额。此处只描述转入构成，斑块数和破碎度需要原始栅格。'))+'</div>'+
+   card('历年变化 · '+district().n,table(['期末年','邻接','非邻接','未知','邻接 %','来源 H'],
+     rows.map(r=>[...r.slice(2,6),fmt(r[6]),fmt(r[7],4)])))
+}
+function patternPeriod(i){patternYear=2018+i;render()}
+function exportPatterns(){
+ csv('新增格局_2018-2023',[['区县码','区县','期末年','邻接','非邻接','未知','邻接占比%','转入来源H'],...D.flatMap(patternRows)])
+}
+
+const drivers=['常住人口承载强度','地均第二产业增加值','地均第三产业增加值']
+function dispersion(values){
+ const mean=sum(values)/values.length
+ return sum(values.map(value=>(value-mean)**2))
+}
+function factorResult(k){
+ // Base-year ESA intensities vs the following IO interval. Equal values stay together.
+ const sample=D.map(d=>[d.e[factorYear-2020][7+k],d.a[factorYear+1-2017][4],d.n])
+   .filter(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)).sort((a,b)=>a[0]-b[0])
+ const cuts=Array.from({length:strata-1},(_,i)=>sample[Math.ceil((i+1)*sample.length/strata)-1]?.[0])
+ const groups=Array.from({length:strata},()=>[])
+ for(const row of sample)groups[cuts.filter(c=>row[0]>c).length].push(row)
+ const ss=rows=>dispersion(rows.map(r=>r[1]))
+ const total=ss(sample)
+ const filled=groups.filter(g=>g.length)
+ return {q:total?1-sum(filled.map(ss))/total:null,groups:filled,n:sample.length}
+}
+function factorPanel(){
+ const results=drivers.map((_,i)=>factorResult(i))
+ return actions(seg(['2020 → 2021','2021 → 2022'],factorYear-2020,'basePeriod'),
+   seg(['3 层','4 层','5 层'],strata-3,'setStrata'),btn('导出分层 CSV','exportGroups()','download'),
+   btn('期末净变化','goMap(1,factorYear+1)','map'))+
+   card('区县扩张强度的分层差异',results.map((r,i)=>bar(drivers[i],'q = '+fmt(r.q,4),100*r.q)).join('')+
+     tip('按基期 ESA 建成类承载或产出强度分位分层，同值同层。以随后一年的 IO 扩张强度为因变量，q = 1 − 层内离差平方和 / 总离差平方和。跨源探索只描述组间差异，未经显著性检验，不能解释为因果。'))+
+   card('分层明细',table(['因子','层次（低到高）','区县数','平均扩张强度 %','区县'],
+     results.flatMap((r,i)=>r.groups.map((g,j)=>[drivers[i],j+1,g.length,fmt(sum(g.map(row=>row[1]))/g.length,4),g.map(row=>row[2]).join('、')]))))
+}
+function basePeriod(i){factorYear=2020+i;render()}
+function setStrata(i){strata=i+3;render()}
+function exportGroups(){
+ csv('因子分层_'+factorYear,[['基期','因子','q','层次','区县','基期因子值','随后一年扩张强度%'],
+   ...drivers.flatMap((title,i)=>{
+     const result=factorResult(i)
+     return result.groups.flatMap((group,j)=>group.map(([x,y,n])=>[factorYear,title,result.q,j+1,n,x,y]))
+   })])
+}
+
+function projectedArea(d,pct,y){
+ const bound=archive[1].rows[d.c][2023].county_area_km2[0]
+ return Math.min(bound,d.a[6][0]*(1+pct/100)**(y-2023))
+}
+function scenarioRows(){
+ return D.map(d=>[d.c,d.n,d.a[6][0],...[rate-1,rate,rate+1].map(pct=>projectedArea(d,pct,horizon))])
+}
+function scenarioPanel(){
+ const rows=scenarioRows()
+ const years=Array.from({length:horizon-2022},(_,i)=>2023+i)
+ const paths=[rate-1,rate,rate+1]
+ const headings=['区县','2023 遥感分类',...paths.map(r=>fmt(r,1)+'% / 年')]
+ return actions(dSel(),drop([2025,2030,2035,2040].map(y=>'目标年 '+y),[2025,2030,2035,2040].indexOf(horizon),'setHorizon'),
+   drop(Array.from({length:17},(_,i)=>'中方案 '+fmt(i/2-3,1)+'% / 年'),(rate+3)*2,'setRate'),
+   btn('导出情景 CSV','exportScenario()','download'))+
+   '<div class="grid space">'+card(district().n+' · 中方案（km²）',
+     chart(years.map(y=>projectedArea(district(),rate,y)),years.map(y=>y===2023||y===horizon||y%5===0?y:''),510,190,horizon))+
+   card(horizon+' 年 · 全市假设值',paths.map((r,i)=>info('年变化率 '+fmt(r,1)+'%',fmt(sum(rows.map(row=>row[i+3])))+' km²')).join('')+
+     tip('按 2023 年 IO 建成类面积复利推演，单区县上限为其参考边界面积。高低方案上下浮动 1 个百分点。未引入规划约束或空间分配模型，仅用于参数敏感性实验。'))+'</div>'+
+   card('区县情景对照 · km²',table(headings,rows.map(row=>[row[1],...row.slice(2).map(v=>fmt(v))])))
+}
+function setHorizon(i){horizon=[2025,2030,2035,2040][i];render()}
+function setRate(i){rate=i/2-3;render()}
+function exportScenario(){
+ csv('情景假设_'+horizon,[['区县码','区县','2023分类_km2',...[rate-1,rate,rate+1].map(r=>horizon+'年_年变化率'+r+'%_km2')],...scenarioRows()])
+}
+function draft(){let n=run,r=archive[n],draftText=runs[n-1]+'（'+periods[n-1]+'）\n\n基于重庆市资料快照 3、运行 #'+n+'，研究样本涉及 '+Object.keys(r.rows).length+' 个区县。'+(n===1?'2021—2022 年 IO 建成分类净增 3548.99 km²，下一年净减 672.25 km²。应回查影像和分类变化。':n===10||n===13?'共同有效范围完整的样本较少，相关系数为 '+(n===10?'0.50':'−0.20')+'，不能向全市外推。':n===2||n===5?'仅用于本年度存量描述，不跨算法版本推断变化。':'本组采用'+(r.params.weight_mode==='entropy'?'熵权':'等权')+' TOPSIS。承载强度和产出表现限于同组比较。')+'\n\n遥感建成类不能替代法定调查地类。';return card('选择运行并审校',actions(runSelect(run,'runPick'),tag('本地模板 · 无外部模型'))+tip('在当前页面按运行暂存修改。离开图集或刷新前请下载需要保留的草稿。')+'<textarea id="draft" rows="10" class="entry">'+draftText+'</textarea>'+actions(btn('下载当前草稿',"download('报告草稿.txt',$('#draft').value)",'download'),jump(32,'进入评审')))}
+function comments(){return card('本地评审记录',actions(runSelect(run,'runPick'),drop(['研究者','指导教师','复核者'],role,'roleTo'))+tip('批注只保留在本页。请在离开图集前下载评审记录。')+'<textarea id="comment" class="entry" rows="3" placeholder="记录该运行需要复核的指标或来源"></textarea>'+actions(btn('新增批注','postComment()','plus','btn solid'),btn('下载评审记录','saveReview()','download'))+notes.filter(x=>x.n===run).map(x=>'<div class="box space">'+info(x.role,x.done?'已处理':'待复核')+tip(esc(x.msg))+btn(x.done?'重新打开':'标记处理','toggleNote('+notes.indexOf(x)+')')+'</div>').join(''))}
 let role=0,notes=[]
 function roleTo(i){role=i;render()}
 function postComment(){let msg=$('#comment').value.trim();if(msg){notes.push({n:run,msg,role:['研究者','指导教师','复核者'][role],done:false});render()}}
+function saveReview(){
+ const review=notes.filter(x=>x.n===run).map(({role,msg,done})=>({role,msg,done}))
+ if(!review.length){popup('暂无评审记录',tip('请先为该运行新增批注。'));return}
+ download('运行'+run+'_评审.json',JSON.stringify({snapshot:3,run,title:runs[run-1],review},null,2))
+}
 function toggleNote(i){notes[i].done=!notes[i].done;render()}
 function health(){return card('浏览器自检',tip('自检只验证归档图集载入的数据。下方另列本机后端返回的服务状态。')+table(['检查项','本地检查结果'],[['功能索引',new Set(sets.flat().filter(x=>x>0&&x<=33)).size+' / 33'],['区县边界',D.length+' / 38'],['归档摘要',Object.values(assets).filter(x=>/^[a-f0-9]{64}$/.test(x)).length+' / 12'],['单期观测',D.flatMap(d=>d.a).length+' / 266'],['运行记录',archive.filter(Boolean).length+' / 13'],['净变化平衡',D.flatMap(d=>d.a.slice(1)).filter(x=>Math.abs(x[2]-x[3]-x[1])<.00001).length+' / 228'],['DEM 加载',heightData?'已加载':'未就绪']])+actions(btn('重新检查','render()','refresh-cw'),jump(33)))+card('本机服务','<div id="services" role="status">正在查询服务状态…</div>')}
 const edits={}
@@ -229,7 +332,23 @@ window.landAtlas = {
    wipe=false
    beforeCompare=null
    if(ref===year)ref=year===2017?2018:year-1
+   const read=(key,options,fallback)=>q.has(key)&&options.includes(Number(q.get(key)))?Number(q.get(key)):fallback
    const target=Number(q.get('page'))
+   if(target===15)patternYear=read('period',allYears.slice(1),2023)
+   if(target===16){
+     factorYear=read('base',[2020,2021],2020)
+     strata=read('strata',[3,4,5],4)
+   }
+   if(target===17)neigh=read('k',[4,6,8],4)
+   if(target===18){
+     horizon=read('target',[2025,2030,2035,2040],2030)
+     rate=read('rate',Array.from({length:17},(_,i)=>i/2-3),1)
+   }
+   if(target===19){
+     ruleY=read('interval',allYears.slice(1),2022)
+     limit=read('threshold',Array.from({length:51},(_,i)=>i*5),100)
+   }
+   if(target===23)prior=read('prior',runs.map((_,i)=>i+1),run===4?3:4)
    if(target===1 || destinations[target]){
      openF(0)
      if(target===1)workspaceMenu()
@@ -256,6 +375,11 @@ window.landAtlas = {
    compareCounty='500116'
    kindYear=2020
    ruleY=2022
+   patternYear=2023
+   factorYear=2020
+   strata=4
+   horizon=2030
+   rate=1
    historyQA=[]
    composeText=''
    notes=[]
