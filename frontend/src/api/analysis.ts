@@ -124,6 +124,20 @@ export interface IndicatorCorrelation {
   year: number; indicator_a: string; indicator_a_label: string; indicator_b: string; indicator_b_label: string
   rho: number | null; n: number; reason: string | null; high_correlation: boolean
 }
+export interface AdjacencyDiagnostic {
+  region_code: string
+  start_year: number
+  year: number
+  adjacent_pixels: number | null
+  non_adjacent_pixels: number | null
+  unknown_adjacency_pixels: number | null
+  known_gain_pixels: number | null
+  adjacent_share_known: number | null
+  unknown_share_total: number | null
+  displacement_m: number | null
+  bearing_deg: number | null
+  evidence_key: string
+}
 export interface GlobalMoran {
   i: number | null
   expected_i: number | null
@@ -168,6 +182,7 @@ export interface Charts {
   quadrants?: QuadrantPoint[]
   quadrant_thresholds?: QuadrantThresholds | null
   spatial_autocorrelation?: SpatialAutocorrelation | null
+  adjacency?: AdjacencyDiagnostic[]
 }
 export interface RunEvidence {
   run_id: number; snapshot_id: number; method_version: string; evidence_key: string; details: Record<string, unknown>

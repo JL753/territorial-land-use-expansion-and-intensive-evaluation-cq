@@ -6,6 +6,8 @@ METRICS = {
     "topsis_score": "score", "association_intensity_pct": "%", "association_topsis_score": "score",
     "local_moran_i_expansion": "I", "lisa_q_expansion": "q",
     "local_moran_i_intensive": "I", "lisa_q_intensive": "q",
+    "displacement_m": "m", "bearing_deg": "°",
+    "adjacent_pixels": "pixels", "non_adjacent_pixels": "pixels", "unknown_adjacency_pixels": "pixels",
 }
 
 

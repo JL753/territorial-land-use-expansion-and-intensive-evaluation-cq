@@ -68,7 +68,7 @@ def map_results(request: Request, run_id: int) -> Response:
 
 
 @extend_schema(operation_id="analysis_result_charts", parameters=[RUN_ID, REGION],
-               description="Registered chart sequences, transitions, sensitivity, descriptive association and versioned spatial autocorrelation diagnostics for the run.",
+               description="Registered chart sequences, transitions, centroid/adjacency diagnostics, sensitivity, descriptive association and versioned spatial autocorrelation for the run.",
                responses={200: ChartsRead, **RESULT_ERRORS})
 @api_view(["GET"])
 @handle_problem

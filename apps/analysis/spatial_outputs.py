@@ -65,6 +65,18 @@ def add_interval(output: ComputedRun, run: AnalysisRun, *, code: str, boundary_i
         ADJACENCY_METRICS, result.adjacency if result.adjacency is not None else (None, None, None), strict=True,
     )})
     output.add_rows(rows, region_code=code, year=end, start_year=start, evidence_key=key)
+    adjacency_values = tuple(result.adjacency) if result.adjacency is not None else (None, None, None)
+    adjacent, non_adjacent, unknown = adjacency_values
+    known_gain = adjacent + non_adjacent if adjacent is not None and non_adjacent is not None else None
+    total_gain = known_gain + unknown if known_gain is not None and unknown is not None else None
+    output.charts.setdefault("adjacency", []).append({
+        "region_code": code, "start_year": start, "year": end,
+        "adjacent_pixels": adjacent, "non_adjacent_pixels": non_adjacent, "unknown_adjacency_pixels": unknown,
+        "known_gain_pixels": known_gain,
+        "adjacent_share_known": adjacent / known_gain if known_gain else None,
+        "unknown_share_total": unknown / total_gain if total_gain else None,
+        "displacement_m": result.displacement_m, "bearing_deg": result.bearing_deg, "evidence_key": key,
+    })
     for (src, dst), area in (result.transition_areas_km2 or {}).items():
         output.charts["transitions"].append({"region_code": code, "start_year": start, "year": end,
                                              "from_class": src, "to_class": dst, "from_label": early["classes"][str(src)],

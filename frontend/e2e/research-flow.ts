@@ -150,11 +150,16 @@ export async function verifyExports(page: Page, runs: Research, net: ResultRow) 
     expect(report).toContain(text)
   }
   await selectHistory(page, expansion)
+  const expansionReport = await downloadText(page, page.getByRole('link', { name: '下载报告', exact: true }))
+  expect(expansionReport).toContain('建设用地扩张空间特征')
+  expect(expansionReport).toContain('四邻域')
   const csv = await downloadText(page, page.getByRole('link', { name: '下载 CSV', exact: true }))
   // This synthetic export has no quoted cells: all identifiers and units are fixed and contain no commas.
   const [header, ...lines] = csv.trim().split(/\r?\n/).map((line) => line.split(','))
   expect(lines.every((line) => line.length === header.length)).toBe(true)
   const fields = lines.map((columns) => Object.fromEntries(header.map((name, index) => [name, columns[index]])))
+  expect(fields.some((row) => row.metric === 'adjacent_pixels')).toBe(true)
+  expect(fields.some((row) => row.metric === 'displacement_m')).toBe(true)
   const row = fields.find((record) => record.region_code === A && record.metric === 'net_area_km2')
   expect(row).toMatchObject({ evidence_key: net.evidence_key, run_id: String(expansion.run_id), snapshot_id: String(expansion.snapshot_id),
     method_version: expansion.method_version, boundary_edition_id: String(expansion.boundary_edition_id), year: '2020', start_year: '2015', unit: 'km²' })
