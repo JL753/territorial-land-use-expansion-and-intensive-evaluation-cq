@@ -14,6 +14,14 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 
+# Match the archived cloud preview state on a clean local launch.
+# Set LAND_START_PATH=/ to open the live data-library workspace instead.
+DEFAULT_START_PATH = (
+    "/?source=archive&style=jade&page=25&county=500101"
+    "&year=2023&metric=1&weight=entropy&run=1&view=3d"
+)
+
+
 
 def prepare_state():
     # Never combine one database with the blobs of another installation.
@@ -51,7 +59,10 @@ def manage(*args):
 
 
 def serve(port):
-    url = f"http://{HOST}:{port}/"
+    start_path = os.environ.get("LAND_START_PATH", DEFAULT_START_PATH)
+    if not start_path.startswith("/") or start_path.startswith("//") or any(c in start_path for c in "\r\n"):
+        sys.exit("LAND_START_PATH 必须是以单个 / 开头的本地站内路径。")
+    url = f"http://{HOST}:{port}{start_path}"
     children = []
     try:
         for args in (("run_job_worker",), ("runserver", f"{HOST}:{port}", "--noreload")):
