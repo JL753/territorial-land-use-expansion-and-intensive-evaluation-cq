@@ -111,21 +111,52 @@ def read_dependency_rows(run: AnalysisRun, *, metrics: list[str], years: list[in
     return rows
 
 
+def _adjacency_from_series(series: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[tuple[str, int | None, int], dict[str, Any]] = {}
+    keys = {"adjacent_pixels", "non_adjacent_pixels", "unknown_adjacency_pixels", "displacement_m", "bearing_deg"}
+    for row in series:
+        if row["metric"] not in keys:
+            continue
+        key = (row["region_code"], row["start_year"], row["year"])
+        item = grouped.setdefault(key, {
+            "region_code": row["region_code"], "start_year": row["start_year"], "year": row["year"],
+            "adjacent_pixels": None, "non_adjacent_pixels": None, "unknown_adjacency_pixels": None,
+            "displacement_m": None, "bearing_deg": None, "evidence_key": row["evidence_key"],
+        })
+        item[row["metric"]] = row["value"]
+    output = []
+    for item in grouped.values():
+        adjacent, non_adjacent, unknown = (item["adjacent_pixels"], item["non_adjacent_pixels"],
+                                            item["unknown_adjacency_pixels"])
+        known = adjacent + non_adjacent if adjacent is not None and non_adjacent is not None else None
+        total = known + unknown if known is not None and unknown is not None else None
+        output.append({
+            **item, "known_gain_pixels": known,
+            "adjacent_share_known": adjacent / known if adjacent is not None and known else None,
+            "unknown_share_total": unknown / total if unknown is not None and total else None,
+        })
+    return sorted(output, key=lambda row: (row["year"], row["region_code"]))
+
+
 def read_charts(run: AnalysisRun, *, region_code: str | None = None) -> dict[str, Any]:
     data = _json_artifact(run, "charts")
     _validate_filters(run, None, None, region_code)
-    metrics = {"expansion": ["target_area_km2", "net_area_km2", "annual_intensity_pct"],
+    metrics = {"expansion": ["target_area_km2", "net_area_km2", "annual_intensity_pct", "displacement_m",
+                             "bearing_deg", "adjacent_pixels", "non_adjacent_pixels", "unknown_adjacency_pixels"],
                "intensive": ["topsis_score", "equal_score", "topsis_rank", "equal_rank"],
-               "association": ["association_intensity_pct", "association_topsis_score"]}[run.kind]
+               "association": ["association_intensity_pct", "association_topsis_score", "local_moran_i_expansion",
+                               "lisa_q_expansion", "local_moran_i_intensive", "lisa_q_intensive"]}[run.kind]
     _, series = _query_rows(artifact_path(run, "rows"), {"metrics": metrics, "region_code": region_code})
     payload = {"run_id": run.pk, "snapshot_id": run.snapshot_id, "series": series,
                "ranking": sorted((row for row in series if row["metric"] == "topsis_rank"),
                                  key=lambda row: (row["year"], row["value"], row["region_code"])),
-               "transitions": [], "scatter": [], "sensitivity": None, "association": None, "groups": [],
+               "transitions": [], "adjacency": [], "scatter": [], "sensitivity": None, "association": None, "groups": [],
                "indicator_correlations": [], "correlation_threshold": 0.8, "quadrants": [], "quadrant_thresholds": None,
                "spatial_autocorrelation": None, **data}
+    if run.kind == "expansion" and not payload["adjacency"]:
+        payload["adjacency"] = _adjacency_from_series(series)
     if region_code is not None:
-        for key in ("transitions", "scatter"):
+        for key in ("transitions", "scatter", "adjacency"):
             payload[key] = [row for row in payload[key] if row["region_code"] == region_code]
         if payload["sensitivity"] is not None:
             payload["sensitivity"]["rank_ranges"] = [row for row in payload["sensitivity"]["rank_ranges"] if row["region_code"] == region_code]

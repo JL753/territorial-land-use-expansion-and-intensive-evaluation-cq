@@ -196,6 +196,21 @@ class SpatialAutocorrelation(serializers.Serializer):
     intensive_score = SpatialVariable()
 
 
+class AdjacencyDiagnostic(serializers.Serializer):
+    region_code = RegionCode()
+    start_year = PositiveYear()
+    year = PositiveYear()
+    adjacent_pixels = serializers.IntegerField(min_value=0, allow_null=True)
+    non_adjacent_pixels = serializers.IntegerField(min_value=0, allow_null=True)
+    unknown_adjacency_pixels = serializers.IntegerField(min_value=0, allow_null=True)
+    known_gain_pixels = serializers.IntegerField(min_value=0, allow_null=True)
+    adjacent_share_known = serializers.FloatField(min_value=0, max_value=1, allow_null=True)
+    unknown_share_total = serializers.FloatField(min_value=0, max_value=1, allow_null=True)
+    displacement_m = serializers.FloatField(min_value=0, allow_null=True)
+    bearing_deg = serializers.FloatField(min_value=0, max_value=360, allow_null=True)
+    evidence_key = Sha256()
+
+
 class ChartsRead(serializers.Serializer):
     run_id = PositiveId()
     snapshot_id = PositiveId()
@@ -211,3 +226,4 @@ class ChartsRead(serializers.Serializer):
     quadrants = QuadrantPoint(many=True)
     quadrant_thresholds = QuadrantThresholds(allow_null=True)
     spatial_autocorrelation = SpatialAutocorrelation(allow_null=True, required=False)
+    adjacency = AdjacencyDiagnostic(many=True, required=False)

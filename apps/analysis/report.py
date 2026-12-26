@@ -71,6 +71,43 @@ def render_report(run: AnalysisRun, output: ComputedRun, metrics: list[dict[str,
             labels = {"HH": "高扩张-高集约", "HL": "高扩张-低集约", "LH": "低扩张-高集约", "LL": "低扩张-低集约"}
             summary = "、".join(f"{labels[key]} {counts.get(key, 0)} 县" for key in ("HH", "HL", "LH", "LL"))
             lines.append(f"- 四象限：按匹配样本中位数阈值（扩张 {thresholds['x']:.12g}、集约 {thresholds['y']:.12g}）划分；{summary}。分类为相对分组，不代表因果或政策等级。")
+    adjacency_rows = output.charts.get("adjacency", [])
+    if adjacency_rows:
+        complete_adjacency = [row for row in adjacency_rows if all(
+            row.get(key) is not None for key in
+            ("adjacent_pixels", "non_adjacent_pixels", "unknown_adjacency_pixels")
+        )]
+        displacements = [row["displacement_m"] for row in adjacency_rows if row.get("displacement_m") is not None]
+        lines.extend(["", "## 建设用地扩张空间特征"])
+        lines.append(
+            f"- 重心位移可计算区县期间 {len(displacements)} 条；"
+            + (f"范围 {min(displacements):.6g}–{max(displacements):.6g} m。" if displacements else "无可计算重心位移。")
+        )
+        if complete_adjacency:
+            adjacent = sum(row["adjacent_pixels"] for row in complete_adjacency)
+            non_adjacent = sum(row["non_adjacent_pixels"] for row in complete_adjacency)
+            unknown = sum(row["unknown_adjacency_pixels"] for row in complete_adjacency)
+            known = adjacent + non_adjacent
+            total = known + unknown
+            known_share = adjacent / known * 100 if known else None
+            unknown_share = unknown / total * 100 if total else None
+            lines.append(
+                f"- 完整邻接判读 {len(complete_adjacency)}/{len(adjacency_rows)} 条县期间；"
+                f"邻接新增 {adjacent:,} 像元，非邻接新增 {non_adjacent:,} 像元，邻接未知 {unknown:,} 像元。"
+            )
+            lines.append("- 像元数为各县期间观测合计，跨期间可能重复覆盖同一地理位置，不代表唯一地理像元总数。")
+            lines.append(
+                f"- 邻接新增占已知新增比例：{known_share:.2f}%。" if known_share is not None
+                else "- 已知新增像元为零，无法计算邻接比例。"
+            )
+            lines.append(
+                f"- 邻接未知占全部新增像元比例：{unknown_share:.2f}%。" if unknown_share is not None
+                else "- 新增像元总数为零，无法计算未知邻接比例。"
+            )
+        else:
+            lines.append(f"- 邻接像元结构可完整判读的县期间为 0/{len(adjacency_rows)} 条。")
+        lines.append("- 邻接结构依据新增像元与期初建成类的四邻域关系统计，不等同于基于斑块形态的填充式、边缘式或跳跃式扩张分类。")
+
     spatial = output.charts.get("spatial_autocorrelation")
     if spatial is not None:
         lines.extend(["", "## 空间自相关诊断"])

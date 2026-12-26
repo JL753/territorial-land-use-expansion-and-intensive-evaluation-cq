@@ -13,8 +13,8 @@ import type { ChartOption } from './echartsSetup'
 
 const props = defineProps<{ run: Run; focus: ResultSelection; names?: Record<string, string>; chooseMetric?: boolean }>()
 const emit = defineEmits<{ pick: [focus: Partial<SelectionFocus>] }>()
-type ChartKind = 'trend' | 'ranking' | 'transitions' | 'sensitivity' | 'association' | 'groups' | 'correlation' | 'spatial'
-const labels: Record<ChartKind, string> = { trend: '趋势', ranking: '排行', transitions: '地类转移',
+type ChartKind = 'trend' | 'ranking' | 'transitions' | 'patterns' | 'sensitivity' | 'association' | 'groups' | 'correlation' | 'spatial'
+const labels: Record<ChartKind, string> = { trend: '趋势', ranking: '排行', transitions: '地类转移', patterns: '扩张空间特征',
   sensitivity: '权重敏感性', association: '扩张-集约关联', groups: '分组均值', correlation: '指标相关性', spatial: '空间自相关' }
 const county = computed(() => props.focus.regionCode)
 const { data: charts, loading, problem, reload } = useAnalysisQuery(async (signal) => {
@@ -29,7 +29,7 @@ const kind = ref<ChartKind>('trend')
 const hasRanking = computed(() => props.run.metrics.some((item) => item.key === 'topsis_rank'))
 const kinds = computed<ChartKind[]>(() => props.run.kind === 'association'
   ? props.run.method_version === 'matched-spatial-v2' ? ['association', 'spatial'] : ['association']
-  : props.run.kind === 'intensive' ? (hasRanking.value ? ['ranking', 'sensitivity', 'trend', 'correlation'] : ['sensitivity', 'trend', 'correlation']) : ['trend', 'transitions'])
+  : props.run.kind === 'intensive' ? (hasRanking.value ? ['ranking', 'sensitivity', 'trend', 'correlation'] : ['sensitivity', 'trend', 'correlation']) : ['trend', 'transitions', 'patterns'])
 watch(() => props.run.run_id, () => {
   kind.value = props.run.kind === 'association' ? 'association' : props.run.kind === 'intensive' && hasRanking.value ? 'ranking' : 'trend'
 }, { immediate: true })
@@ -65,6 +65,7 @@ const alt = computed(() => {
   if (kind.value === 'sensitivity') return `${name}，权重敏感性名次跨度 ${sensitivityExtent(value.sensitivity?.rank_ranges ?? null)} 名以内。`
   if (kind.value === 'correlation') return `按年度县级横截面计算指标 Spearman 相关系数；绝对值达到 ${value.correlation_threshold ?? 0.8} 时提示潜在冗余，不自动剔除指标。`
   if (kind.value === 'spatial') return '基于固定区县边界构建 Queen 邻接行标准化权重，分别计算扩张强度和集约得分的 Global Moran’s I 与局部 LISA；置换检验不作因果解释。'
+  if (kind.value === 'patterns') return '逐县展示建设用地空间重心位移、方位角及新增像元与期初建成类的四邻域邻接结构；未知邻接单独统计，不将像元邻接直接解释为斑块形态分类。'
   return `${name}，扩张强度与集约得分散点，n=${value.association?.n ?? value.scatter.length}；附中位数四象限分组，描述性口径，不证明因果。`
 })
 function pickChart(data: Record<string, unknown>) {
@@ -101,6 +102,23 @@ const spatialRows = computed(() => spatialDiagnostics.value.flatMap((item) =>
   item.value.local.map((row) => ({ ...row, variable_label: item.label, metric_key: item.metricKey })),
 ))
 const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => item.value.islands.length > 0))
+const patternRows = computed(() => (charts.value?.adjacency ?? []).map((row) => {
+  const total = row.known_gain_pixels !== null && row.unknown_adjacency_pixels !== null
+    ? row.known_gain_pixels + row.unknown_adjacency_pixels : null
+  return {
+    ...row,
+    total_pixels: total,
+    adjacent_share_total: total && row.adjacent_pixels !== null ? row.adjacent_pixels / total : null,
+    non_adjacent_share_total: total && row.non_adjacent_pixels !== null ? row.non_adjacent_pixels / total : null,
+  }
+}))
+const hasPatternBars = computed(() => patternRows.value.some((row) => row.total_pixels !== null))
+function shareLabel(value: number | null) {
+  return value === null ? '—' : `${(value * 100).toFixed(1)}%`
+}
+function barWidth(value: number | null) {
+  return value === null ? '0%' : `${(value * 100).toFixed(1)}%`
+}
 </script>
 
 <template>
@@ -125,7 +143,7 @@ const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => 
     <template v-else-if="charts">
       <p v-if="kind === 'trend' && !county" class="research-muted">按区划代码展示运行范围内前四县；选择区县可查看单县趋势。</p>
       <p v-if="kind === 'transitions'" class="research-muted">绘制面积最大的 12 对，表格列出前 40 对。</p>
-      <ChartPanel v-if="kind !== 'correlation' && kind !== 'spatial'" :key="`${kind}:${kind === 'trend' ? metric?.key ?? '' : ''}`" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
+      <ChartPanel v-if="kind !== 'correlation' && kind !== 'spatial' && kind !== 'patterns'" :key="`${kind}:${kind === 'trend' ? metric?.key ?? '' : ''}`" :kind="kind" :title="labels[kind]" :alt="alt" :options="option" :run="run" :year="focus.year" @pick="pickChart">
         <table v-if="kind === 'trend'" class="twin" aria-label="趋势表格视图">
           <thead><tr><th scope="col">区县</th><th scope="col">期次</th><th scope="col">数值</th></tr></thead>
           <tbody><tr v-for="row in trendTwin" :key="`${row.region_code}:${row.year}`">
@@ -205,6 +223,34 @@ const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => 
           </p>
         </template>
       </section>
+      <section v-else class="pattern-panel" aria-label="扩张重心与新增像元邻接结构">
+        <p>本页同时展示建设用地空间重心位移，以及新增建成类像元与期初建成类的四邻域邻接关系。邻接新增比例以可判读新增像元为分母；NoData 邻接未知单独统计。该指标不是基于完整斑块形态的填充式、边缘式或跳跃式分类。</p>
+        <p v-if="!patternRows.length" class="research-muted">该运行没有可展示的邻接与重心诊断记录。</p>
+        <div v-else class="pattern-table-wrap" tabindex="0" role="region" aria-label="扩张空间特征表格">
+          <table class="twin pattern-table" aria-label="区县扩张空间特征明细">
+            <thead><tr><th scope="col">区县</th><th scope="col">期间</th><th scope="col">重心位移 m</th><th scope="col">方位角 °</th><th scope="col">邻接新增像元</th><th scope="col">非邻接新增像元</th><th scope="col">邻接未知像元</th><th scope="col">已知新增邻接占比</th><th scope="col">未知邻接占比</th></tr></thead>
+            <tbody><tr v-for="row in patternRows" :key="`${row.region_code}:${row.start_year}:${row.year}`">
+              <td><button type="button" @click="$emit('pick', { regionCode: row.region_code, year: row.year, metric: 'displacement_m' })">{{ countyLabel(row.region_code, names) }}</button></td>
+              <td>{{ periodLabel(row.year, row.start_year) }}</td>
+              <td>{{ resultNumber(row.displacement_m) }}</td><td>{{ resultNumber(row.bearing_deg) }}</td>
+              <td><button type="button" @click="$emit('pick', { regionCode: row.region_code, year: row.year, metric: 'adjacent_pixels' })">{{ resultNumber(row.adjacent_pixels) }}</button></td>
+              <td>{{ resultNumber(row.non_adjacent_pixels) }}</td><td>{{ resultNumber(row.unknown_adjacency_pixels) }}</td>
+              <td>{{ shareLabel(row.adjacent_share_known) }}</td><td>{{ shareLabel(row.unknown_share_total) }}</td>
+            </tr></tbody>
+          </table>
+        </div>
+        <div v-if="hasPatternBars" class="pattern-legend" aria-label="邻接结构图例">
+          <span><i class="pattern-adjacent" />邻接新增</span><span><i class="pattern-nonadjacent" />非邻接新增</span><span><i class="pattern-unknown" />邻接未知</span>
+        </div>
+        <div v-for="row in patternRows" :key="`${row.region_code}:${row.start_year}:${row.year}:bar`" class="pattern-bar-row">
+          <span>{{ countyLabel(row.region_code, names) }}</span>
+          <div class="pattern-bar" role="img" :aria-label="`${countyLabel(row.region_code, names)} ${periodLabel(row.year, row.start_year)} 邻接新增 ${shareLabel(row.adjacent_share_total)}，非邻接新增 ${shareLabel(row.non_adjacent_share_total)}，未知 ${shareLabel(row.unknown_share_total)}`">
+            <i class="pattern-adjacent" :style="{ width: barWidth(row.adjacent_share_total) }" />
+            <i class="pattern-nonadjacent" :style="{ width: barWidth(row.non_adjacent_share_total) }" />
+            <i class="pattern-unknown" :style="{ width: barWidth(row.unknown_share_total) }" />
+          </div>
+        </div>
+      </section>
       <section v-if="kind === 'association'" class="quadrant-panel" aria-label="扩张与集约四象限分析">
         <p v-if="quadrantThresholds">按匹配区县样本中位数划分，扩张阈值 {{ quadrantThresholds.x.toFixed(3) }}，集约阈值 {{ quadrantThresholds.y.toFixed(3) }}；高值采用大于等于阈值。四象限是相对分组，不是政策等级。</p>
         <p v-else class="research-muted">有效配对区县不足，无法划分四象限。</p>
@@ -251,6 +297,19 @@ const spatialIslands = computed(() => spatialDiagnostics.value.filter((item) => 
 .spatial-table tr[data-cluster='HH'], .spatial-table tr[data-cluster='LL'] { background: var(--positive-surface); }
 .spatial-table tr[data-cluster='HL'], .spatial-table tr[data-cluster='LH'] { background: var(--warning-surface); }
 .spatial-table td small { display: block; color: var(--text-muted); font-size: .7rem; }
+.pattern-panel { display: grid; gap: .6rem; padding: .65rem 0; }
+.pattern-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
+.pattern-table-wrap { max-width: 100%; overflow: auto; }
+.pattern-table { min-width: 64rem; }
+.pattern-bar-row { display: grid; grid-template-columns: minmax(5rem, 8rem) minmax(8rem, 1fr); align-items: center; gap: .6rem; color: var(--text-muted); font-size: .75rem; }
+.pattern-bar { display: flex; overflow: hidden; height: .7rem; border-radius: 999px; background: var(--surface-field); }
+.pattern-bar i { display: block; height: 100%; }
+.pattern-adjacent { background: var(--positive); }
+.pattern-nonadjacent { background: var(--brand-500); }
+.pattern-unknown { background: var(--warning); }
+.pattern-legend { display: flex; flex-wrap: wrap; gap: .8rem; color: var(--text-muted); font-size: .75rem; }
+.pattern-legend span { display: inline-flex; align-items: center; gap: .3rem; }
+.pattern-legend i { width: .65rem; height: .65rem; border-radius: .15rem; }
 .quadrant-panel { display: grid; gap: .55rem; margin-top: .65rem; }
 .quadrant-panel p { margin: 0; color: var(--text-muted); font-size: .8rem; line-height: 1.5; }
 .quadrant-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
