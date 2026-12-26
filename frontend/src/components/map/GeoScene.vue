@@ -46,7 +46,7 @@ watch(() => route.query.view, (value) => {
   mode.value = next
   if (next !== '3d') terrainEnabled.value = false
   if (requested !== next) {
-    mapFailure.value = '当前环境不支持 WebGL 2，已回退到二维地图。'
+    mapFailure.value = '当前环境无法使用 WebGL 2，已回退到二维地图。'
     void router.replace({ query: { ...route.query, view: next } })
   }
 }, { immediate: true })
@@ -179,7 +179,7 @@ function rendererFailed() {
           </div>
         </div>
         <p v-if="mapFailure" class="research-warning scene-message" role="alert">{{ mapFailure }}</p>
-        <p v-else-if="!webgl && mode !== 'table'" class="scene-message" role="status">当前环境不支持 WebGL 2，三维地球不可用；二维地图仍可使用。</p>
+        <p v-else-if="!webgl && mode !== 'table'" class="scene-message" role="status">当前环境无法使用 WebGL 2，三维地球不可用；二维地图仍可使用。</p>
         <p v-if="linkProblem || problem" class="research-warning scene-message" role="alert">{{ linkProblem || problem }} <button v-if="problem" type="button" @click="refresh">重试</button></p>
         <p v-else-if="loading || findingRuns && !result" class="scene-message" role="status">正在读取运行…</p>
         <p v-else-if="run && !result" class="scene-message">该运行尚未发布结果。请在数据分析室查看进度。</p>
