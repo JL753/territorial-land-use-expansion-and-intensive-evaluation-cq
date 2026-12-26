@@ -63,6 +63,10 @@ export async function runResearch(page: Page, baseline: number, files: Synthetic
   await page.getByRole('combobox', { name: '比较末年', exact: true }).selectOption('2020')
   const association = await uiRun(page)
   expect(association).toMatchObject({ snapshot_id: baseline, kind: 'association', parameters: { year: 2020 } })
+  await expect(page.getByRole('button', { name: '空间自相关', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '空间自相关', exact: true }).click()
+  await expect(page.getByRole('region', { name: '全局与局部空间自相关诊断' })).toBeVisible()
+  await expect(page.getByRole('table', { name: '局部 LISA 区县结果' })).toBeVisible()
   return { expansion, intensive, association }
 }
 export type Research = Awaited<ReturnType<typeof runResearch>>
@@ -107,6 +111,16 @@ export async function confirmNumbers(page: Page, files: SyntheticFixtures, runs:
   expect(chart.association).toMatchObject({ n: files.truth.association.n, interpretation: files.truth.association.interpretation })
   expect(chart.association?.rho).toBeCloseTo(files.truth.association.rho, 12)
   expect(chart.scatter.map((point) => point.region_code).sort()).toEqual(Object.keys(files.counties).sort())
+  expect(chart.spatial_autocorrelation).toMatchObject({
+    available: true, weights: 'queen_contiguity_row_standardized', permutations: 999,
+  })
+  expect(chart.spatial_autocorrelation?.expansion_intensity_pct.global_moran.n).toBe(chart.association?.n)
+  expect(chart.spatial_autocorrelation?.intensive_score.local.length).toBe(chart.association?.n)
+  const lisaMap = await json<MapPage>(await page.request.get(`${RUNS}/${association.run_id}/map`, {
+    params: { metric: 'local_moran_i_expansion', year: 2020 },
+  }))
+  expect(lisaMap).toMatchObject({ run_id: association.run_id, year: 2020, metric: 'local_moran_i_expansion' })
+  expect(lisaMap.features.some((feature) => feature.properties.value !== null)).toBe(true)
   return net
 }
 
@@ -128,7 +142,8 @@ export async function verifyExports(page: Page, runs: Research, net: ResultRow) 
   const { expansion, association } = runs
   await selectHistory(page, association)
   const report = await downloadText(page, page.getByRole('link', { name: '下载报告', exact: true }))
-  for (const text of [`输入快照：${association.snapshot_id}`, association.method_version, '有效匹配 3 县', '不证明因果']) {
+  for (const text of [`输入快照：${association.snapshot_id}`, association.method_version, '有效匹配 3 县', '不证明因果',
+    '空间自相关诊断', "Global Moran's I", 'Benjamini-Hochberg FDR']) {
     expect(report).toContain(text)
   }
   await selectHistory(page, expansion)
