@@ -1,19 +1,20 @@
 const sets=[[0],[20,21,22,24],[11,12,13,14,15,16,17,18,19],[8,2,3,4,5,6,7,9,10],[25,23,26,32],[27,28],[31,29,30,33,1],[34]]
 titles[2]="研究分析";titles.push('系统管理','功能索引');symbols.push('settings-2','grid-2x2');titles[1]='空间探索';titles[5]='研究助手'
 let fn=20,wipe=false,ref=2017,split=50,run=3,prior=4,neigh=4,limit=100,kind=0,searchTerm='',topic=0,compareCounty='500116'
-const eq=(a,b)=>a===b?'on':'',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),id=n=>'F'+('0'+n).slice(-2),name=n=>B[n]?.[1]||titles[page],jump=(n,t=name(n),icon='',cls='btn')=>btn(t,'openF('+n+')',icon,cls),tip=t=>'<p class="sub space">'+t+'</p>',card=(h,t)=>'<section class="panel"><h2>'+h+'</h2><div class="space">'+t+'</div></section>',tag=t=>'<span class="tag">'+t+'</span>',actions=(...xs)=>'<div class="tools">'+xs.join('')+'</div>',info=(l,v)=>'<div class="line datum"><span>'+l+'</span><b>'+v+'</b></div>',dSel=()=>drop(D.map(d=>d.n),D.indexOf(district()),'pickDistrict'),how=n=>destinations[n]?'工作区':[15,16,18].includes(n)?'方法说明':[14,17,19,21,22,23,24,26,31].includes(n)?'交互分析':'实证数据'
+const eq=(a,b)=>a===b?'on':'',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),id=n=>'F'+('0'+n).slice(-2),name=n=>B[n]?.[1]||titles[page],jump=(n,t=name(n),icon='',cls='btn')=>btn(t,'openF('+n+')',icon,cls),tip=t=>'<p class="sub space">'+t+'</p>',card=(h,t)=>'<section class="panel"><h2>'+h+'</h2><div class="space">'+t+'</div></section>',tag=t=>'<span class="tag">'+t+'</span>',actions=(...xs)=>'<div class="tools">'+xs.join('')+'</div>',info=(l,v)=>'<div class="line datum"><span>'+l+'</span><b>'+v+'</b></div>',dSel=()=>drop(D.map(d=>d.n),D.indexOf(district()),'pickDistrict'),how=n=>destinations[n]||n===1?'工作区':n===33?'操作指引':[14,15,16,17,18,19,21,22,23,24,26,27,28,31,32].includes(n)?'交互分析':'实证数据'
 const bar=(n,v,p)=>'<div class="bar"><div class="line thin"><span>'+n+'</span><b>'+v+'</b></div><div class="track"><i class="'+(String(v).startsWith('-')?'down':'')+'" style="width:'+Math.max(1,p)+'%"></i></div></div>'
 let pairedCode=null
 let beforeCompare=null,byShift=false
 const activeRun=()=>metric===2?(year===2021?6:3)+weight:1
 // No simulated writes. All operations leave the immutable dataset before execution.
 const destinations = {
- 1:'/', 2:'/data', 3:'/data', 4:'/data', 5:'/data', 6:'/data?section=conflicts',
- 7:'/data?section=versions', 9:'/data?section=sources',
- 29:'/assistant', 30:'/analysis', 33:'/data?section=versions',
+ 2:'/data', 3:'/data', 4:'/data', 5:'/data', 6:'/data?section=conflicts',
+ 7:'/data?section=versions',
+ 29:'/assistant', 30:'/analysis',
 }
 function openF(n){
  if (!atlasRoot) return
+ if(n===1){workspaceMenu();return}
  if (destinations[n]) {
    atlasBridge.navigate(destinations[n])
    return
@@ -34,9 +35,14 @@ function openF(n){
  if(!years().includes(year))year=years().at(-1)
  render();window.scrollTo(0,0)
 }
-function nav(i){const dest=['/','/map','/analysis','/data','/reports','/assistant'][i];if(dest)atlasBridge.navigate(dest);else openF(sets[i][0])}
+function nav(i){openF(sets[i][0])}
 function setLab(i){openF(11+i)}
-function styleTo(i){atlasBridge?.setStyle(i)}
+function styleTo(i){
+ if(theme===i)return
+ theme=i
+ atlasBridge.setStyle(i)
+ render()
+}
 function goMap(m,y,c=code,other=null){pairedCode=other;if(c!==code){zoom=1;dx=dy=0}wipe=false;beforeCompare=null;metric=m;year=y;code=c;openF(20)}
 function choose(c){pairedCode=null;code=c;stopAtlas();if($('#modal').open)closePop();if(page===1&&geoView){refreshMap()}else goMap(metric,years().includes(year)?year:years().at(-1),c)}
 function pickDistrict(i){pairedCode=null;code=D[i].c;render()}
@@ -56,9 +62,10 @@ function render(){
 
  if(!atlasRoot)return
  remember();geoView?.dispose();geoView=null;$('.atlas-host').className='atlas-host '+'studio '+['jade','night','print'][theme]+(expanded?' focus':'')+(fn===20||fn===21?' spatial':'')
- $('#root').innerHTML=`<div class="archive-frame">
- <div class="wrap">${subnav()}${content()}
- ${fn===20||fn===21?'':'<div class="foot"><span>重庆市 38 区县　·　固定归档　·　遥感分类仅供研究</span>'+(fn===27?'':jump(27,'渝见 AI','sparkles','assistant'))+'</div>'}</div></div>`
+ $('#root').innerHTML=`${rail()}<main>${masthead()}
+ <div class="wrap">${workspaceLink()}${subnav()}${content()}
+ ${fn===20||fn===21?'':'<div class="foot"><span>重庆市 38 区县　·　固定归档　·　遥感分类仅供研究</span>'+(fn===27?'':jump(27,'渝见 AI','sparkles','assistant'))+'</div>'}</div></main>`
+ if(fn===31)void checkServices()
  if(!fn)startOverviewChart()
  if(fn===27){let el=$('#messages');if(el)el.scrollTop=el.scrollHeight}
  if(fn===20||fn===21){mountMap();$('.atlas').insertAdjacentHTML('beforeend',btn('渝见 AI','quickAsk()','sparkles','orb'))}
@@ -68,7 +75,7 @@ function render(){
 }
 function content(){
  if(fn===1)return ''
- if(!fn)return overview()+card('核查研究结果',actions(jump(10),jump(14),jump(19),jump(17)))
+ if(!fn)return overview()+card('复核与演示',actions(jump(10),jump(14),jump(19),jump(31)))
  if(fn===34)return directory()
  if(fn===20||fn===21)return studioMap()
  if(fn===22)return dossier()
@@ -77,13 +84,13 @@ function content(){
  if(fn===25)return studyStrip()+reports()
  if(fn===27)return chatRoom()
  if(fn>=11&&fn<=13)return analysis()+(fn===11?expansion():fn===12?actions(jump(23),jump(17),jump(24)):matched())
- return title(name(fn),B[fn][4],tag(how(fn))+btn('设计说明','brief('+fn+')','info'))+({9:providers,10:quality,14:shock,17:spatialStats,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments}[fn]||workflow)()
+ return title(name(fn),B[fn][4],tag(how(fn))+btn('设计说明','brief('+fn+')','info'))+({9:providers,10:quality,14:shock,17:spatialStats,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments,33:recoveryGuide}[fn]||workflow)()
 }
-function about(){popup('山城地研 · 三套方案',btn('影像与开源组件','credits()','book-open')+actions(...styles.map((v,i)=>btn(v,'closePop();styleTo('+i+')')))+tip('山水图志以地图选区为主。星夜指挥台同时对照全市变化和区县结果。实证研究室突出区县指标与方法核验。三套方案共用所有功能。')+tip('实证数据来自项目已发布的快照 3。交互分析在浏览器计算或读取归档结果。工作区只在当前页面保存，不上传、审批或写入项目。')+jump(34,'打开完整功能索引','grid-2x2','btn solid'))}
-function directory(){return title('功能索引','F01 — F33　·　按原始蓝图逐项查看用途、联动页面和实现范围',btn('图集说明','about()','info'))+'<div class="tools space">'+seg(['全部','实证数据','交互分析','工作区','方法说明'],kind,'setKind')+'<input type="search" class="entry finder" placeholder="搜索功能编号或名称" value="'+esc(searchTerm)+'" oninput="searchTerm=this.value;directoryRows()"></div><div id="directory">'+dirRows()+'</div>'}
+function about(){popup('山城地研 · 三套方案',btn('影像与开源组件','credits()','book-open')+actions(...styles.map((v,i)=>btn(v,'closePop();styleTo('+i+')')))+tip('山水图志以地图选区为主。星夜指挥台同时对照全市变化和区县结果。实证研究室突出区县指标与方法核验。三套方案共用所有功能。')+tip('实证数据来自项目已发布的快照 3。交互分析在浏览器计算或读取归档结果。通过“当前资料库”进入本机服务，执行导入、审批、复算和报告导出。')+jump(34,'打开完整功能索引','grid-2x2','btn solid'))}
+function directory(){return title('功能索引','F01 — F33　·　按原始蓝图逐项查看用途、联动页面和实现范围',btn('图集说明','about()','info'))+'<div class="tools space">'+seg(['全部','实证数据','交互分析','工作区','操作指引'],kind,'setKind')+'<input type="search" class="entry finder" placeholder="搜索功能编号或名称" value="'+esc(searchTerm)+'" oninput="searchTerm=this.value;directoryRows()"></div><div id="directory">'+dirRows()+'</div>'}
 function setKind(i){kind=i;render()}
 function directoryRows(){$('#directory').innerHTML=dirRows()}
-function dirRows(){return sets.slice(1,7).map((g,i)=>{let items=g.filter(n=>(!kind||how(n)===['','实证数据','交互分析','工作区','方法说明'][kind])&&B[n].join(' ').toLowerCase().includes(searchTerm.toLowerCase()));return items.length?'<h2 class="space">'+titles[i+1]+'</h2><div class="catalog">'+items.map(n=>`<div class="panel"><div class="line"><small>${id(n)}</small>${tag(how(n))}</div><h3>${name(n)}</h3><div class="sub">${B[n][3]}</div><div class="line">${btn('设计说明','brief('+n+')','info','thin mut')}${jump(n,'进入','','thin ink')}</div></div>`).join('')+'</div>':''}).join('')||tip('没有匹配功能，请调整筛选。')}
+function dirRows(){return sets.slice(1,7).map((g,i)=>{let items=g.filter(n=>(!kind||how(n)===['','实证数据','交互分析','工作区','操作指引'][kind])&&(id(n)+' '+B[n].join(' ')).toLowerCase().includes(searchTerm.toLowerCase()));return items.length?'<h2 class="space">'+titles[i+1]+'</h2><div class="catalog">'+items.map(n=>`<div class="panel"><div class="line"><small>${id(n)}</small>${tag(how(n))}</div><h3>${name(n)}</h3><div class="sub">${B[n][3]}</div><div class="line">${btn('设计说明','brief('+n+')','info','thin mut')}${jump(n,'进入','','thin ink')}</div></div>`).join('')+'</div>':''}).join('')||tip('没有匹配功能，请调整筛选。')}
 function brief(n){popup(id(n)+'　'+name(n),['需求','能力','用途','如何使用','关联功能','原蓝图状态'].map((k,i)=>'<h3>'+k+'</h3><p class="text space">'+esc(B[n][i+2])+'</p>').join('')+tag(''+how(n))+jump(n,'打开页面'))}
 function maptitle(){
  let label=['建成类空间分布','建成类净变化','集约利用评价','建成类转入分布','建成类转出分布'][metric]
@@ -152,7 +159,7 @@ function runPick(i){run=i+1;render()}
 function priorPick(i){prior=i+1;render()}
 function comparison(){let a=archive[run],b=archive[prior],keys=Object.keys(a.rows).filter(c=>b.rows[c]),allow=a.params.area_run_id&&a.params.area_run_id===b.params.area_run_id&&a.params.years[0]===b.params.years[0];return card('运行条件与样本',actions(runSelect(run,'runPick'),'<b>与</b>',runSelect(prior,'priorPick'))+table(['字段','#'+run,'#'+prior],[['快照','3','3'],['年份',periods[run-1],periods[prior-1]],['样本',Object.keys(a.rows).length,Object.keys(b.rows).length],['面积运行',a.params.area_run_id||'—',b.params.area_run_id||'—'],['权重',a.params.weight_mode||'—',b.params.weight_mode||'—']])+tip('共同样本 '+keys.length+' 个。预览仅载入快照 3，其他版本的变更请在快照管理中预演。')+(allow?table(['区县','左侧名次','右侧名次','相差名次'],keys.map(c=>{let x=Object.values(a.rows[c])[0].topsis_rank[0],y=Object.values(b.rows[c])[0].topsis_rank[0];return [D.find(d=>d.c===c).n,x,y,Math.abs(x-y)]}).sort((a,b)=>b[3]-a[3])):tip('仅在同年、同面积运行的评价之间比较名次。可选择 #3 和 #4。'))+jump(7))}
 function report(i){run=i+1;let a=archive[run];popup('#'+run+'　'+runs[i],info('快照','3')+info('研究期',periods[i])+info('区县数',Object.keys(a.rows).length)+tip('固定输入与参数')+'<pre>'+esc(JSON.stringify(a.params,null,2))+'</pre>'+actions(jump(26,'导出结果','download'),jump(23,'运行对比'),jump(28,'撰写草稿')))}
-function exportsPanel(){return card('导出归档结果',actions(runSelect(run,'runPick'),tag(Object.keys(archive[run].rows).length+' 个区县'))+tip('核验包内含当前运行的结果、参数、证据键和快照 3 的原件摘要清单。源栅格及数据库仍保留在完整毕业设计包中。')+actions(btn('结果 CSV','resultCSV()','table-2'),btn('区县 GeoJSON','geoJSON()','map'),btn('核验包 ZIP','makeZip()','download','btn solid'))+'<p id="exportstate" class="sub space"></p>')+card('专题图',tip('输出当前地图指标的平面分级设色图，带年份、来源、图例和研究用途说明。')+actions(tag('地图 #'+activeRun()+' · '+year+' · '+mode()+' · '+metrics[metric]),run===activeRun()?btn('下载 SVG','mapSVG()','download'):btn('切回地图运行 #'+activeRun(),'run=activeRun();render()'),jump(20,'更改专题'))+(run!==activeRun()?tip('所选归档与地图运行不同，已暂停专题图导出。'):''))}
+function exportsPanel(){return card('导出归档结果',actions(runSelect(run,'runPick'),tag(Object.keys(archive[run].rows).length+' 个区县'))+tip('核验包内含当前运行的结果、参数、证据键和快照 3 的原件摘要清单。不包含源栅格及本机数据库。')+actions(btn('结果 CSV','resultCSV()','table-2'),btn('区县 GeoJSON','geoJSON()','map'),btn('核验包 ZIP','makeZip()','download','btn solid'))+'<p id="exportstate" class="sub space"></p>')+card('专题图',tip('输出当前地图指标的平面分级设色图，带年份、来源、图例和研究用途说明。')+actions(tag('地图 #'+activeRun()+' · '+year+' · '+mode()+' · '+metrics[metric]),run===activeRun()?btn('下载 SVG','mapSVG()','download'):btn('切回地图运行 #'+activeRun(),'run=activeRun();render()'),jump(20,'更改专题'))+(run!==activeRun()?tip('所选归档与地图运行不同，已暂停专题图导出。'):''))}
 function rowsOut(){let a=[['区县码','区县','年份','指标','数值','证据键']];for(let [c,ys]of Object.entries(archive[run].rows))for(let [y,vs]of Object.entries(ys))for(let [m,[v,k]]of Object.entries(vs))a.push([c,D.find(d=>d.c===c).n,y,m,v,k]);return a}
 function resultCSV(){csv('运行'+run,rowsOut())}
 function geoJSON(){download('运行'+run+'.geojson',JSON.stringify({type:'FeatureCollection',features:D.filter(d=>archive[run].rows[d.c]).map(d=>({type:'Feature',properties:{name:d.n,code:d.c,run,results:archive[run].rows[d.c]},geometry:{type:'Polygon',coordinates:d.r.map(r=>r.map(([x,y])=>[105.28333333+x/120,32.20833333-y/120]))}}))}))}
@@ -172,7 +179,7 @@ let role=0,notes=[]
 function roleTo(i){role=i;render()}
 function postComment(){let msg=$('#comment').value.trim();if(msg){notes.push({n:run,msg,role:['研究者','指导教师','复核者'][role],done:false});render()}}
 function toggleNote(i){notes[i].done=!notes[i].done;render()}
-function health(){return card('浏览器自检',tip('自检只验证归档图集载入的数据。服务器数据库、依赖与后台任务需要在真实环境执行。')+table(['检查项','本地检查结果'],[['功能索引',new Set(sets.flat().filter(x=>x>0&&x<=33)).size+' / 33'],['区县边界',D.length+' / 38'],['归档摘要',Object.values(assets).filter(x=>/^[a-f0-9]{64}$/.test(x)).length+' / 12'],['单期观测',D.flatMap(d=>d.a).length+' / 266'],['运行记录',archive.filter(Boolean).length+' / 13'],['净变化平衡',D.flatMap(d=>d.a.slice(1)).filter(x=>Math.abs(x[2]-x[3]-x[1])<.00001).length+' / 228'],['DEM 加载',heightData?'已加载':'未就绪'],['数据库与 Worker','未连接']])+actions(btn('重新检查','render()','refresh-cw'),jump(33)))}
+function health(){return card('浏览器自检',tip('自检只验证归档图集载入的数据。下方另列本机后端返回的服务状态。')+table(['检查项','本地检查结果'],[['功能索引',new Set(sets.flat().filter(x=>x>0&&x<=33)).size+' / 33'],['区县边界',D.length+' / 38'],['归档摘要',Object.values(assets).filter(x=>/^[a-f0-9]{64}$/.test(x)).length+' / 12'],['单期观测',D.flatMap(d=>d.a).length+' / 266'],['运行记录',archive.filter(Boolean).length+' / 13'],['净变化平衡',D.flatMap(d=>d.a.slice(1)).filter(x=>Math.abs(x[2]-x[3]-x[1])<.00001).length+' / 228'],['DEM 加载',heightData?'已加载':'未就绪']])+actions(btn('重新检查','render()','refresh-cw'),jump(33)))+card('本机服务','<div id="services" role="status">正在查询服务状态…</div>')}
 const edits={}
 function subnav(){
  if(!page||page===7||fn===20||fn===21)return ''
@@ -221,8 +228,13 @@ window.landAtlas = {
    run=archive[Number(q.get('run'))]?Number(q.get('run')):activeRun()
    wipe=false
    beforeCompare=null
+   if(ref===year)ref=year===2017?2018:year-1
    const target=Number(q.get('page'))
-   openF(sets.flat().includes(target)?target:0)
+   if(target===1 || destinations[target]){
+     openF(0)
+     if(target===1)workspaceMenu()
+     else atlasBridge.navigate(destinations[target])
+   }else openF(sets.flat().includes(target)?target:0)
  },
  search,
  credits,
@@ -233,6 +245,17 @@ window.landAtlas = {
    geoView=null
    document.removeEventListener('keydown',atlasEscape)
    atlasRoot=atlasBridge=null
+   expanded=wipe=false
+   beforeCompare=pairedCode=null
+   chartMode=kind=source=filter=topic=role=0
+   prior=4
+   neigh=4
+   limit=100
+   byShift=false
+   labels=relief=true
+   compareCounty='500116'
+   kindYear=2020
+   ruleY=2022
    historyQA=[]
    composeText=''
    notes=[]

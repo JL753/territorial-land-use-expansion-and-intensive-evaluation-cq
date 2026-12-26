@@ -7,7 +7,6 @@ import { selectionQuery, useSelectionStore } from '../stores/selection'
 import FirstRunGuide from '../components/library/FirstRunGuide.vue'
 import OverviewSummary from '../components/overview/OverviewSummary.vue'
 import ResearchReadiness from '../components/overview/ResearchReadiness.vue'
-import ArchiveExplorer from '../components/atlas/ArchiveExplorer.vue'
 import RunFocus from '../components/atlas/RunFocus.vue'
 import type { Run } from '../api/analysis'
 
@@ -17,7 +16,6 @@ const catalog = useCatalogHeadStore()
 const theme = useThemeStore()
 const selection = useSelectionStore()
 const chosen = ref<number>()
-const archive = computed(() => route.query.source === 'archive' || typeof route.query.page === 'string')
 const book = computed(() => theme.selected === 'mountain-mist')
 const style = computed(() => theme.active.dark ? 'night' : book.value ? 'paper' : 'jade')
 const palettes = {night:'cyber', jade:'forest', paper:'mountain-mist'} as const
@@ -40,54 +38,46 @@ function startImport() { void router.push('/data') }
     <div class="command-row">
       <h1>研究总览</h1>
       <div class="toggle" aria-label="选择研究范围">
-        <RouterLink to="/" :class="{current:!archive}" :aria-current-value="archive?'false':'page'">当前资料库</RouterLink>
-        <RouterLink to="/?source=archive" :class="{current:archive}" :aria-current-value="archive?'page':'false'">重庆实证图集</RouterLink>
+        <RouterLink to="/?source=live" class="current">当前资料库</RouterLink>
+        <RouterLink to="/">重庆实证图集</RouterLink>
       </div>
       <div class="toggle palettes" aria-label="地图视觉主题">
         <button v-for="(label,k) in {jade:'山水图志',night:'星夜指挥台',paper:'实证研究室'}"
           :key="k" :aria-pressed="style===k" @click="preset(k)">{{ label }}</button>
       </div>
     </div>
-    <template v-if="archive">
-      <div class="source-note">重庆市 38 个区县　·　2017–2023 年固定研究归档　·　当前库的导入与重算不会改写归档。
-        <RouterLink to="/">返回当前库</RouterLink>
-      </div>
-      <ArchiveExplorer />
-    </template>
-    <template v-else>
-      <OverviewSummary v-slot="{published, pending, failed}">
-        <section class="panorama" :class="style" aria-label="山城地研">
-          <div class="sky"></div>
-          <div class="brand">◉　CHONGQING　 /　 LAND ATLAS</div>
-          <h2>山城地研</h2>
-          <strong>重庆市建设用地扩张与集约利用评价</strong>
-          <p v-if="catalog.head">当前资料库　/　快照 #{{catalog.head.snapshot_id}}　·　修订 {{catalog.head.revision}}
-            <span v-if="pending">　读取中…</span><span v-else-if="failed">　成果读取失败</span>
-            <span v-else-if="!published.length">　暂无已发布运行</span></p>
-          <p v-else>{{ catalog.problem || '正在核对资料版本…' }}</p>
-          <div class="portals">
-            <RouterLink class="primary" :to="published.length?{path:'/map',query:selectionQuery(selection.state)}:'/?source=archive&page=20&view=3d'">{{ published.length?'探索三维地图':'浏览重庆三维图集' }}　↗</RouterLink>
-            <RouterLink :to="published.length?'/assistant':'/?source=archive&page=27'">✧　{{ published.length?'问问渝见':'渝见 · 归档问答' }}</RouterLink>
-            <RouterLink to="/data">导入资料</RouterLink>
-          </div>
-          <a class="credit" :href="style==='night'?'https://commons.wikimedia.org/wiki/File:Chongqing_Skyline_At_Night.png':'https://commons.wikimedia.org/wiki/File:重庆市渝中区半岛.jpg'" target="_blank" rel="noopener">
-            {{ style==='night'?'千厮门夜景 · Maple Doctor':'渝中半岛 · 夏枫水月' }} · CC BY-SA 4.0
-          </a>
-        </section>
-        <div v-if="published.length" class="run-picker">
-          <label>查看已发布运行
-            <select :value="pick(published)?.run_id" @change="chosen=Number(($event.target as HTMLSelectElement).value)">
-              <option v-for="r of published" :key="r.run_id" :value="r.run_id">#{{r.run_id}}　{{r.title}}</option>
-            </select>
-          </label>
-          <RouterLink :to="{path:'/reports',query:{snapshot_id:catalog.head?.snapshot_id}}">全部成果 ↗</RouterLink>
+    <OverviewSummary v-slot="{published, pending, failed}">
+      <section class="panorama" :class="style" aria-label="山城地研">
+        <div class="sky"></div>
+        <div class="brand">◉　CHONGQING　 /　 LAND ATLAS</div>
+        <h2>山城地研</h2>
+        <strong>重庆市建设用地扩张与集约利用评价</strong>
+        <p v-if="catalog.head">当前资料库　/　快照 #{{catalog.head.snapshot_id}}　·　修订 {{catalog.head.revision}}
+          <span v-if="pending">　读取中…</span><span v-else-if="failed">　成果读取失败</span>
+          <span v-else-if="!published.length">　暂无已发布运行</span></p>
+        <p v-else>{{ catalog.problem || '正在核对资料版本…' }}</p>
+        <div class="portals">
+          <RouterLink class="primary" :to="published.length?{path:'/map',query:selectionQuery(selection.state)}:'/?source=archive&page=20&view=3d'">{{ published.length?'探索三维地图':'浏览重庆三维图集' }}　↗</RouterLink>
+          <RouterLink :to="published.length?'/assistant':'/?source=archive&page=27'">✧　{{ published.length?'问问渝见':'渝见 · 归档问答' }}</RouterLink>
+          <RouterLink to="/data">导入资料</RouterLink>
         </div>
-        <RunFocus v-for="r of (pick(published)?[pick(published)!]:[])" :key="r.run_id" :run="r" />
-        <div v-if="catalog.head?.revision===0" class="source-note">当前资料库为空。三维图集和归档问答使用独立的重庆实证成果，导入并发布数据后可查询自己的运行。</div>
-        <FirstRunGuide v-if="catalog.head?.revision===0" @start="startImport" />
-      </OverviewSummary>
-      <ResearchReadiness />
-    </template>
+        <a class="credit" :href="style==='night'?'https://commons.wikimedia.org/wiki/File:Chongqing_Skyline_At_Night.png':'https://commons.wikimedia.org/wiki/File:重庆市渝中区半岛.jpg'" target="_blank" rel="noopener">
+          {{ style==='night'?'千厮门夜景 · Maple Doctor':'渝中半岛 · 夏枫水月' }} · CC BY-SA 4.0
+        </a>
+      </section>
+      <div v-if="published.length" class="run-picker">
+        <label>查看已发布运行
+          <select :value="pick(published)?.run_id" @change="chosen=Number(($event.target as HTMLSelectElement).value)">
+            <option v-for="r of published" :key="r.run_id" :value="r.run_id">#{{r.run_id}}　{{r.title}}</option>
+          </select>
+        </label>
+        <RouterLink :to="{path:'/reports',query:{snapshot_id:catalog.head?.snapshot_id}}">全部成果 ↗</RouterLink>
+      </div>
+      <RunFocus v-for="r of (pick(published)?[pick(published)!]:[])" :key="r.run_id" :run="r" />
+      <div v-if="catalog.head?.revision===0" class="source-note">当前资料库为空。三维图集和归档问答使用独立的重庆实证成果，导入并发布数据后可查询自己的运行。</div>
+      <FirstRunGuide v-if="catalog.head?.revision===0" @start="startImport" />
+    </OverviewSummary>
+    <ResearchReadiness />
   </div>
 </template>
 <style scoped>

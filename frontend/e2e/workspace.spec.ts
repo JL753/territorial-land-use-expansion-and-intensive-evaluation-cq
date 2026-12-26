@@ -29,7 +29,7 @@ for (const viewport of viewports) {
     await loginAt(page, '/')
     for (const [route, title, label] of routes) {
       await test.step(title, async () => {
-        await page.goto(route)
+        await page.goto(route === '/' ? '/?source=live' : route)
         await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible()
         await expect(page.locator('.workspace-snapshot')).toHaveText(/^快照 #\d+$/)
         const nav = page.getByRole('navigation', { name: '工作区', exact: true })
@@ -52,6 +52,7 @@ for (const viewport of viewports) {
 test('移动导航可键盘操作且选中的主题重载后恢复', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await loginAt(page, '/')
+  await page.goto('/?source=live')
   const menu = page.getByRole('button', { name: '打开研究导航' })
   const dialog = page.getByRole('dialog', { name: '研究导航' })
   await menu.press('Enter')

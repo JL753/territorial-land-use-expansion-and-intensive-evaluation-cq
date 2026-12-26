@@ -1,49 +1,65 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import type { components } from '../../api/schema'
+import { requestJson } from '../../api/http'
 import { loadAtlas, type AtlasBridge } from './engine'
 import { useThemeStore } from '../../stores/theme'
 
+const emit = defineEmits<{ logout: [] }>()
 const route = useRoute()
 const router = useRouter()
 const theme = useThemeStore()
 const host = ref<HTMLElement>()
 const ready = ref(false)
 const problem = ref('')
-const palette = computed(() => theme.active.dark ? 1 : theme.selected === 'mountain-mist' ? 2 : 0)
-const routes = [[0, '总览'], [20, '三维地图'], [21, '双期卷帘'], [11, '扩张'], [12, '集约评价'],
-  [14, '两源对照'], [27, '渝见问答'], [25, '归档报告'], [34, '全部功能']] as const
-const active = computed(() => Number(route.query.page ?? '0'))
-const query = computed(() => new URLSearchParams(route.fullPath.split('?')[1]?.split('#')[0] || '').toString())
-let updating = ''
+const query = computed(() => route.fullPath.split('?')[1]?.split('#')[0] || '')
+const palettes = ['forest','cyber','mountain-mist'] as const
+const requests = new AbortController()
 let disposed = false
+let restoring = false
+let pending = ''
+
 const bridge: AtlasBridge = {
   navigate(path) { void router.push(path) },
-  setStyle(index) { theme.apply(['forest','cyber','mountain-mist'][index] || 'cyber') },
+  setStyle(index) { theme.apply(palettes[index] ?? 'cyber') },
+  logout() { emit('logout') },
+  async health() {
+    const status = await requestJson<components['schemas']['WorkbenchHealth']>('/health', { signal: requests.signal })
+    const workers = { unseen:'尚未收到心跳', recent:'有近期心跳', stale:'心跳过期', unknown:'无法读取心跳' }
+    return [
+      status.database_available ? '可读取' : '不可用',
+      status.catalog ? '快照 #' + status.catalog.snapshot_id + ' · 修订 ' + status.catalog.revision : '目录不可用',
+      workers[status.worker.state],
+    ]
+  },
   sync(params) {
-    if (disposed || route.path !== '/') return
-    params.set('source','archive')
-    if (query.value === params.toString() || !Number(params.get('page')) && !route.query.page) return
-    updating = params.toString()
-    void router.replace({ path:'/', query:Object.fromEntries(params) })
+    if (disposed || restoring || route.path !== '/') return
+    const next = params.toString()
+    if (next === query.value || next === pending) return
+    // Keep page transitions in history. Scrubbing years and the swipe divider replaces only this entry.
+    const changePage = params.get('page') !== (route.query.page ?? '0')
+    pending = next
+    const target = { path:'/', query:Object.fromEntries(params) }
+    void (changePage ? router.push(target) : router.replace(target)).finally(() => {
+      if (pending === next) pending = ''
+    })
   },
 }
-function show() { if (ready.value) window.landAtlas?.show(query.value, palette.value) }
-function openSearch() { window.landAtlas?.search() }
-function openTab(n:number) {
-  const next = { ...route.query,compare:undefined, source:'archive', page:String(n) }
-  if (n === 20) Object.assign(next,{view:'3d'})
-  void router.push({path:'/', query:next})
+function show() {
+  if (!ready.value || disposed || route.query.source === 'live') return
+  const preset = ['jade','night','paper'].indexOf(String(route.query.style))
+  const palette = preset >= 0 ? preset : theme.active.dark ? 1 : theme.selected === 'mountain-mist' ? 2 : 0
+  if (preset >= 0) bridge.setStyle(preset)
+  restoring = true
+  try { window.landAtlas?.show(query.value, palette) }
+  finally { restoring = false }
 }
-watch(query, value => {
-  if (value !== updating) show()
-  updating = ''
-})
-watch(palette, show)
+watch(query, value => { if (!pending || value !== pending) show() })
 async function start() {
   problem.value = ''
   try {
-    const { engine,css } = await loadAtlas()
+    const { engine, css } = await loadAtlas()
     if (!host.value || disposed) return
     const root = host.value.shadowRoot ?? host.value.attachShadow({mode:'open'})
     const style = document.createElement('style')
@@ -58,22 +74,22 @@ async function start() {
   } catch(error) { problem.value = error instanceof Error ? error.message : '图集载入失败。' }
 }
 onMounted(start)
-onBeforeUnmount(() => { disposed = true; if (ready.value) window.landAtlas?.dispose() })
+onBeforeUnmount(() => {
+  disposed = true
+  requests.abort()
+  if (ready.value) window.landAtlas?.dispose()
+})
 </script>
+
 <template>
-  <section class="archive" aria-label="重庆实证归档">
-    <div class="archive-tabs" aria-label="实证专题">
-      <button v-for="[n,label] in routes" :key="n" :aria-pressed="active===n" @click="openTab(n)">{{ label }}</button>
-      <button :disabled="!ready" @click="openSearch">搜索区县</button>
-    </div>
-    <p v-if="problem" role="alert">{{ problem }} <button @click="start">重新载入</button></p>
-    <p v-else-if="!ready" role="status">正在载入重庆区县数据和地形…</p>
+  <section aria-label="重庆实证图集">
+    <p v-if="problem" class="loading" role="alert">{{ problem }}
+      <button @click="start">重新载入</button> · <RouterLink to="/?source=live">进入当前资料库</RouterLink>
+    </p>
+    <p v-else-if="!ready" class="loading" role="status">正在载入重庆区县数据和地形…</p>
     <div ref="host"></div>
   </section>
 </template>
 <style scoped>
-.archive{container:archive / inline-size;min-width:0}
-.archive-tabs{display:flex;gap:.32rem;overflow-x:auto;scrollbar-width:thin;padding:3px 1px .7rem}
-button{white-space:nowrap;cursor:pointer;font:inherit;font-size:.85rem;color:var(--text-body);border-radius:9px;padding:.48rem .72rem;border:1px solid var(--line);background:var(--surface-card)}
-button[aria-pressed=true],button:hover{color:var(--text-on-brand);background:var(--brand-500)}
+.loading{padding:2rem;text-align:center;color:var(--text-body)}
 </style>

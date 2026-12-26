@@ -4,6 +4,8 @@ export interface AtlasBridge {
   sync(params: URLSearchParams): void
   navigate(path: string): void
   setStyle(index: number): void
+  logout(): void
+  health(): Promise<string[]>
 }
 interface AtlasEngine {
   mount(root: ShadowRoot, bridge: AtlasBridge): void
@@ -43,21 +45,16 @@ async function load() {
   if (!window.landAtlas) throw new Error('研究图集版本不一致，请重新构建前端。')
   sheets.push(`
     :host{display:block;min-width:0;max-width:100%}
-    .atlas-host.studio{background:none}
-    .atlas-host.studio #root{display:block!important;min-height:auto}
-    .atlas-host.studio .wrap{padding:0;max-width:none}
+    .atlas-host{min-height:100dvh;color-scheme:light}
     .atlas-host .heroName{color:white}
-    .atlas-host .spatial{min-width:0}
-    .atlas-host .tablebox, .atlas-host .wrap>*{max-width:100%}
-    @container archive (max-width:1060px){
-      .studio .workspace{grid-template-columns:minmax(0,1fr)!important}
-      .studio .atlas{grid-row:1;min-height:440px}
-      .studio .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-      .studio .qaGrid{grid-template-columns:minmax(0,1fr)}
-    }
-    @container archive (max-width:760px){
-      .studio .grid,.studio .qaGrid,.studio .tiles{grid-template-columns:minmax(0,1fr)}
-    }
+    .atlas-host .tablebox,.atlas-host .wrap>*{max-width:100%}
+    .studio .workspace-link{flex-shrink:0;color:var(--sea);padding:7px;border-radius:9px;background:var(--soft)}
+    .studio .workspace-link span{font-size:14px}
+    .studio .live-links{margin-bottom:14px;justify-content:space-between}
+    .studio .live-links .btn{font-size:14px}
+    @media(max-width:1250px){.studio .workspace-link span,.studio .searchBox kbd{display:none}}
+    @media(max-width:920px){.studio .searchBox span{display:none}}
+    @media(max-width:460px){.studio header .themes button{font-size:12px;padding-inline:4px}}
   `)
   return { engine: window.landAtlas, css: sheets.join('\n') }
 }
