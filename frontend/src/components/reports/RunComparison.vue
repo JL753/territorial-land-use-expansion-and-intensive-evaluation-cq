@@ -48,7 +48,7 @@ const { data: comparedRows, loading: loadingRows, problem: rowsProblem, reload: 
   ])
   const leftByRegion = new Map(leftRows.map((row) => [row.region_code, row]))
   const rightByRegion = new Map(rightRows.map((row) => [row.region_code, row]))
-  const codes = new Set([...leftByRegion.keys(), ...rightByRegion.keys()])
+  const codes = new Set([...current.left.region_codes, ...current.right.region_codes, ...leftByRegion.keys(), ...rightByRegion.keys()])
   return [...codes].map((regionCode) => {
     const left = leftByRegion.get(regionCode)
     const right = rightByRegion.get(regionCode)
