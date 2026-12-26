@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCatalogHeadStore } from '../../stores/catalogHead'
+import { useSelectionStore } from '../../stores/selection'
 import { useSessionStore } from '../../stores/session'
 import ThemeSwitcher from '../ui/ThemeSwitcher.vue'
 import ToastHost from '../ui/ToastHost.vue'
@@ -18,8 +19,16 @@ const route = useRoute()
 const router = useRouter()
 const hasAssistant = computed(() => router.getRoutes().some((item) => item.path === '/assistant'))
 const catalog = useCatalogHeadStore()
+const research = useSelectionStore()
 const session = useSessionStore()
 const title = computed(() => workspaceNavigation.find((item) => item.path === route.path)?.title ?? '研究工作区')
+const contextPending = computed(() => {
+  const requestedRun = route.query.run_id
+  const requestedSnapshot = route.query.snapshot_id
+  return typeof requestedRun === 'string' && requestedRun !== String(research.runId ?? '')
+    || typeof requestedSnapshot === 'string' && requestedSnapshot !== String(research.snapshotId ?? '')
+})
+const contextSnapshot = computed(() => contextPending.value ? null : research.snapshotId ?? catalog.head?.snapshot_id ?? null)
 const drawer = ref<HTMLDialogElement>()
 const drawerOpen = ref(false)
 const main = ref<HTMLElement>()
@@ -49,10 +58,19 @@ watch(() => route.path, () => toggleNav(false))
       <header class="workspace-toolbar">
         <UiButton class="workspace-menu" variant="ghost" aria-label="打开研究导航" aria-controls="workspace-nav-drawer" :aria-expanded="drawerOpen" @click="toggleNav(true)"><span aria-hidden="true">☰</span></UiButton>
         <div class="workspace-crumb"><span>国土空间研究 /</span> <strong>{{ title }}</strong></div>
+        <div v-if="contextPending" class="workspace-context" aria-label="当前研究上下文">
+          <span role="status">正在校验研究链接…</span>
+        </div>
+        <div v-else-if="contextSnapshot !== null || research.runId !== null" class="workspace-context" aria-label="当前研究上下文">
+          <span v-if="contextSnapshot !== null" class="workspace-context-primary">快照 #{{ contextSnapshot }}</span>
+          <span v-if="research.runId !== null" class="workspace-context-primary">运行 #{{ research.runId }}</span>
+          <span v-if="research.regionCode" class="workspace-context-detail">区县 {{ research.regionCode }}</span>
+          <span v-if="research.year !== null" class="workspace-context-detail">年份 {{ research.year }}</span>
+          <span v-if="research.metric" class="workspace-context-detail">指标 {{ research.metric }}</span>
+        </div>
+        <span v-else class="workspace-snapshot" role="status">{{ catalog.problem ? '快照读取失败' : '读取资料目录…' }}</span>
         <CommandPalette />
         <div class="workspace-actions">
-          <span v-if="catalog.head" class="workspace-snapshot" :title="`目录修订 ${catalog.head.revision}`">快照 #{{ catalog.head.snapshot_id }}</span>
-          <span v-else class="workspace-snapshot" role="status">{{ catalog.problem ? '快照读取失败' : '读取资料目录…' }}</span>
           <ThemeSwitcher />
           <ServiceStatus />
           <span class="workspace-account" :title="session.username ?? ''">{{ session.username }}</span>
