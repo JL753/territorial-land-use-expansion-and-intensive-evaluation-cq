@@ -32,6 +32,7 @@ export function compareRuns(left: Run, right: Run): RunCompatibility {
   if (left.kind !== right.kind) return incompatible('研究类型不同，只能比较运行元数据，不能直接比较数值。')
   if (left.snapshot_id !== right.snapshot_id) return incompatible('资料快照不同，先比较数据版本差异；不直接计算结果差值。')
   if (left.boundary_edition_id !== right.boundary_edition_id) return incompatible('行政边界版本不同，区县统计范围不可直接对齐。')
+  if (left.method_version !== right.method_version) return incompatible('分析方法版本不同，只能比较运行元数据；数值差值需要统一方法后重新计算。')
   if (!sameRegionScope(left, right)) return incompatible('区县样本范围不同。请先查看样本差异；共同子样本需要重新运行分析。')
 
   const a = left.parameters
@@ -62,7 +63,6 @@ export function compareRuns(left: Run, right: Run): RunCompatibility {
   }
 
   const notes: string[] = []
-  if (left.method_version !== right.method_version) notes.push('方法版本不同，请将算法版本差异与参数差异分开解释。')
   if (left.kind === 'intensive' && a.weight_mode !== b.weight_mode) {
     notes.push('权重方案不同；名次或得分变化反映方案差异，不是统计置信区间。')
   }
