@@ -106,7 +106,7 @@ def render_report(run: AnalysisRun, output: ComputedRun, metrics: list[dict[str,
             )
         else:
             lines.append(f"- 邻接像元结构可完整判读的县期间为 0/{len(adjacency_rows)} 条。")
-        lines.append("- 邻接结构依据新增像元与期初建成类的四邻域关系统计，不等同于基于斑块形态的填充式、边缘式或跳跃式扩张分类。")
+        lines.append("- 邻接结构依据新增像元与期初建成类的四邻域关系统计；若存在已知建成邻居，优先归为邻接新增，未发现已知建成邻居且四邻域含 NoData 时归为邻接未知。该指标不等同于基于斑块形态的填充式、边缘式或跳跃式扩张分类。")
 
     spatial = output.charts.get("spatial_autocorrelation")
     if spatial is not None:

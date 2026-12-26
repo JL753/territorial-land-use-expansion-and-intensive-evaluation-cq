@@ -224,7 +224,7 @@ function barWidth(value: number | null) {
         </template>
       </section>
       <section v-else class="pattern-panel" aria-label="扩张重心与新增像元邻接结构">
-        <p>本页同时展示建设用地空间重心位移，以及新增建成类像元与期初建成类的四邻域邻接关系。邻接新增比例以可判读新增像元为分母；NoData 邻接未知单独统计。该指标不是基于完整斑块形态的填充式、边缘式或跳跃式分类。</p>
+        <p>本页同时展示建设用地空间重心位移，以及新增建成类像元与期初建成类的四邻域邻接关系。若存在已知建成类四邻居，优先归为邻接新增；未发现已知建成邻居且四邻域含 NoData 时归为邻接未知。邻接新增比例以可判读新增像元为分母。该指标不是基于完整斑块形态的填充式、边缘式或跳跃式分类。</p>
         <p v-if="!patternRows.length" class="research-muted">该运行没有可展示的邻接与重心诊断记录。</p>
         <div v-else class="pattern-table-wrap" tabindex="0" role="region" aria-label="扩张空间特征表格">
           <table class="twin pattern-table" aria-label="区县扩张空间特征明细">
