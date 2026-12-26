@@ -4,8 +4,8 @@ import RunExports from '../analysis/RunExports.vue'
 import UiButton from '../ui/UiButton.vue'
 import ReportFigures from './ReportFigures.vue'
 
-defineProps<{ run: Run; open: boolean }>()
-defineEmits<{ toggle: [id: number] }>()
+defineProps<{ run: Run; open: boolean; compareA: boolean; compareB: boolean }>()
+defineEmits<{ toggle: [id: number]; compareA: [id: number]; compareB: [id: number] }>()
 const labels = { expansion: '扩张', intensive: '集约', association: '关联' }
 </script>
 
@@ -59,7 +59,8 @@ const labels = { expansion: '扩张', intensive: '集约', association: '关联'
 <style scoped>
 .report-run { border-top: 1px solid var(--line); padding-block: .95rem; }
 .report-line { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(14rem, 1.3fr) auto; align-items: center; gap: .65rem 1rem; }
-.report-actions { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }\nh3 { margin: .2rem 0 0; font-size: 1.02rem; color: var(--text-heading); overflow-wrap: anywhere; }
+.report-actions { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+h3 { margin: .2rem 0 0; font-size: 1.02rem; color: var(--text-heading); overflow-wrap: anywhere; }
 .report-code { margin: 0; font: .75rem var(--font-mono); color: var(--text-brand); }
 dl { display: flex; gap: .75rem; flex-wrap: wrap; margin: 0; }
 dt { color: var(--text-muted); font-size: .76rem; }
