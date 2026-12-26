@@ -5,6 +5,7 @@ import { useCatalogHeadStore } from '../stores/catalogHead'
 import { analysisApi } from '../api/analysis'
 import { useAnalysisQuery } from '../components/analysis/useAnalysisQuery'
 import ReportRun from '../components/reports/ReportRun.vue'
+import RunComparison from '../components/reports/RunComparison.vue'
 import ReportSearch, { type ReportFilters } from '../components/reports/ReportSearch.vue'
 import PageHeading from '../components/ui/PageHeading.vue'
 import UiButton from '../components/ui/UiButton.vue'
@@ -32,6 +33,8 @@ function readFilters(): ReportFilters {
 const filters = ref<ReportFilters>(readFilters())
 const page = ref(positiveQuery(route.query.page, 1) ?? 1)
 const selected = ref<number | null>(positiveQuery(route.query.run_id))
+const compareA = ref<number | null>(positiveQuery(route.query.compare_a))
+const compareB = ref<number | null>(positiveQuery(route.query.compare_b))
 watch([
   () => route.query.kind, () => route.query.snapshot_id, () => route.query.boundary_edition_id,
   () => route.query.year, () => route.query.region_code, () => route.query.method_version, () => route.query.page,
@@ -40,9 +43,12 @@ watch([
   page.value = positiveQuery(route.query.page, 1) ?? 1
 })
 watch(() => route.query.run_id, (value) => { selected.value = positiveQuery(value) })
-function syncRoute(nextFilters: ReportFilters, nextPage: number, nextSelected: number | null) {
+watch(() => route.query.compare_a, (value) => { compareA.value = positiveQuery(value) })
+watch(() => route.query.compare_b, (value) => { compareB.value = positiveQuery(value) })
+function syncRoute(nextFilters: ReportFilters, nextPage: number, nextSelected: number | null,
+  nextCompareA: number | null = compareA.value, nextCompareB: number | null = compareB.value) {
   const query: LocationQueryRaw = { ...route.query }
-  for (const key of ['kind', 'snapshot_id', 'boundary_edition_id', 'year', 'region_code', 'method_version', 'page', 'run_id']) delete query[key]
+  for (const key of ['kind', 'snapshot_id', 'boundary_edition_id', 'year', 'region_code', 'method_version', 'page', 'run_id', 'compare_a', 'compare_b']) delete query[key]
   for (const [key, value] of Object.entries(nextFilters)) if (value !== undefined && value !== '') query[key] = String(value)
   if (nextPage > 1) query.page = String(nextPage)
   if (nextSelected !== null) query.run_id = String(nextSelected)
@@ -55,6 +61,17 @@ const reports = computed(() => data.value?.results.filter((run) => run.status ==
 function apply(next: ReportFilters) { syncRoute(next, 1, null) }
 function changePage(next: number) { syncRoute(filters.value, next, null) }
 function toggleRun(id: number) { selected.value = selected.value === id ? null : id; syncRoute(filters.value, page.value, selected.value) }
+function setComparison(slot: 'a' | 'b', id: number) {
+  if (slot === 'a') {
+    compareA.value = compareA.value === id ? null : id
+    if (compareA.value === compareB.value) compareB.value = null
+  } else {
+    compareB.value = compareB.value === id ? null : id
+    if (compareB.value === compareA.value) compareA.value = null
+  }
+  syncRoute(filters.value, page.value, selected.value)
+}
+function clearComparison() { compareA.value = null; compareB.value = null; syncRoute(filters.value, page.value, selected.value) }
 </script>
 
 <template>
@@ -83,6 +100,6 @@ function toggleRun(id: number) { selected.value = selected.value === id ? null :
 .report-center { display: grid; gap: .9rem; }
 .report-list-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .report-list-heading h2 { color: var(--text-heading); font-size: 1.1rem; }
-.report-list { margin: .65rem 0 0; padding: 0; list-style: none; }
+.report-list { margin: .65rem 0 0; padding: 0; list-style: none; }\n.comparison-selection { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text-body); font-size: .84rem; }
 .research-link { font-size: .88rem; }
 </style>
