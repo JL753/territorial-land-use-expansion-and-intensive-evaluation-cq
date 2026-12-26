@@ -11,6 +11,7 @@ import JobProgress from '../components/library/JobProgress.vue'
 import UploadPanel from '../components/library/UploadPanel.vue'
 import VersionsPanel from '../components/library/VersionsPanel.vue'
 import FirstRunGuide from '../components/library/FirstRunGuide.vue'
+import LocalGeo from '../components/library/LocalGeo.vue'
 import DataSources from '../components/library/DataSources.vue'
 import { useBoundaryOptions } from '../components/library/useBoundaryOptions'
 import { useCatalogHeadStore } from '../stores/catalogHead'
@@ -20,6 +21,7 @@ const catalog = useCatalogHeadStore()
 const route = useRoute()
 const router = useRouter()
 const sections = [
+  { id: 'local', name: '本地地理数据' },
   { id: 'imports', name: '导入与任务' }, { id: 'catalog', name: '资料目录' },
   { id: 'conflicts', name: '冲突核对' }, { id: 'versions', name: '快照管理' }, { id: 'sources', name: '数据源' },
 ] as const
@@ -92,8 +94,9 @@ function reopen(id: string) {
       </button>
     </nav>
 
+    <LocalGeo v-if="section === 'local'" />
     <FirstRunGuide v-if="section === 'imports' && catalog.head?.revision === 0" @start="focusUpload" />
-    <p class="library-section-note">{{ section === 'imports' ? '保留原件与真实批次进度' : section === 'catalog' ? '按资料类型与年份核查已选值及来源' : section === 'conflicts' ? '比较竞值并人工核对' : section === 'versions' ? '查看、比对与切换资料版本' : '外部数据平台入口与下载前核验' }}</p>
+    <p class="library-section-note">{{ section === 'local' ? '独立核验区 · 不参与已发布快照与评价计算' : section === 'imports' ? '保留原件与真实批次进度' : section === 'catalog' ? '按资料类型与年份核查已选值及来源' : section === 'conflicts' ? '比较竞值并人工核对' : section === 'versions' ? '查看、比对与切换资料版本' : '外部数据平台入口与下载前核验' }}</p>
     <div v-show="section === 'imports'" class="library-panel library-imports">
       <ImportSteps />
       <div class="library-inputs">

@@ -1,8 +1,10 @@
 from django.urls import path
 
 from apps.library import catalog_views, upload_views
+from apps.library.local_geo import local_geo
 
 urlpatterns = [
+    path("local-geo/<str:kind>", local_geo, name="local-geo"),
     path("uploads", upload_views.create_upload, name="library-upload-create"),
     path("uploads/<uuid:upload_id>", upload_views.upload_detail, name="library-upload-detail"),
     path("uploads/<uuid:upload_id>/parts/<int:index>", upload_views.put_part, name="library-upload-part"),
