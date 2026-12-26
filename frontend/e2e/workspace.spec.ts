@@ -6,8 +6,8 @@ import { loginAt } from './fixtures'
 const require = createRequire(import.meta.url)
 const axePath = require.resolve('axe-core/axe.min.js')
 const routes = [
-  ['/', '研究总览', 'overview'], ['/map', '三维空间', 'map'], ['/analysis', '分析实验室', 'analysis'],
-  ['/data', '数据中心', 'data'], ['/assistant', 'AI 研究助手', 'assistant'], ['/reports', '报告中心', 'reports'],
+  ['/', '研究总览', '研究总览', 'overview'], ['/map', '三维空间', '空间探索', 'map'], ['/analysis', '分析实验室', '研究分析', 'analysis'],
+  ['/data', '数据中心', '数据中心', 'data'], ['/assistant', 'AI 研究助手', '研究助手', 'assistant'], ['/reports', '报告中心', '报告中心', 'reports'],
 ] as const
 const viewports = [{ width: 1366, height: 768 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]
 
@@ -27,14 +27,14 @@ for (const viewport of viewports) {
   test(`工作区六页布局与 WCAG 2.1 AA 自动扫描 · ${viewport.width}×${viewport.height}`, async ({ page }, info) => {
     await page.setViewportSize(viewport)
     await loginAt(page, '/')
-    for (const [route, title, label] of routes) {
+    for (const [route, title, navTitle, label] of routes) {
       await test.step(title, async () => {
         await page.goto(route)
         await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible()
         await expect(page.locator('.workspace-snapshot')).toHaveText(/^快照 #\d+$/)
         const nav = page.getByRole('navigation', { name: '工作区', exact: true })
         if (viewport.width >= 1024) {
-          await expect(nav.getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page')
+          await expect(nav.getByRole('link', { name: navTitle, exact: true })).toHaveAttribute('aria-current', 'page')
         } else {
           await expect(nav).toHaveCount(0)
           await expect(page.getByRole('button', { name: '打开研究导航' })).toBeVisible()
