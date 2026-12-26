@@ -31,7 +31,7 @@ for (const viewport of viewports) {
       await test.step(title, async () => {
         await page.goto(route)
         await expect(page.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible()
-        await expect(page.locator('.workspace-snapshot')).toHaveText(/^快照 #\d+$/)
+        await expect(page.locator('[aria-label="当前研究上下文"]')).toContainText(/快照 #\d+/)
         const nav = page.getByRole('navigation', { name: '工作区', exact: true })
         if (viewport.width >= 1024) {
           await expect(nav.getByRole('link', { name: navTitle, exact: true })).toHaveAttribute('aria-current', 'page')
