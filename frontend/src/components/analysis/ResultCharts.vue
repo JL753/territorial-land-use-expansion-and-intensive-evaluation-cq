@@ -192,7 +192,7 @@ function barWidth(value: number | null) {
           </tr></tbody>
         </table>
       </section>
-      <section v-else class="spatial-panel" aria-label="全局与局部空间自相关诊断">
+      <section v-else-if="kind === 'spatial'" class="spatial-panel" aria-label="全局与局部空间自相关诊断">
         <p>权重：Queen 邻接、行标准化。Global Moran's I 使用 {{ charts.spatial_autocorrelation?.permutations ?? 999 }} 次随机置换；局部 LISA 使用条件置换与 Benjamini-Hochberg FDR 校正（α={{ charts.spatial_autocorrelation?.alpha ?? 0.05 }}）。仅描述空间集聚，不代表因果关系。</p>
         <p v-if="!charts.spatial_autocorrelation" class="research-muted">该历史运行没有保存空间自相关产物；请使用当前关联分析方法重新运行。</p>
         <p v-else-if="!charts.spatial_autocorrelation.available" class="research-warning">空间诊断不可用：固定区县边界几何无效或缺失。请先核验边界拓扑，不会自动改用其他权重矩阵。</p>
