@@ -32,11 +32,6 @@ function startOverviewChart(){
  chartObserver=new ResizeObserver(()=>{if(overviewChart===ec)ec.resize()})
  chartObserver.observe(el)
 }
-function overviewHero(){
- return `<section class="panorama"><div class="particles" aria-hidden="true"></div><div class="heroBody"><div class="geoBrand">${ic('orbit',18)} CHONGQING　/　LAND ATLAS</div><h2 class="heroName">山城地研<span>重庆市建设用地扩张与集约利用评价</span></h2>
- <div class="heroFacts">2017 — 2023　·　38 个区县　·　资料快照 #3</div><div class="tools">${btn('探索三维地图','tilt=true;openF(20)','boxes','btn portal')}${jump(27,'问问渝见 AI','sparkles','btn askPortal')}</div></div>
- <button class="byline" onclick="credits()">${ic('info',14)} ${theme===1?'千厮门夜景 · Maple Doctor':'渝中半岛 · 夏枫水月'}</button></section>`
-}
 function credits(){
  const oss=[['ECharts 6.1.0','apache/echarts','echarts','Apache-2.0'],['Fuse.js 7.1.0','krisk/Fuse','fuse','Apache-2.0'],['Bayes 0.0.7','ttezel/bayes','bayes','MIT']]
  popup('影像与开源组件',`<div class="credits"><h3>重庆城市摄影</h3><p><a href="https://commons.wikimedia.org/wiki/File:Chongqing_Skyline_At_Night.png" target="_blank" rel="noopener">Chongqing Skyline At Night</a> · Maple Doctor</p><p><a href="https://commons.wikimedia.org/wiki/File:重庆市渝中区半岛.jpg" target="_blank" rel="noopener">重庆市渝中区半岛</a> · 夏枫水月</p><p>来源为 Wikimedia Commons。网页使用缩放、局部取景和渐变遮罩，两张照片及其适配图均沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>。城市照片仅作界面背景。</p>

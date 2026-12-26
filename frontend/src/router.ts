@@ -11,16 +11,18 @@ export function safeReturnPath(next: unknown, router: Router): string {
   return router.getRoutes().some((route) => !route.meta.public && route.path === path) ? next : '/'
 }
 
+const researchPage = () => import('./views/ResearchPage.vue')
+
 export function createAppRouter(history: RouterHistory = createWebHistory()): Router {
   const router = createRouter({
     history,
     routes: [
-      { path: '/', name: 'home', meta: { layout: 'map', studio: true }, component: () => import('./views/Home.vue') },
-      { path: '/data', name: 'data', component: () => import('./views/DataCenter.vue') },
-      { path: '/map', name: 'map', meta: { layout: 'map' }, component: () => import('./views/MapPage.vue') },
-      { path: '/analysis', name: 'analysis', component: () => import('./views/AnalysisRoom.vue') },
-      { path: '/assistant', name: 'assistant', component: () => import('./views/AssistantPage.vue') },
-      { path: '/reports', name: 'reports', component: () => import('./views/ReportCenter.vue') },
+      { path: '/', name: 'home', meta: { defaultArchive: true }, component: researchPage },
+      { path: '/data', name: 'data', component: researchPage },
+      { path: '/map', name: 'map', meta: { layout: 'map' }, component: researchPage },
+      { path: '/analysis', name: 'analysis', component: researchPage },
+      { path: '/assistant', name: 'assistant', component: researchPage },
+      { path: '/reports', name: 'reports', component: researchPage },
       { path: '/login', name: 'login', meta: { public: true }, component: () => import('./views/Login.vue') },
     ],
   })

@@ -91,7 +91,8 @@ describe('会话和导航', () => {
     expect(app.text()).toContain('快照 #7')
     expect(JSON.stringify(state.state.value)).not.toContain('fixture-password')
     expect(app.get('nav[aria-label="工作区"]').findAll('a').map((link) => link.attributes('href'))).toEqual([
-      '/', '/map', '/analysis', '/data', '/assistant', '/reports',
+      '/?source=live', '/map?year=2022', '/analysis', '/data', '/reports', '/assistant',
+      '/?source=archive&page=31&style=night', '/?source=archive&page=34&style=night',
     ])
     await app.get('button[aria-label="退出登录"]').trigger('click')
     await flushPromises()

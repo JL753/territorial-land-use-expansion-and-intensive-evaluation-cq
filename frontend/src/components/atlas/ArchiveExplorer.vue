@@ -4,9 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import type { components } from '../../api/schema'
 import { requestJson } from '../../api/http'
 import { loadAtlas, type AtlasBridge } from './engine'
+import { sectionOf } from '../workspace/navigation'
+import { useWorkspace } from '../workspace/useWorkspace'
 import { useThemeStore } from '../../stores/theme'
 
-const emit = defineEmits<{ logout: [] }>()
+const { account, archive, page, style } = useWorkspace()
 const route = useRoute()
 const router = useRouter()
 const theme = useThemeStore()
@@ -14,7 +16,6 @@ const host = ref<HTMLElement>()
 const ready = ref(false)
 const problem = ref('')
 const query = computed(() => route.fullPath.split('?')[1]?.split('#')[0] || '')
-const palettes = ['forest','cyber','mountain-mist'] as const
 const requests = new AbortController()
 let disposed = false
 let restoring = false
@@ -22,8 +23,7 @@ let pending = ''
 
 const bridge: AtlasBridge = {
   navigate(path) { void router.push(path) },
-  setStyle(index) { theme.apply(palettes[index] ?? 'cyber') },
-  logout() { emit('logout') },
+  account() { account.value = true },
   async health() {
     const status = await requestJson<components['schemas']['WorkbenchHealth']>('/health', { signal: requests.signal })
     const workers = { unseen:'尚未收到心跳', recent:'有近期心跳', stale:'心跳过期', unknown:'无法读取心跳' }
@@ -34,28 +34,30 @@ const bridge: AtlasBridge = {
     ]
   },
   sync(params) {
-    if (disposed || restoring || route.path !== '/') return
-    const next = params.toString()
-    if (next === query.value || next === pending) return
-    // Keep page transitions in history. Scrubbing years and the swipe divider replaces only this entry.
-    const changePage = params.get('page') !== (route.query.page ?? '0')
+    if (disposed || restoring || !archive.value) return
+    const n = Number(params.get('page'))
+    params.set('style', style.value)
+    params.set('source','archive')
+    const target = { path:sectionOf(n), query:Object.fromEntries(params) }
+    const next = router.resolve(target).fullPath
+    if (next === route.fullPath || next === pending) return
+    const changePage = n !== page.value
     pending = next
-    const target = { path:'/', query:Object.fromEntries(params) }
     void (changePage ? router.push(target) : router.replace(target)).finally(() => {
       if (pending === next) pending = ''
     })
   },
 }
 function show() {
-  if (!ready.value || disposed || route.query.source === 'live') return
-  const preset = ['jade','night','paper'].indexOf(String(route.query.style))
-  const palette = preset >= 0 ? preset : theme.active.dark ? 1 : theme.selected === 'mountain-mist' ? 2 : 0
-  if (preset >= 0) bridge.setStyle(preset)
+  if (!ready.value || disposed || !archive.value) return
+  const params = new URLSearchParams(query.value)
+  params.set('page',String(page.value))
+  const palette = theme.active.dark ? 1 : theme.selected === 'mountain-mist' ? 2 : 0
   restoring = true
-  try { window.landAtlas?.show(query.value, palette) }
+  try { window.landAtlas?.show(params.toString(),palette) }
   finally { restoring = false }
 }
-watch(query, value => { if (!pending || value !== pending) show() })
+watch(() => route.fullPath, value => { if (value !== pending) show() })
 async function start() {
   problem.value = ''
   try {
@@ -87,7 +89,7 @@ onBeforeUnmount(() => {
       <button @click="start">重新载入</button> · <RouterLink to="/?source=live">进入当前资料库</RouterLink>
     </p>
     <p v-else-if="!ready" class="loading" role="status">正在载入重庆区县数据和地形…</p>
-    <div ref="host"></div>
+    <div ref="host" data-atlas-host></div>
   </section>
 </template>
 <style scoped>

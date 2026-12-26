@@ -2,7 +2,9 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiDialog from '../ui/UiDialog.vue'
-import { workspaceNavigation } from './navigation'
+import { useWorkspace } from './useWorkspace'
+import { counties, functions } from './atlasIndex'
+import { utilityItems, workspaceNavigation } from './navigation'
 
 const router = useRouter()
 const route = useRoute()
@@ -12,14 +14,25 @@ const activeIndex = ref(0)
 const trigger = ref<HTMLButtonElement>()
 const searchInput = ref<HTMLInputElement>()
 
-const commands = computed(() => workspaceNavigation.map((item) => ({
-  ...item,
-  id: `workspace-command-${item.path === '/' ? 'home' : item.path.slice(1)}`,
-  searchText: `${item.title} ${item.description} ${item.keywords}`.toLocaleLowerCase(),
+const { link, atlasLink } = useWorkspace()
+const commands = computed(() => [
+  ...workspaceNavigation.map(item=>({...item,path:link(item.path)})),
+  ...utilityItems.map(item=>({...item,path:atlasLink(item.page)})),
+  { title:'本地地理数据', path:'/data?section=local', description:'独立核验 · 栅格覆盖与源文件盘点',keywords:'核验 本地',symbol:'◎' },
+  { title:'导入与任务', path:'/data', description:'当前资料库 · 上传和预检',keywords:'导入 上传',symbol:'↑' },
+  ...counties.map(([county,title])=>({
+    title,path:atlasLink(20,{county}),description:'重庆图集 · '+county,keywords:county,symbol:'◎',
+  })),
+  ...functions.map((label,i)=>({
+    title:'F'+String(i+1).padStart(2,'0')+' · '+label, path:atlasLink(i+1),description:'功能索引',keywords:label,symbol:'↗',
+  })),
+].map((item,i)=>({
+  ...item,id:'workspace-command-'+i,
+  searchText:(item.title+' '+item.description+' '+item.keywords).toLocaleLowerCase(),
 })))
 const filtered = computed(() => {
-  const term = query.value.trim().toLocaleLowerCase()
-  return term ? commands.value.filter((item) => item.searchText.includes(term)) : commands.value
+  const term=query.value.trim().toLocaleLowerCase()
+  return term ? commands.value.filter(item=>item.searchText.includes(term)) : commands.value.slice(0,10)
 })
 
 watch(query, () => { activeIndex.value = 0 })
@@ -47,6 +60,7 @@ function choose(path: string) {
 function moveActive(delta: number) {
   if (!filtered.value.length) return
   activeIndex.value = (activeIndex.value + delta + filtered.value.length) % filtered.value.length
+  void nextTick(()=>document.getElementById(filtered.value[activeIndex.value]?.id ?? '')?.scrollIntoView?.({block:'nearest'}))
 }
 
 function onSearchKeydown(event: KeyboardEvent) {
@@ -66,6 +80,7 @@ function onSearchKeydown(event: KeyboardEvent) {
 
 function onGlobalKeydown(event: KeyboardEvent) {
   if (event.isComposing || event.defaultPrevented) return
+  if (!open.value && (document.querySelector('dialog[open]') || document.querySelector('[data-atlas-host]')?.shadowRoot?.querySelector('dialog[open]'))) return
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
     event.preventDefault()
     if (open.value) open.value = false
@@ -75,7 +90,7 @@ function onGlobalKeydown(event: KeyboardEvent) {
   if (open.value || !event.altKey || event.ctrlKey || event.metaKey) return
 
   const target = event.target
-  const editing = target instanceof HTMLElement && (
+  const editing = event.composedPath().some(node=>node instanceof HTMLElement && (node.isContentEditable || node.matches('input, textarea, select'))) || target instanceof HTMLElement && (
     target.isContentEditable || Boolean(target.closest('input, textarea, select, [contenteditable="true"]'))
   )
   if (editing) return
@@ -85,7 +100,7 @@ function onGlobalKeydown(event: KeyboardEvent) {
     const item = workspaceNavigation[shortcut - 1]
     if (item) {
       event.preventDefault()
-      void router.push(item.path)
+      void router.push(link(item.path))
     }
   }
 }
@@ -101,6 +116,7 @@ onScopeDispose(() => window.removeEventListener('keydown', onGlobalKeydown))
       class="command-trigger"
       type="button"
       data-action="command-palette"
+      aria-label="快速定位"
       aria-haspopup="dialog"
       aria-keyshortcuts="Control+K Meta+K"
       @click="show"
@@ -125,7 +141,7 @@ onScopeDispose(() => window.removeEventListener('keydown', onGlobalKeydown))
             aria-controls="workspace-command-results"
             :aria-expanded="open"
             :aria-activedescendant="filtered[activeIndex]?.id"
-            placeholder="搜索地图、扩张分析、资料导入、AI 助手…"
+            placeholder="搜索区县、行政代码、功能编号或页面…"
             autocomplete="off"
             @keydown="onSearchKeydown"
           >
@@ -134,7 +150,7 @@ onScopeDispose(() => window.removeEventListener('keydown', onGlobalKeydown))
 
         <p class="command-caption">页面与研究模块</p>
         <ul id="workspace-command-results" class="command-list" role="listbox" aria-label="搜索结果">
-          <li v-for="(item, index) in filtered" :key="item.path" role="presentation">
+          <li v-for="(item, index) in filtered" :key="item.id" role="presentation">
             <button
               :id="item.id"
               type="button"

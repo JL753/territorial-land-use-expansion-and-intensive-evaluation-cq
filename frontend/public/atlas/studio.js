@@ -14,7 +14,7 @@ const destinations = {
 }
 function openF(n){
  if (!atlasRoot) return
- if(n===1){workspaceMenu();return}
+ if(n===1){atlasBridge.account();return}
  if (destinations[n]) {
    atlasBridge.navigate(destinations[n])
    return
@@ -37,12 +37,6 @@ function openF(n){
 }
 function nav(i){openF(sets[i][0])}
 function setLab(i){openF(11+i)}
-function styleTo(i){
- if(theme===i)return
- theme=i
- atlasBridge.setStyle(i)
- render()
-}
 function goMap(m,y,c=code,other=null){pairedCode=other;if(c!==code){zoom=1;dx=dy=0}wipe=false;beforeCompare=null;metric=m;year=y;code=c;openF(20)}
 function choose(c){pairedCode=null;code=c;stopAtlas();if($('#modal').open)closePop();if(page===1&&geoView){refreshMap()}else goMap(metric,years().includes(year)?year:years().at(-1),c)}
 function pickDistrict(i){pairedCode=null;code=D[i].c;render()}
@@ -68,9 +62,7 @@ function render(){
 
  if(!atlasRoot)return
  remember();geoView?.dispose();geoView=null;$('.atlas-host').className='atlas-host '+'studio '+['jade','night','print'][theme]+(expanded?' focus':'')+(fn===20||fn===21?' spatial':'')
- $('#root').innerHTML=`${rail()}<main>${masthead()}
- <div class="wrap">${workspaceLink()}${subnav()}${content()}
- ${fn===20||fn===21?'':'<div class="foot"><span>重庆市 38 区县　·　固定归档　·　遥感分类仅供研究</span>'+(fn===27?'':jump(27,'渝见 AI','sparkles','assistant'))+'</div>'}</div></main>`
+ $('#root').innerHTML=`<div class="wrap">${subnav()}${content()}</div>`
  if(fn===31)void checkServices()
  if(!fn)startOverviewChart()
  if(fn===27){let el=$('#messages');if(el)el.scrollTop=el.scrollHeight}
@@ -92,7 +84,7 @@ function content(){
  if(fn>=11&&fn<=13)return analysis()+(fn===11?expansion():fn===12?actions(jump(23),jump(17),jump(24)):matched())
  return title(name(fn),B[fn][4],tag(how(fn))+btn('设计说明','brief('+fn+')','info'))+({9:providers,10:quality,14:shock,15:patternPanel,16:factorPanel,17:spatialStats,18:scenarioPanel,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments,33:recoveryGuide}[fn])()
 }
-function about(){popup('山城地研 · 三套方案',btn('影像与开源组件','credits()','book-open')+actions(...styles.map((v,i)=>btn(v,'closePop();styleTo('+i+')')))+tip('山水图志以地图选区为主。星夜指挥台同时对照全市变化和区县结果。实证研究室突出区县指标与方法核验。三套方案共用所有功能。')+tip('实证数据来自项目已发布的快照 3。交互分析在浏览器计算或读取归档结果。通过“当前资料库”进入本机服务，执行导入、审批、复算和报告导出。')+jump(34,'打开完整功能索引','grid-2x2','btn solid'))}
+function about(){popup('图集说明',tip('重庆市 38 区县固定快照 3。遥感建成类仅用于研究。使用顶栏切换本机资料库，执行导入、审批与复算。')+btn('影像与开源组件','credits()','book-open'))}
 function directory(){return title('功能索引','F01 — F33　·　按原始蓝图逐项查看用途、联动页面和实现范围',btn('图集说明','about()','info'))+'<div class="tools space">'+seg(['全部','实证数据','交互分析','工作区','操作指引'],kind,'setKind')+'<input type="search" class="entry finder" placeholder="搜索功能编号或名称" value="'+esc(searchTerm)+'" oninput="searchTerm=this.value;directoryRows()"></div><div id="directory">'+dirRows()+'</div>'}
 function setKind(i){kind=i;render()}
 function directoryRows(){$('#directory').innerHTML=dirRows()}
@@ -349,9 +341,10 @@ window.landAtlas = {
      limit=read('threshold',Array.from({length:51},(_,i)=>i*5),100)
    }
    if(target===23)prior=read('prior',runs.map((_,i)=>i+1),run===4?3:4)
+   if($('#modal').open)closePop()
    if(target===1 || destinations[target]){
      openF(0)
-     if(target===1)workspaceMenu()
+     if(target===1)atlasBridge.account()
      else atlasBridge.navigate(destinations[target])
    }else openF(sets.flat().includes(target)?target:0)
  },

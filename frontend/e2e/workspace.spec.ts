@@ -34,7 +34,7 @@ for (const viewport of viewports) {
         await expect(page.locator('.workspace-snapshot')).toHaveText(/^快照 #\d+$/)
         const nav = page.getByRole('navigation', { name: '工作区', exact: true })
         if (viewport.width >= 1024) {
-          await expect(nav.getByRole('link', { name: title, exact: true })).toHaveAttribute('aria-current', 'page')
+          await expect(nav.getByRole('link', { name: route==='/map'?'空间探索':route==='/analysis'?'研究分析':title, exact: true })).toHaveAttribute('aria-current', 'page')
         } else {
           await expect(nav).toHaveCount(0)
           await expect(page.getByRole('button', { name: '打开研究导航' })).toBeVisible()
