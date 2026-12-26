@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { analysisApi, type ResultRow, type Run } from '../../api/analysis'
+import { analysisApi, type ResultRow } from '../../api/analysis'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
 import { compareRuns, sharedMetrics } from './runComparison'
 
@@ -24,7 +24,7 @@ watch(metricOptions, (options) => {
   if (!options.some((item) => item.key === metricKey.value)) metricKey.value = options[0]?.key ?? ''
 }, { immediate: true })
 watch(yearOptions, (years) => {
-  if (!years.includes(year.value ?? 0)) year.value = years.at(-1) ?? null
+  if (!years.includes(year.value ?? 0)) year.value = years[years.length - 1] ?? null
 }, { immediate: true })
 
 async function readAllRows(runId: number, metric: string, selectedYear: number, signal: AbortSignal): Promise<ResultRow[]> {
