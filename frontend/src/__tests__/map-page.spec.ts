@@ -94,6 +94,8 @@ it('defaults to the 2D map and persists view changes in the URL', async () => {
   try {
     expect(page.get('[data-map-mode="2d"]').attributes('aria-pressed')).toBe('true')
     expect(page.get('[data-map-mode="3d"]').attributes('aria-pressed')).toBe('false')
+    expect(page.get('[data-map-mode="3d"]').attributes('disabled')).toBeDefined()
+    expect(page.get('[data-map-mode="2d"]').attributes('disabled')).toBeUndefined()
     await vi.waitFor(() => expect(mocks.maplibre.calls).toBeGreaterThan(before))
     await page.get('[data-map-mode="table"]').trigger('click')
     await flushPromises()
