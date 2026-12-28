@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Run } from '../../api/analysis'
 import { metricYears, selectionQuery, useSelectionStore } from '../../stores/selection'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
 import LiveMap from './LiveMap.vue'
-import { defaultMetric, observations, orderRows, project, rankingIntent } from './projection'
+import { changeFence, defaultMetric, observations, orderRows, project, rankingIntent, rankingMetric } from './projection'
 
 const props = defineProps<{run: Run; assistant?: boolean}>()
 const router = useRouter()
@@ -35,21 +35,45 @@ const {data:pages,loading,problem,reload} = useAnalysisQuery(signal =>
 const data = computed(() => pages.value ? observations(pages.value) : [])
 const direction = computed(() => request.value ? rankingIntent(request.value)
   : {ascending:metric.value.endsWith('_rank'),limit:5})
+async function rank(){
+  const q=query.value.trim()
+  const wanted=rankingMetric(q)
+  const candidate=props.run.metrics.find(m=>m.key===wanted && m.years.length)
+  if(candidate)metric.value=candidate.key
+  const requested=q.match(/(?:19|20)\d{2}/g)
+  if(requested?.length===1 && years.value.includes(Number(requested[0])))year.value=Number(requested[0])
+  await nextTick()
+  query.value=request.value=q
+}
 const invalid = computed(() => {
   if (!request.value) return false
   const q = request.value
   const mentioned = q.match(/(?:19|20)\d{2}/g) ?? []
   return !direction.value || mentioned.some(y => Number(y) !== year.value)
-    || /面积/.test(q) && metric.value !== 'target_area_km2'
-    || /得分|评分/.test(q) && !metric.value.endsWith('score')
-    || /净变化|净增/.test(q) && metric.value !== 'net_area_km2'
+    || Boolean(rankingMetric(q) && rankingMetric(q)!==metric.value)
+    || (direction.value?.offset != null && direction.value.limit>data.value.length)
     || /[\u4e00-\u9fa5]{2}(区|县)(?![县域])/.test(q.replaceAll('区县',''))
     || /增速|人口|经济|天气|GDP|预测|为什么|原因|比较|对比/i.test(q)
 })
 const ranked = computed(() => direction.value && !invalid.value
-  ? orderRows(data.value ?? [],direction.value.ascending).slice(0,direction.value.limit) : [])
+  ? orderRows(data.value ?? [],direction.value.ascending).slice(direction.value.offset??0,direction.value.limit) : [])
 const total = computed(() => ['target_area_km2','net_area_km2','gain_area_km2','loss_area_km2'].includes(metric.value)
   && data.value?.length ? data.value.reduce((sum,r)=>sum+r.value,0) : null)
+const screeningYear=computed(()=>props.assistant?undefined:
+  metricYears(props.run,props.run.metrics.find(m=>m.key==='net_area_km2')).at(-1))
+const screen=useAnalysisQuery(signal=>props.run.kind==='expansion' && screeningYear.value &&
+  props.run.metrics.some(m=>m.key==='net_area_km2') &&
+  (metric.value!=='net_area_km2'||year.value!==screeningYear.value)
+    ?project(props.run,'net_area_km2',screeningYear.value,signal):null)
+const screening=computed(()=>{
+  if(!screeningYear.value || props.run.kind!=='expansion')return null
+  const values=metric.value==='net_area_km2' && year.value===screeningYear.value ? data.value :
+    screen.data.value ? observations(screen.data.value) : []
+  if(!values.length)return null
+  const fence=changeFence(values.map(r=>r.value))
+  const flagged=fence?values.filter(r=>r.value<fence.low||r.value>fence.high):[]
+  return {fence,flagged,count:values.length}
+})
 const finding = computed(()=>{
   if(!data.value.length || props.assistant)return ''
   const sorted=orderRows(data.value,metric.value.endsWith('_rank'))
@@ -89,6 +113,18 @@ function visit(path:string, regionCode = selected.value ?? null) {
         <option v-for="d in data" :key="d.region_code" :value="d.region_code">{{ d.name }} · {{ format.format(d.value) }}</option>
       </select>
     </div>
+    <p v-if="screen.problem.value" role="status">自动筛查暂时不可用。<button @click="screen.reload">重试筛查</button></p>
+    <details v-if="screening" class="finding" :open="screening.flagged.length>0">
+      <summary>自动筛查 · {{ screeningYear }} 年净变化 · {{ screening.fence?screening.flagged.length+' 个区县待核对':'有效区县不足 8 个' }}</summary>
+      <template v-if="screening.fence">
+        <p>本次运行末期 {{ screening.count }} 个区县。按四分位距的 1.5 倍筛查，参考区间 {{ format.format(screening.fence.low) }} 至 {{ format.format(screening.fence.high) }} km²。超出范围仅提示统计异常。</p>
+        <RouterLink v-for="r in screening.flagged" :key="r.region_code" class="outlier"
+          :to="{path:'/map',query:{snapshot_id:run.snapshot_id,run_id:run.run_id,year:screeningYear,metric:'net_area_km2',region_code:r.region_code}}">
+          {{ r.name }}　{{ format.format(r.value) }} km² ↗
+        </RouterLink>
+      </template>
+      <p v-else>小样本不做自动异常判定，可在研究分析中按手动阈值复核。</p>
+    </details>
     <div v-if="finding" class="finding" aria-live="polite"><strong>研究发现</strong>　{{ finding }}</div>
     <div :class="{'map-pair':!assistant && data.length}">
     <LiveMap v-if="!assistant && data.length && pages" :pages="pages" :selected="selected" :title="(field?.label || '')+' · '+year+' 年'" @select="selected=$event" />
@@ -98,7 +134,7 @@ function visit(path:string, regionCode = selected.value ?? null) {
     <p v-else-if="loading" role="status">读取已发布结果…</p>
     <p v-else-if="!data?.length">该范围暂无有效结果。</p>
     <template v-else>
-      <form v-if="assistant" class="controls" @submit.prevent="request=query.trim()">
+      <form v-if="assistant" class="controls" @submit.prevent="rank">
         <input v-model="query" aria-label="询问当前指标的区县排序" placeholder="查询上方指标，例如倒数三位、前五名" maxlength="150">
         <button>查询排名</button>
       </form>
@@ -106,7 +142,7 @@ function visit(path:string, regionCode = selected.value ?? null) {
       <template v-else>
         <p aria-live="polite">{{ year }} 年 · {{ field?.label }} · {{ data.length }} 个有效区县
           <template v-if="total!==null"> · 有效值合计 {{ format.format(total) }} {{ field?.unit }}</template>
-          · {{ direction?.ascending ? '由小到大' : '由大到小' }} {{ ranked.length }} 项
+          · {{ direction?.ascending ? '由小到大' : '由大到小' }} {{ direction?.offset!=null?'第 '+direction.limit+' 名':ranked.length+' 项' }}
         </p>
         <button v-for="r in ranked" :key="r.region_code" class="bar" @click="visit('/map',r.region_code)">
           <span>{{ r.name }}</span><i><b :style="{width:Math.abs(r.value)/max*100+'%'}"></b></i>
@@ -122,6 +158,8 @@ function visit(path:string, regionCode = selected.value ?? null) {
   </section>
 </template>
 <style scoped>
+.outlier{display:inline-block;margin:.4rem .9rem .4rem 0;color:var(--text-brand)}
+.finding summary{cursor:pointer}
 .finding{padding:.8rem 1rem;margin:.8rem 0;line-height:1.8;border-left:3px solid var(--brand-500);background:var(--surface-selected);border-radius:.45rem;font-size:.9rem}
 .map-pair{display:grid;grid-template-columns:1.05fr 1fr;gap:1.4rem;margin-top:1rem;align-items:center}.measure{min-width:0}
 @media(max-width:68rem){.map-pair{grid-template-columns:minmax(0,1fr)}}
