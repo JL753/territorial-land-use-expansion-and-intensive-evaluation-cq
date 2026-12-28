@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ResearchTools from '../atlas/ResearchTools.vue'
+import ResearchTools from '../components/atlas/ResearchTools.vue'
 import { computed, ref, watch } from 'vue'
 import { analysisApi, type ReplacementRuns, type RunKind, type RunParameterSet, type Scheme, type StartRun } from '../api/analysis'
 import { errorMessage } from '../api/http'

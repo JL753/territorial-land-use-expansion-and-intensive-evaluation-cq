@@ -53,3 +53,19 @@ class ModelSettingsTests(TestCase):
             call.assert_called_once()
         self.client.post(self.path, dict(self.data, local_url="http://example.com"))
         self.assertFalse(ModelProfile.objects.exists())
+
+    def test_notes_are_private_and_stale_update_rejected(self):
+        url = "/api/v1/agent/archive-notes/3"
+        note = {"revision": 0, "draft": "复核", "comments": [{"role": "研究者", "msg": "待处理", "done": False}]}
+        self.assertEqual(self.client.post(url, note, content_type="application/json").status_code, 200)
+        self.assertEqual(self.client.post(url, note, content_type="application/json").status_code, 409)
+        self.assertEqual(self.client.get(url).json(), dict(note, revision=1))
+        self.client.force_login(get_user_model().objects.create_user("another-fixture"))
+        self.assertEqual(self.client.get(url).json(), {"revision": 0, "draft": "", "comments": []})
+
+    def test_task_monitor_read_only_metadata(self):
+        from apps.jobs.models import Job
+        task = Job.objects.create(owner=self.user, kind="agent.reply", payload={"input": "hidden-contents"})
+        url = f"/admin/jobs/job/{task.pk}/change/"
+        self.assertNotContains(self.client.get(url), "hidden-contents")
+        self.assertEqual(self.client.post(url, {"status": "succeeded"}).status_code, 403)

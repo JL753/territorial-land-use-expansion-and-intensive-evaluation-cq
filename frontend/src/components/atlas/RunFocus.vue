@@ -50,6 +50,19 @@ const ranked = computed(() => direction.value && !invalid.value
   ? orderRows(data.value ?? [],direction.value.ascending).slice(0,direction.value.limit) : [])
 const total = computed(() => ['target_area_km2','net_area_km2','gain_area_km2','loss_area_km2'].includes(metric.value)
   && data.value?.length ? data.value.reduce((sum,r)=>sum+r.value,0) : null)
+const finding = computed(()=>{
+  if(!data.value.length || props.assistant)return ''
+  const sorted=orderRows(data.value,metric.value.endsWith('_rank'))
+  const first=sorted[0]!
+  const ties=sorted.filter(r=>r.value===first.value)
+  const top=ties.length===1?first.name:ties.length===sorted.length?'全部有效区县':first.name+'等 '+ties.length+' 个区县'
+  const prefix=year.value+' 年，'+top+'的'+field.value?.label+
+    (ties.length===sorted.length?'相同':metric.value.endsWith('_rank')?'排名靠前':'最高')+'，为 '+format.format(first.value)+' '+first.unit+'。'
+  if(metric.value!=='net_area_km2')return prefix+'有效样本覆盖 '+sorted.length+' / '+props.run.region_codes.length+' 个区县。'
+  const up=sorted.filter(r=>r.value>0).length
+  const down=sorted.filter(r=>r.value<0).length
+  return prefix+'本期净增加 '+up+' 个区县，净减少 '+down+' 个，持平 '+(sorted.length-up-down)+' 个。'
+})
 const max = computed(() => Math.max(0.0000001,...ranked.value.map(r=>Math.abs(r.value))))
 function focus() {
   selection.applyRun(props.run,{year:year.value ?? null,metric:metric.value,regionCode:selected.value ?? null})
@@ -76,6 +89,7 @@ function visit(path:string, regionCode = selected.value ?? null) {
         <option v-for="d in data" :key="d.region_code" :value="d.region_code">{{ d.name }} · {{ format.format(d.value) }}</option>
       </select>
     </div>
+    <div v-if="finding" class="finding" aria-live="polite"><strong>研究发现</strong>　{{ finding }}</div>
     <div :class="{'map-pair':!assistant && data.length}">
     <LiveMap v-if="!assistant && data.length && pages" :pages="pages" :selected="selected" :title="(field?.label || '')+' · '+year+' 年'" @select="selected=$event" />
     <div class="measure">
@@ -108,6 +122,7 @@ function visit(path:string, regionCode = selected.value ?? null) {
   </section>
 </template>
 <style scoped>
+.finding{padding:.8rem 1rem;margin:.8rem 0;line-height:1.8;border-left:3px solid var(--brand-500);background:var(--surface-selected);border-radius:.45rem;font-size:.9rem}
 .map-pair{display:grid;grid-template-columns:1.05fr 1fr;gap:1.4rem;margin-top:1rem;align-items:center}.measure{min-width:0}
 @media(max-width:68rem){.map-pair{grid-template-columns:minmax(0,1fr)}}
 .run-focus{border:1px solid var(--line);background:var(--surface-card);padding:1rem;border-radius:var(--radius-lg);min-width:0}
