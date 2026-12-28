@@ -21,10 +21,38 @@ function chart(data,xs,w=310,h=110,selected=year){
  return `<svg class="trend" viewBox="0 0 ${w} ${h}" style="color:var(--sea)"><defs><linearGradient id="${id}" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="currentColor" stop-opacity=".30"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/></linearGradient></defs>${[0,.5,1].map(i=>'<path stroke="var(--edge)" stroke-dasharray="4 4" d="M10 '+Y(lo+(hi-lo)*i)+'h'+(w-20)+'"/>').join('')}<polygon points="10,${h-22} ${pts} ${w-10},${h-22}" fill="url(#${id})"/><polyline points="${pts}" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.45"/>${data.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="${xs[i]===selected?5:3.3}" fill="${xs[i]===selected?'currentColor':'var(--paper)'}" stroke="currentColor" stroke-width="2"><title>${xs[i]} 年 · ${fmt(v,v<1&&v>0?4:2)}</title></circle><text x="${X(i)}" y="${h-3}" font-size="${w>400?14:12}" text-anchor="middle" fill="var(--mut)">${xs[i]}</text>`).join('')}</svg>`
 }
 const tile=(t,n,u,b)=>`<div class="panel tile"><span class="thin mut">${ic(tileSymbol(t),18)}${t}</span><div class="big">${n}<small>${u}</small></div><small>${b}</small></div>`,table=(heads,rows)=>`<div class="tablebox"><table><thead><tr>${heads.map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`,total=(y,k)=>sum(D.map(d=>d.a[y-2017][k])),all=allYears.map(y=>total(y,0)),changes=allYears.slice(1).map(y=>total(y,1))
+function cityIndicator(m,k,label) {
+ const dates=k ? allYears.slice(1) : allYears
+ const series=dates.map(y=>total(y,k))
+ const index=dates.indexOf(year)
+ const period=k ? (year-1)+'—'+year : year+' 年'
+ const title=(index<0 ? year+' 年' : period)+' '+label
+ const min=Math.min(...series), range=Math.max(...series)-min || 1
+ const points=series.map((v,i)=>[4+72*i/(series.length-1),29-24*(v-min)/range])
+ const spark=index<0 ? '' : `<svg class="spark" viewBox="0 0 80 34" aria-hidden="true">
+    <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${points[index][0]}" cy="${points[index][1]}" r="3.5" fill="currentColor"/></svg>`
+ return `<button class="panel tile cityIndicator" ${index<0?'disabled':'onclick="goMap('+m+','+year+')"'} title="${index<0?'首年暂无上期数据':'在地图查看'+title}">
+  <span class="thin mut">${ic(tileSymbol(label))}${title}</span>
+  <span class="big">${fmt(series[index])}<small>${index<0?'':'km²'}</small></span>
+  <small>${index<0?'首年无上期数据':k?'两期共同有效范围':'IO · 单期有效像元'}</small>${spark}</button>`
+}
+function annualFinding() {
+ const i=year-2017
+ const ordered=D.slice().sort((a,b)=>b.a[i][0]-a.a[i][0])
+ if(!i) return ['2017 年 · 起始年度',ordered[0].n+'建成类面积最大，为 '+fmt(ordered[0].a[i][0])+' km²。','goMap(0,2017,"'+ordered[0].c+'")']
+ const net=changes[i-1], increased=D.filter(d=>d.a[i][1]>0).length
+ const caution=year===2022||year===2023?'分类跳变待核验。':''
+ return [(year-1)+' — '+year+' 年', '全市净'+(net<0?'减':'增')+fmt(Math.abs(net))+' km²，'+increased+' 个区县净增。'+caution,'goMap(1,'+year+')']
+}
 function overview(){
- return `<div class="tiles">${tile('2023 年建成类面积',fmt(all[6]),'km²','IO · 单期有效像元')+tile('2022—2023 净变化',fmt(changes[5]),'km²','两期共同有效范围')+tile('实证区县','38','个','固定参考边界')+tile('归档分析','13','次','2017–2023 · 12 份资料')}</div>
+ const indicators=[[0,0,'建成类面积'],[1,1,'净变化'],[3,2,'转入面积'],[4,3,'转出面积']]
+ const findings=[annualFinding(),
+   ['2020 年两源对照','IO 识别的建成类面积约为 WorldCover 的 7.16 倍。','kindYear=2020;openF(14)'],
+   ['渝北区 · 权重敏感性','采用等权后由第 14 名变为第 26 名。','code="500112";year=2020;openF(12)']]
+ return `<div class="tiles cityStats" aria-live="polite">${indicators.map(args=>cityIndicator(...args)).join('')}</div>
  <div class="grid">${trendPanel()}
- <section class="panel findings"><h2>研究发现</h2><div class="space stack">${[['2021 — 2022 年','净增 3,548.99 km²，次年净减。分类跳变待核验。','goMap(1,2022)'],['2020 年两源对照','IO 识别的建成类面积约为 WorldCover 的 7.16 倍。','kindYear=2020;openF(14)'],['渝北区 · 权重敏感性','采用等权后由第 14 名变为第 26 名。','code=&quot;500112&quot;;year=2020;openF(12)']].map(([k,t,f])=>`<button class="box line" style="white-space:normal;text-align:left" onclick="${f}"><span><b>${k}</b><br><small>${t}</small></span>${ic('chevron-right')}</button>`).join('')}</div></section></div>
+ <section class="panel findings"><h2>研究发现</h2><div class="space stack">${findings.map(([k,t,f])=>`<button class="box line" style="white-space:normal;text-align:left" onclick="${esc(f)}"><span><b>${k}</b><br><small>${t}</small></span>${ic('chevron-right')}</button>`).join('')}</div></section></div>
  <section class="panel"><div class="line"><h2>区间变化明细</h2>${btn('研究分析','nav(2)','chart-column')}</div>${table(['区间','转入 km²','转出 km²','净变化 km²','专题地图'],changes.map((v,i)=>[2017+i+' — '+(2018+i),fmt(total(i+2018,2)),fmt(total(i+2018,3)),fmt(v),btn('查看','goMap(1,'+(2018+i)+')','map','thin ink')]))}</section>`
 }
 function analysis(){

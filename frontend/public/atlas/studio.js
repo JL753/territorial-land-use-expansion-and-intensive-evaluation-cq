@@ -1,6 +1,6 @@
 const sets=[[0],[20,21,22,24],[11,12,13,14,15,16,17,18,19],[8,2,3,4,5,6,7,9,10],[25,23,26,32],[27,28],[31,29,30,33,1],[34]]
 titles[2]="研究分析";titles.push('系统管理','功能索引');symbols.push('settings-2','grid-2x2');titles[1]='空间探索';titles[5]='渝见 AI'
-let fn=20,wipe=false,ref=2017,split=50,run=3,prior=4,neigh=4,limit=100,kind=0,searchTerm='',topic=0,compareCounty='500116'
+let fn=20,wipe=false,ref=2017,split=50,run=3,prior=4,neigh=4,limit=100,kind=0,searchTerm='',topic=0
 const eq=(a,b)=>a===b?'on':'',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),id=n=>'F'+('0'+n).slice(-2),name=n=>atlasBridge.features[n-1]?.[0]||titles[page],summary=n=>atlasBridge.features[n-1][1],jump=(n,t=name(n),icon='',cls='btn')=>btn(t,'openF('+n+')',icon,cls),tip=t=>'<p class="sub space">'+t+'</p>',card=(h,t)=>'<section class="panel"><h2>'+h+'</h2><div class="space">'+t+'</div></section>',tag=t=>'<span class="tag">'+t+'</span>',actions=(...xs)=>'<div class="tools">'+xs.join('')+'</div>',info=(l,v)=>'<div class="line datum"><span>'+l+'</span><b>'+v+'</b></div>',dSel=()=>drop(D.map(d=>d.n),D.indexOf(district()),'pickDistrict'),how=n=>destinations[n]||n===1?'工作区':n===33?'操作指引':[14,15,16,17,18,19,21,22,23,24,26,27,28,31,32].includes(n)?'交互分析':'实证数据'
 const bar=(n,v,p)=>'<div class="bar"><div class="line thin"><span>'+n+'</span><b>'+v+'</b></div><div class="track"><i class="'+(String(v).startsWith('-')?'down':'')+'" style="width:'+Math.max(1,p)+'%"></i></div></div>'
 let pairedCode=null
@@ -25,6 +25,10 @@ function openF(n){
   if(n===20)({metric,year,tilt,zoom,angle,dx,dy}=beforeCompare)
   else tilt=beforeCompare.tilt
   beforeCompare=null
+ }
+ if(n===22){
+  peerCodes=validPeers(pairedCode?[pairedCode,...peerCodes]:peerCodes)
+  pairedCode=null
  }
  if(n===23&&prior===run)prior=run===4?3:4
  if(n===21&&!wipe){
@@ -54,6 +58,7 @@ function remember(){
  if(fn===17)q.set('k',neigh)
  if(fn===18){q.set('target',horizon);q.set('rate',rate);q.set('allocation',allocation)}
  if(fn===19){q.set('interval',ruleY);q.set('threshold',limit)}
+ if(fn===22)q.set('peers',peerCodes.join(','))
  if(fn===23)q.set('prior',prior)
  atlasBridge.sync(q)
 }
@@ -67,6 +72,7 @@ function render(){
  if(fn===31)void checkServices()
  if(fn===28||fn===32)void loadNote(run)
  if(!fn)startOverviewChart()
+ if(fn===22)startDistrictChart()
  if(fn===27){let el=$('#messages');if(el)el.scrollTop=el.scrollHeight}
  if(fn===20||fn===21){mountMap();$('.atlas').insertAdjacentHTML('beforeend',btn('渝见 AI','quickAsk()','sparkles','orb'))}
  
@@ -146,12 +152,12 @@ function profile(){
  <div class="panel leaderboard"><div class="line"><h3>${ic("chart-column",17)} 区县排名</h3>${btn('全部 38 区县','rankAll()','table-2','thin mut')}</div><div class="ranks">${peaks.map((t,i)=>`<button class="rank ${t===d?'selectedRank ink':''}" onclick="choose('${t.c}')"><em>${i+1}</em><span>${short(t)}</span><span class="track"><i style="background:${value(t)<0?'var(--warm)':''};width:${100*Math.abs(value(t))/Math.max(.00001,...peaks.map(x=>Math.abs(value(x))))}%"></i></span><b>${fmt(value(t),prec())}</b></button>`).join('')}</div>${jump(ev?12:11,ev?'查看评价明细':'查看扩张分析','chart-no-axes-combined','btn researchLink')}</div>`
 }
 function dossier(){
- let d=district(),b=D.find(x=>x.c===compareCounty);if(d===b)b=D.find(x=>x!==d)
- return title(d.n+' · 区县档案','行政区划代码 '+code+'　·　重庆市',dSel()+jump(20,'定位地图','map')+jump(24,'查证据','network'))+
- '<div class="grid">'+card('IO 建成类面积 · km²',chart(d.a.map(x=>x[0]),allYears,470,175,2023)+info('2017 年',fmt(d.a[0][0]))+info('2023 年',fmt(d.a[6][0])))+
- card('WorldCover 评价',table(['年份','熵权','等权','排名范围'],d.e.map((e,i)=>[i+2020,fmt(e[0],4),fmt(e[1],4),e[4]+' – '+e[5]]))+tip('两版算法有差异，仅分别查看各年评价。')+jump(12,'查看 38 区县评价'))+'</div>'+
- card('与其他区县比较',actions(drop(D.map(x=>x.n),D.indexOf(b),'compareD'),tag('IO · 建成类面积 km²'))+table(['年份',d.n,b.n,'面积差'],allYears.map((y,i)=>[y,fmt(d.a[i][0]),fmt(b.a[i][0]),fmt(d.a[i][0]-b.a[i][0])])) )}
-function compareD(i){compareCounty=D[i].c;render()}
+ const d=district()
+ return title(d.n+' · 区县档案','行政区划代码 '+code+'　·　重庆市',jump(20,'定位地图','map')+jump(24,'查证据','network'))+
+ districtComparison()+
+ '<div class="grid">'+card('IO 建成类面积 · km²',chart(d.a.map(x=>x[0]),allYears,470,175,year)+info('2017 年',fmt(d.a[0][0]))+info('2023 年',fmt(d.a[6][0])))+
+ card('WorldCover 评价',table(['年份','熵权','等权','排名范围'],d.e.map((e,i)=>[i+2020,fmt(e[0],4),fmt(e[1],4),e[4]+' – '+e[5]]))+tip('两版算法有差异，仅分别查看各年评价。')+jump(12,'查看 38 区县评价'))+'</div>'
+}
 function evidenceBody(){
  let d=district(),ev=metric===2,no=ev?(year===2020?3:6)+weight:1,m=['target_area_km2','net_area_km2','topsis_score','gain_area_km2','loss_area_km2'][metric],row=archive[no].rows[code][year][m],keys=['district.geojson',ev?'ESA'+year+'.tif':'IO_clean_'+year+'.tif'];if(ev)keys.push('CQ_yearbook_2021_2022_2023.csv');else if(metric)keys.push('IO_clean_'+(year-1)+'.tif')
  return '<div class="stack"><div class="box"><h3>'+d.n+' · '+year+' 年</h3>'+info(metrics[metric],fmt(row[0],prec())+' '+unit())+info('来源',mode())+'</div>'+info('运行 #'+no+(ev?'　←　面积 #'+(year===2020?2:5):''),'快照 3 · 边界 1')+'<h3>证据键</h3><code>'+row[1]+'</code><h3>归档输入 · SHA-256</h3>'+keys.map(k=>'<div><b class="thin">'+k+'</b><code>'+assets[k]+'</code></div>').join('')+actions(btn('查看参数','report('+(no-1)+')','file-text'),btn('核验包','run='+no+';openF(26)','download'))+'</div>'
@@ -541,6 +547,7 @@ window.landAtlas = {
      ruleY=read('interval',allYears.slice(1),2022)
      limit=read('threshold',Array.from({length:51},(_,i)=>i*5),100)
    }
+   peerCodes=target===22?validPeers((q.get('peers')||'').split(',')):[]
    if(target===23)prior=read('prior',runs.map((_,i)=>i+1),run===4?3:4)
    if($('#modal').open)closePop()
    if(target===1 || destinations[target]){
@@ -566,7 +573,7 @@ window.landAtlas = {
    limit=100
    byShift=false
    labels=relief=true
-   compareCounty='500116'
+   peerCodes=[]
    kindYear=2020
    ruleY=2022
    patternYear=2023

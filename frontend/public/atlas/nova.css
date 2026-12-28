@@ -171,3 +171,66 @@ body.studio.night .panorama{border-color:#6c89f466;background:#0b1031;box-shadow
 .studio .chatDrawer .mindhead .btn{height:32px}
 .studio .chatDrawer .suggestions:has(.suggest){scrollbar-width:thin}
 .studio .night .heroFacts{font-weight:500}
+
+/* Year-linked overview. Keep both the value and its scope readable on narrow cards. */
+.studio .cityStats .cityIndicator{
+ position:relative;display:grid;justify-content:stretch;justify-items:start;text-align:left;
+ gap:5px;padding:14px 16px;white-space:normal;min-width:0;color:var(--ink)
+}
+.studio .cityIndicator .big{font-size:clamp(1.34rem,2vw,1.9rem);white-space:nowrap}
+.studio .cityIndicator .spark{position:absolute;width:29%;bottom:13px;right:12px;color:var(--flare,var(--sea))}
+.studio.night .cityIndicator:after{display:none}
+.studio .cityIndicator:disabled{cursor:default}
+.studio .cityIndicator:enabled:hover{border-color:var(--sea);box-shadow:inset 0 -3px var(--flare,var(--sea))}
+.studio .cityIndicator>small{color:var(--mut);font-size:.79rem}
+.studio .findings .box{padding:11px 13px}
+.studio .findings .box>svg{flex:none}
+.studio .districtPanel{margin-bottom:16px;min-width:0}
+.districtPanel>.line{flex-wrap:wrap}
+.districtPanel .field select{max-width:10rem}
+.districtPanel .field option{background:var(--paper);color:var(--ink)}
+.districtPanel .field option:disabled{color:var(--mut)}
+.districtGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,212px),1fr));gap:12px;margin:16px 0 0}
+.districtCard{
+ min-width:0;padding:12px 14px;border-radius:12px;border:1px solid var(--edge);
+ background:linear-gradient(115deg,color-mix(in srgb,var(--series) 9%,var(--paper)),var(--paper))
+}
+.districtCard .field{flex:1;min-width:0;border:0;background:transparent;height:32px}
+.districtCard .field select{padding-inline:0 21px;font-size:1rem;min-width:0;font-weight:650;max-width:none;text-overflow:ellipsis}
+.districtCard .field svg{right:0}
+.districtCard .icon{height:31px;width:31px;flex:none}
+.districtCard i{width:11px;height:11px;flex:none;border-radius:50%;background:var(--series)}
+.districtCard .line{font-size:.85rem;min-height:30px;gap:8px}
+.districtCard .line + small{display:block;margin-top:4px;color:var(--mut)}
+.districtValue{font-weight:680;letter-spacing:-.03em;font-size:1.6rem;color:var(--series);padding:.2rem 0}
+.districtValue small{font-weight:500;letter-spacing:0;color:var(--mut)}
+#districtChart{width:100%;height:232px;margin-top:6px}
+.districtPanel details{margin-top:14px;border-top:1px solid var(--edge);padding-top:12px}
+.districtPanel summary{cursor:pointer;font-size:.91rem;font-weight:600;color:var(--sea)}
+@container work (max-width:1010px){
+ .studio .cityIndicator .spark{width:22%;max-width:98px}
+ .districtGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container work (max-width:650px){
+ .atlas-host.studio .wrap .cityStats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .studio .cityStats .cityIndicator{padding:11px 9px;gap:6px}
+ .studio .cityStats .cityIndicator .big{font-size:clamp(1rem,4.7vw,1.35rem)}
+ .studio .cityStats .cityIndicator .thin{font-size:.8rem;line-height:1.42}
+ .studio .cityStats .cityIndicator small{font-size:.72rem}
+ .studio .cityStats .cityIndicator svg{display:none}
+ .districtGrid{gap:8px}
+ .districtCard{padding:9px}
+ .districtCard .line{flex-wrap:wrap}
+ .districtCard .field select{font-size:.87rem}
+ .districtValue{font-size:1.3rem}
+ .districtCard i{width:7px;height:7px}
+ .districtPanel>.line .field{max-width:100%}
+}
+@container work (max-width:410px){
+ .districtGrid{grid-template-columns:minmax(0,1fr)}
+ .districtCard{padding:10px 12px}
+ .districtCard .field select{font-size:1rem}
+ .districtCard .line{min-height:25px}
+ .districtCard .line + small{margin-top:0}
+ .districtValue{padding:0}
+}

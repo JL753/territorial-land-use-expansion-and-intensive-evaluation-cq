@@ -58,7 +58,7 @@ watch([() => route.path, section, utility, archive], () => {
     <a href="#workspace-content" class="workspace-skip" @click.prevent="focusMain">跳到正文</a>
     <aside class="workspace-sidebar">
       <WorkspaceNav />
-      <div class="workspace-sidebar-footer"><span aria-hidden="true"></span><div class="workspace-nav-text">{{ session.username }}<small>{{ snapshot }}</small></div></div>
+      <div class="workspace-sidebar-footer"><span aria-hidden="true"></span><div class="workspace-nav-text" :title="session.username || undefined"><span class="session-name">{{ session.username }}</span><small>{{ snapshot }}</small></div></div>
     </aside>
     <div class="workspace-main">
       <header class="workspace-toolbar">
@@ -90,7 +90,7 @@ watch([() => route.path, section, utility, archive], () => {
       <p v-if="logoutProblem" class="workspace-logout-problem" role="alert">{{ logoutProblem }}</p>
       <main id="workspace-content" ref="main" class="workspace-content" tabindex="-1"><ToastHost /><slot /></main>
     </div>
-    <RouterLink v-if="hasAssistant && section !== '/assistant' && !utility && !(archive && section==='/map')" :to="link('/assistant')" class="workspace-ai-entry" aria-label="打开 渝见 AI">
+    <RouterLink v-if="hasAssistant && section !== '/assistant' && !utility && !(archive && (section==='/map' || section==='/'))" :to="link('/assistant')" class="workspace-ai-entry" aria-label="打开 渝见 AI">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="4"/></svg>
       <span>渝见 AI</span>
     </RouterLink>

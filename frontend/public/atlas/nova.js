@@ -5,7 +5,7 @@ function clearOverviewChart(){
  chartObserver=overviewChart=null
 }
 function trendPanel(){
- return `<section class="panel chartStage"><div class="line"><h2>全市年度趋势</h2>${seg(['建成面积','净变化'],chartMode,'switchChart')}</div><div id="yearChart" aria-label="重庆市建成类年度趋势图">${chart(chartMode?changes:all,chartMode?allYears.slice(1):allYears,530,206,2023)}</div><div class="line"><small>IO · km²　${chartMode?'相邻两年共同有效范围':'单期有效像元'}</small><small>选取年份查看地图</small></div></section>`
+ return `<section class="panel chartStage"><div class="line"><h2>全市年度趋势</h2>${seg(['建成面积','净变化'],chartMode,'switchChart')}</div><div id="yearChart" aria-label="重庆市建成类年度趋势图">${chart(chartMode?changes:all,chartMode?allYears.slice(1):allYears,530,206,year)}</div><div class="line"><small>IO · km²　${chartMode?'相邻两年共同有效范围':'单期有效像元'}</small><small>${chartMode && year===2017?'2017 年无上期数据 · ':''}选取年份查看地图</small></div></section>`
 }
 function switchChart(i){chartMode=i;render()}
 function startOverviewChart(){
@@ -19,9 +19,9 @@ function startOverviewChart(){
   grid:{left:9,right:18,top:27,bottom:8,containLabel:true},
   textStyle:{fontFamily:'Arial, Microsoft YaHei, sans-serif'},
   tooltip:{trigger:'axis',confine:true,backgroundColor:'#101b35',borderColor:'#415378',textStyle:{color:'#fff'},formatter:p=>p[0].name+' 年　'+fmt(p[0].value)+' km²'},
-  xAxis:{type:'category',data:xs.map(String),boundaryGap:!!chartMode,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:label,margin:14,fontSize:12,hideOverlap:true}},
+  xAxis:{type:'category',data:xs.map(y=>({value:String(y),textStyle:y===year?{color:accent,fontWeight:700}:undefined})),boundaryGap:!!chartMode,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:label,margin:14,fontSize:12,hideOverlap:true}},
   yAxis:{type:'value',scale:!chartMode,splitNumber:4,axisLabel:{color:label,fontSize:12},splitLine:{lineStyle:{color:dark?'#a5bfff24':'#23465a1f',type:'dashed'}}},
-  series:chartMode?[{type:'bar',barMaxWidth:34,data:vals.map(value=>({value,itemStyle:{color:value<0?'#ff826f':accent,borderRadius:5}}))}]:[{type:'line',smooth:.15,showSymbol:true,symbolSize:8,symbol:'circle',itemStyle:{color:accent,borderColor:dark?'#091733':'white',borderWidth:2},lineStyle:{color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:second},{offset:1,color:accent}]),width:3.5,shadowColor:accent+'55',shadowBlur:9},areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:accent+'90'},{offset:1,color:second+'05'}])},data:vals}]
+  series:chartMode?[{type:'bar',barMaxWidth:34,data:vals.map((value,i)=>({value,itemStyle:{opacity:xs[i]===year||year===2017?1:.6,color:value<0?'#ff826f':accent,borderRadius:5}}))}]:[{type:'line',smooth:.15,showSymbol:true,symbolSize:(_,p)=>xs[p.dataIndex]===year?14:7,symbol:'circle',itemStyle:{color:accent,borderColor:dark?'#091733':'white',borderWidth:2},lineStyle:{color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:second},{offset:1,color:accent}]),width:3.5,shadowColor:accent+'55',shadowBlur:9},areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:accent+'90'},{offset:1,color:second+'05'}])},data:vals}]
  })
  ec.getZr().on('click',p=>{
   const px=[p.offsetX,p.offsetY]

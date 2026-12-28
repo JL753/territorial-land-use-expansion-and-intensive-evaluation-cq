@@ -109,7 +109,8 @@
 .workspace-brand svg{flex:none}
 .workspace-nav-label{font:600 .73rem/1.35 var(--font-body);padding-top:.9rem}
 .workspace-sidebar{padding-top:1rem}
-.workspace-sidebar-footer{overflow-wrap:anywhere}
+.workspace-sidebar-footer .workspace-nav-text{min-width:0}
+.workspace-sidebar-footer .session-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .workspace-content{max-width:120rem;padding:1.25rem 1.5rem 4.75rem}
 .workspace-content>.panorama{margin-bottom:1rem}
 [data-atlas-host]{container:work / inline-size}

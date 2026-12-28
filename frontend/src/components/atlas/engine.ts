@@ -25,7 +25,7 @@ declare global {
   interface Window { landAtlas?: AtlasEngine }
 }
 const scripts = ['data', 'icons', 'three', 'terrain', 'catalog', 'zip', 'app', 'atlas', 'vendor/bayes',
-  'vendor/fuse.min', 'vendor/echarts.min', 'copilot', 'nova', 'studio']
+  'vendor/fuse.min', 'vendor/echarts.min', 'copilot', 'nova', 'districts', 'studio']
 const loaded = new Set<string>()
 let loading: Promise<{ engine: AtlasEngine; css: string }> | undefined
 
