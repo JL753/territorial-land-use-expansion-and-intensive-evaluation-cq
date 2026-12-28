@@ -16,7 +16,7 @@
 | [当前资料库](http://127.0.0.1:8000/?source=live) | 选择已发布运行、指标、年份和区县，查看地图、直查排名、复算和导出报告。GitHub 源码首次运行时为空，先去数据接入中心导入并发布。私有实证包带配套资料，可直接查看 13 次运行。 |
 | [重庆实证图集](http://127.0.0.1:8000/?source=archive) | 查看 2017–2023 年 38 区县固定研究成果，切换三维地图、双期卷帘和两源对照。试问“2023 年重庆市建成类面积倒数三位是哪些区县”。归档问答使用本地规则查询，数据不会随本机复算改变。 |
 
-[星夜指挥台](http://127.0.0.1:8000/?style=night&page=0&county=500101&year=2023&metric=0&weight=entropy&run=1&view=3d) · [三维地形](http://127.0.0.1:8000/?style=night&page=20&county=500101&year=2023&metric=0&weight=entropy&run=1&view=3d) · [功能说明与核验步骤](docs/atlas-studio.md)
+[山水图志](http://127.0.0.1:8000/?style=jade&page=0) · [实证研究室](http://127.0.0.1:8000/?style=paper&page=0) · [星夜指挥台](http://127.0.0.1:8000/?style=night&page=0&county=500101&year=2023&metric=0&weight=entropy&run=1&view=3d) · [三维地形](http://127.0.0.1:8000/?style=night&page=20&county=500101&year=2023&metric=0&weight=entropy&run=1&view=3d) · [渝见 AI](http://127.0.0.1:8000/assistant?source=archive&page=27) · [功能索引](http://127.0.0.1:8000/?source=archive&page=34) · [功能说明与核验步骤](docs/atlas-studio.md)
 
 在地图、分析、数据、报告或助手页切换来源，会留在对应栏目。当前登录页面内分别记住两类数据的查询参数，图集编号不会直接当作本机运行编号。旧图集链接的 `style`、`page`、`county` 等参数仍可使用。上传、分析、助手和报告使用工作区路由。景观格局、因子分层和情景推演使用图集的冻结数据在浏览器计算，适用范围见功能说明。图集资源不再单独启动，升级后请关闭旧服务并从仓库根目录重新启动。旧客户端、历史下载文件和早期设计稿见 [合并前归档](https://github.com/JL753/territorial-land-use-expansion-and-intensive-evaluation-cq/tree/archive/pre-fusion-1239d62)。
 

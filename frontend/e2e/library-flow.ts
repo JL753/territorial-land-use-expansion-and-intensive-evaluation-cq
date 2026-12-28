@@ -81,6 +81,8 @@ export async function openDraft(item: ReturnType<typeof draft>) {
 
 async function declareRaster(page: Page, files: SyntheticFixtures, year: 2015 | 2020 | 2022) {
   const item = await openDraft(draft(page, basename(files.path(`raster_${year}`))))
+  await expect(item.getByRole('heading', { name: 'GeoTIFF 原件预检' })).toBeVisible()
+  await expect(item.locator('.raster-preflight')).toContainText('坐标系')
   await item.getByLabel('产品名称', { exact: true }).fill(files.classification.product)
   await item.getByLabel('栅格年份', { exact: true }).fill(String(year))
   await item.getByLabel('不透水 / 建设用地代理类别', { exact: true }).fill(String(files.classification.built_class))

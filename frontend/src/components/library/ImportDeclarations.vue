@@ -16,9 +16,9 @@ const fields = {
     <p v-for="hint in props.draft.inspection.hints" :key="hint" class="muted">{{ hint }}</p>
     <section v-if="props.draft.inspection.raster_preview" class="raster-preflight wide"
       :data-raster-hint="props.draft.inspection.raster_preview.classification_hint"
-      aria-labelledby="raster-preflight-title">
+      :aria-label="props.draft.upload.filename + ' · GeoTIFF 原件预检'">
       <header>
-        <h3 id="raster-preflight-title">GeoTIFF 原件预检</h3>
+        <h3>GeoTIFF 原件预检</h3>
         <span>{{ props.draft.inspection.raster_preview.sampling === 'decimated' ? '有界抽样 · 非全幅质检' : '预览' }}</span>
       </header>
       <dl>
