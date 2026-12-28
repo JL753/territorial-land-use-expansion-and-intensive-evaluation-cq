@@ -26,8 +26,8 @@ const { data: status, loading: checkingStatus, problem: statusProblem } = servic
 </script>
 
 <template>
-  <section class="assistant-ui" aria-label="AI 研究助手">
-    <PageHeading kicker="RESEARCH ASSISTANT / 04" title="AI 研究助手" description="固定资料范围，查看执行过程，逐条核对成果来源。">
+  <section class="assistant-ui" aria-label="渝见 AI">
+    <PageHeading kicker="RESEARCH ASSISTANT / 04" title="渝见 AI" description="固定资料范围，查看执行过程，逐条核对成果来源。">
       <template #actions>
         <button type="button" data-action="refresh-agent-status" :disabled="checkingStatus" @click="refresh">刷新服务与范围</button>
         <button type="button" data-action="open-audit" :aria-expanded="showAudit" @click="showAudit = !showAudit">{{ showAudit ? '关闭 AI 审计' : '查看 AI 审计' }}</button>

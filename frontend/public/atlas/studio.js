@@ -1,7 +1,7 @@
 const sets=[[0],[20,21,22,24],[11,12,13,14,15,16,17,18,19],[8,2,3,4,5,6,7,9,10],[25,23,26,32],[27,28],[31,29,30,33,1],[34]]
-titles[2]="研究分析";titles.push('系统管理','功能索引');symbols.push('settings-2','grid-2x2');titles[1]='空间探索';titles[5]='研究助手'
+titles[2]="研究分析";titles.push('系统管理','功能索引');symbols.push('settings-2','grid-2x2');titles[1]='空间探索';titles[5]='渝见 AI'
 let fn=20,wipe=false,ref=2017,split=50,run=3,prior=4,neigh=4,limit=100,kind=0,searchTerm='',topic=0,compareCounty='500116'
-const eq=(a,b)=>a===b?'on':'',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),id=n=>'F'+('0'+n).slice(-2),name=n=>B[n]?.[1]||titles[page],jump=(n,t=name(n),icon='',cls='btn')=>btn(t,'openF('+n+')',icon,cls),tip=t=>'<p class="sub space">'+t+'</p>',card=(h,t)=>'<section class="panel"><h2>'+h+'</h2><div class="space">'+t+'</div></section>',tag=t=>'<span class="tag">'+t+'</span>',actions=(...xs)=>'<div class="tools">'+xs.join('')+'</div>',info=(l,v)=>'<div class="line datum"><span>'+l+'</span><b>'+v+'</b></div>',dSel=()=>drop(D.map(d=>d.n),D.indexOf(district()),'pickDistrict'),how=n=>destinations[n]||n===1?'工作区':n===33?'操作指引':[14,15,16,17,18,19,21,22,23,24,26,27,28,31,32].includes(n)?'交互分析':'实证数据'
+const eq=(a,b)=>a===b?'on':'',esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),id=n=>'F'+('0'+n).slice(-2),name=n=>atlasBridge.features[n-1]?.[0]||titles[page],summary=n=>atlasBridge.features[n-1][1],jump=(n,t=name(n),icon='',cls='btn')=>btn(t,'openF('+n+')',icon,cls),tip=t=>'<p class="sub space">'+t+'</p>',card=(h,t)=>'<section class="panel"><h2>'+h+'</h2><div class="space">'+t+'</div></section>',tag=t=>'<span class="tag">'+t+'</span>',actions=(...xs)=>'<div class="tools">'+xs.join('')+'</div>',info=(l,v)=>'<div class="line datum"><span>'+l+'</span><b>'+v+'</b></div>',dSel=()=>drop(D.map(d=>d.n),D.indexOf(district()),'pickDistrict'),how=n=>destinations[n]||n===1?'工作区':n===33?'操作指引':[14,15,16,17,18,19,21,22,23,24,26,27,28,31,32].includes(n)?'交互分析':'实证数据'
 const bar=(n,v,p)=>'<div class="bar"><div class="line thin"><span>'+n+'</span><b>'+v+'</b></div><div class="track"><i class="'+(String(v).startsWith('-')?'down':'')+'" style="width:'+Math.max(1,p)+'%"></i></div></div>'
 let pairedCode=null
 let beforeCompare=null,byShift=false
@@ -26,6 +26,7 @@ function openF(n){
   else tilt=beforeCompare.tilt
   beforeCompare=null
  }
+ if(n===23&&prior===run)prior=run===4?3:4
  if(n===21&&!wipe){
   beforeCompare={metric,year,tilt,zoom,angle,dx,dy}
   tilt=false;metric=0;if(ref===year)ref=year===2017?2018:year-1
@@ -67,7 +68,7 @@ function render(){
  if(!fn)startOverviewChart()
  if(fn===27){let el=$('#messages');if(el)el.scrollTop=el.scrollHeight}
  if(fn===20||fn===21){mountMap();$('.atlas').insertAdjacentHTML('beforeend',btn('渝见 AI','quickAsk()','sparkles','orb'))}
- if($('.tabs .on'))$('.tabs').scrollLeft=Math.max(0,$('.tabs .on').offsetLeft-260)
+ 
  if($('#draft')){let q=$('#draft'),k=run;if(edits[k]!=null)q.value=edits[k];q.oninput=()=>edits[k]=q.value}
  
 }
@@ -82,14 +83,33 @@ function content(){
  if(fn===25)return studyStrip()+reports()
  if(fn===27)return chatRoom()
  if(fn>=11&&fn<=13)return analysis()+(fn===11?expansion():fn===12?actions(jump(23),jump(17),jump(24)):matched())
- return title(name(fn),B[fn][4],tag(how(fn))+btn('设计说明','brief('+fn+')','info'))+({9:providers,10:quality,14:shock,15:patternPanel,16:factorPanel,17:spatialStats,18:scenarioPanel,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments,33:recoveryGuide}[fn])()
+ return title(name(fn),summary(fn),tag(id(fn)))+({9:providers,10:quality,14:shock,15:patternPanel,16:factorPanel,17:spatialStats,18:scenarioPanel,19:alerts,23:comparison,26:exportsPanel,28:draft,31:health,32:comments,33:recoveryGuide}[fn])()
 }
 function about(){popup('图集说明',tip('重庆市 38 区县固定快照 3。遥感建成类仅用于研究。使用顶栏切换本机资料库，执行导入、审批与复算。')+btn('影像与开源组件','credits()','book-open'))}
-function directory(){return title('功能索引','F01 — F33　·　按原始蓝图逐项查看用途、联动页面和实现范围',btn('图集说明','about()','info'))+'<div class="tools space">'+seg(['全部','实证数据','交互分析','工作区','操作指引'],kind,'setKind')+'<input type="search" class="entry finder" placeholder="搜索功能编号或名称" value="'+esc(searchTerm)+'" oninput="searchTerm=this.value;directoryRows()"></div><div id="directory">'+dirRows()+'</div>'}
+const directoryFilters=['全部','实证数据','交互分析','工作区','操作指引']
+function directory(){
+ return title('功能索引','F01 — F33　·　按编号、模块、功能或导出格式检索',btn('图集说明','about()','info'))+
+   '<div class="tools space">'+seg(directoryFilters,kind,'setKind')+
+   '<input type="search" aria-label="搜索功能编号或名称" class="entry finder" placeholder="搜索功能编号或名称" value="'+esc(searchTerm)+'" oninput="searchTerm=this.value;directoryRows()"></div><div id="directory">'+dirRows()+'</div>'
+}
 function setKind(i){kind=i;render()}
 function directoryRows(){$('#directory').innerHTML=dirRows()}
-function dirRows(){return sets.slice(1,7).map((g,i)=>{let items=g.filter(n=>(!kind||how(n)===['','实证数据','交互分析','工作区','操作指引'][kind])&&(id(n)+' '+B[n].join(' ')).toLowerCase().includes(searchTerm.toLowerCase()));return items.length?'<h2 class="space">'+titles[i+1]+'</h2><div class="catalog">'+items.map(n=>`<div class="panel"><div class="line"><small>${id(n)}</small>${tag(how(n))}</div><h3>${name(n)}</h3><div class="sub">${B[n][3]}</div><div class="line">${btn('设计说明','brief('+n+')','info','thin mut')}${jump(n,'进入','','thin ink')}</div></div>`).join('')+'</div>':''}).join('')||tip('没有匹配功能，请调整筛选。')}
-function brief(n){popup(id(n)+'　'+name(n),['需求','能力','用途','如何使用','关联功能','原蓝图状态'].map((k,i)=>'<h3>'+k+'</h3><p class="text space">'+esc(B[n][i+2])+'</p>').join('')+tag(''+how(n))+jump(n,'打开页面'))}
+function dirRows(){
+ const term=searchTerm.trim().toLowerCase().replace(/^f?(\d{1,2})$/,(_,v)=>'f'+v.padStart(2,'0'))
+ let count=0
+ const groups=sets.slice(1,7).map((group,i)=>{
+   const items=group.filter(n=>(!kind||how(n)===directoryFilters[kind])&&
+     [id(n),titles[i+1],name(n),summary(n)].join(' ').toLowerCase().includes(term))
+   count+=items.length
+   if(!items.length)return ''
+   return '<h2 class="space">'+titles[i+1]+'</h2><div class="catalog">'+items.map(n=>
+     '<div class="panel"><div class="line"><small>'+id(n)+'</small>'+tag(how(n))+'</div><h3>'+name(n)+
+     '</h3><div class="sub">'+summary(n)+'</div><div class="line"><small>'+
+     (destinations[n]?'当前资料库':n===1||n===31||n===33?'系统管理':'重庆图集')+'</small>'+
+     jump(n,'进入 '+id(n),'chevron-right','thin ink')+'</div></div>').join('')+'</div>'
+ }).join('')
+ return '<p role="status" class="sub space">'+(count?'匹配 '+count+' / 33 项':'没有匹配功能，请调整筛选。')+'</p>'+groups
+}
 function maptitle(){
  let label=['建成类空间分布','建成类净变化','集约利用评价','建成类转入分布','建成类转出分布'][metric]
  return `<h1>${wipe?'建成类面积对比':label}</h1><div class="mapmeta">${ic('map-pin',15)} 重庆市 <i></i> ${wipe?ref+' 与 '+year+' 年 · IO Annual LULC v02':subtitle()}</div>`
@@ -157,11 +177,45 @@ function runPick(i){run=i+1;render()}
 function priorPick(i){prior=i+1;render()}
 function comparison(){let a=archive[run],b=archive[prior],keys=Object.keys(a.rows).filter(c=>b.rows[c]),allow=a.params.area_run_id&&a.params.area_run_id===b.params.area_run_id&&a.params.years[0]===b.params.years[0];return card('运行条件与样本',actions(runSelect(run,'runPick'),'<b>与</b>',runSelect(prior,'priorPick'))+table(['字段','#'+run,'#'+prior],[['快照','3','3'],['年份',periods[run-1],periods[prior-1]],['样本',Object.keys(a.rows).length,Object.keys(b.rows).length],['面积运行',a.params.area_run_id||'—',b.params.area_run_id||'—'],['权重',a.params.weight_mode||'—',b.params.weight_mode||'—']])+tip('共同样本 '+keys.length+' 个。预览仅载入快照 3，其他版本的变更请在快照管理中预演。')+(allow?table(['区县','左侧名次','右侧名次','相差名次'],keys.map(c=>{let x=Object.values(a.rows[c])[0].topsis_rank[0],y=Object.values(b.rows[c])[0].topsis_rank[0];return [D.find(d=>d.c===c).n,x,y,Math.abs(x-y)]}).sort((a,b)=>b[3]-a[3])):tip('仅在同年、同面积运行的评价之间比较名次。可选择 #3 和 #4。'))+jump(7))}
 function report(i){run=i+1;let a=archive[run];popup('#'+run+'　'+runs[i],info('快照','3')+info('研究期',periods[i])+info('区县数',Object.keys(a.rows).length)+tip('固定输入与参数')+'<pre>'+esc(JSON.stringify(a.params,null,2))+'</pre>'+actions(jump(26,'导出结果','download'),jump(23,'运行对比'),jump(28,'撰写草稿')))}
-function exportsPanel(){return card('导出归档结果',actions(runSelect(run,'runPick'),tag(Object.keys(archive[run].rows).length+' 个区县'))+tip('核验包内含当前运行的结果、参数、证据键和快照 3 的原件摘要清单。不包含源栅格及本机数据库。')+actions(btn('结果 CSV','resultCSV()','table-2'),btn('区县 GeoJSON','geoJSON()','map'),btn('核验包 ZIP','makeZip()','download','btn solid'))+'<p id="exportstate" class="sub space"></p>')+card('专题图',tip('输出当前地图指标的平面分级设色图，带年份、来源、图例和研究用途说明。')+actions(tag('地图 #'+activeRun()+' · '+year+' · '+mode()+' · '+metrics[metric]),run===activeRun()?btn('下载 SVG','mapSVG()','download'):btn('切回地图运行 #'+activeRun(),'run=activeRun();render()'),jump(20,'更改专题'))+(run!==activeRun()?tip('所选归档与地图运行不同，已暂停专题图导出。'):''))}
+function exportsPanel(){return card('导出归档结果',actions(runSelect(run,'runPick'),tag(Object.keys(archive[run].rows).length+' 个区县'))+tip('核验包内含当前运行的结果、参数、证据键和快照 3 的原件摘要清单。不包含源栅格及本机数据库。')+actions(btn('结果 CSV','resultCSV()','table-2'),btn('区县 GeoJSON','geoJSON()','map'),btn('核验包 ZIP','makeZip()','download','btn solid'))+'<p id="exportstate" role="status" class="sub space"></p>')+card('专题图',tip('输出当前地图指标的平面分级设色图，带年份、来源、图例和研究用途说明。')+actions(tag('地图 #'+activeRun()+' · '+year+' · '+mode()+' · '+metrics[metric]),run===activeRun()?btn('下载 SVG','mapSVG()','download'):btn('切回地图运行 #'+activeRun(),'run=activeRun();render()'),jump(20,'更改专题'))+(run!==activeRun()?tip('所选归档与地图运行不同，已暂停专题图导出。'):''))}
 function rowsOut(){let a=[['区县码','区县','年份','指标','数值','证据键']];for(let [c,ys]of Object.entries(archive[run].rows))for(let [y,vs]of Object.entries(ys))for(let [m,[v,k]]of Object.entries(vs))a.push([c,D.find(d=>d.c===c).n,y,m,v,k]);return a}
 function resultCSV(){csv('运行'+run,rowsOut())}
-function geoJSON(){download('运行'+run+'.geojson',JSON.stringify({type:'FeatureCollection',features:D.filter(d=>archive[run].rows[d.c]).map(d=>({type:'Feature',properties:{name:d.n,code:d.c,run,results:archive[run].rows[d.c]},geometry:{type:'Polygon',coordinates:d.r.map(r=>r.map(([x,y])=>[105.28333333+x/120,32.20833333-y/120]))}}))}))}
-async function makeZip(){let n=run,w=new zip.ZipWriter(new zip.BlobWriter('application/zip'),{useWebWorkers:false,level:0});for(let [k,v] of Object.entries({'results.csv':'\ufeff'+rowsOut().map(x=>x.join(',')).join('\r\n'),'parameters.json':JSON.stringify(archive[n].params,null,2),'assets.json':JSON.stringify(assets,null,2),'readme.txt':'重庆市资料快照 3 · 运行 '+n+' · 结果核验包。未附栅格原件。'}))await w.add(k,new zip.TextReader(v),{level:0});let a=document.createElement('a');a.href=URL.createObjectURL(await w.close());a.download='快照3_运行'+n+'.zip';a.click();if($('#exportstate'))$('#exportstate').textContent='已生成运行 #'+n+' 的核验包。'}
+function geoJSON(){
+ const features=D.filter(d=>archive[run].rows[d.c]).map(d=>{
+   const coordinates=d.r.map((ring,index)=>{
+     const points=ring.map(([x,y])=>[105.28333333+x/120,32.20833333-y/120])
+     const area=points.slice(1).reduce((a,[x,y],i)=>a+points[i][0]*y-x*points[i][1],0)
+     return (area>0)===(index===0)?points:points.reverse()
+   })
+   return {type:'Feature',properties:{name:d.n,code:d.c,run,snapshot:3,results:archive[run].rows[d.c]},
+     geometry:{type:'Polygon',coordinates}}
+ })
+ download('运行'+run+'.geojson',JSON.stringify({type:'FeatureCollection',features}))
+}
+async function makeZip(){
+ const n=run,state=$('#exportstate')
+ if(!state||state.getAttribute('aria-busy')==='true')return
+ state.setAttribute('aria-busy','true')
+ state.textContent='正在打包运行 #'+n+'…'
+ try{
+   const files={
+     'results.csv':'\ufeff'+rowsOut().map(x=>x.join(',')).join('\r\n'),
+     'parameters.json':JSON.stringify(archive[n].params,null,2),
+     'assets.json':JSON.stringify(assets,null,2),
+     'readme.txt':'重庆市资料快照 3 · 运行 '+n+' · 结果核验包。未附栅格原件。'
+   }
+   const writer=new zip.ZipWriter(new zip.BlobWriter('application/zip'),{useWebWorkers:false,level:0})
+   for(const [filename,body] of Object.entries(files)){
+     await writer.add(filename,new zip.TextReader(body),{level:0})
+   }
+   const blob=await writer.close()
+   if(!state.isConnected)return
+   saveBlob('快照3_运行'+n+'.zip',blob)
+   state.textContent='已生成运行 #'+n+' 的核验包。'
+ }catch{
+   state.textContent='核验包生成失败，请重试或单独导出结果。'
+ }finally{state.removeAttribute('aria-busy')}
+}
 function mapSVG(){let y=years().includes(year)?year:years().at(-1);download('重庆市'+metrics[metric]+y+'.svg',`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="880" viewBox="0 0 1000 880"><rect width="100%" height="100%" fill="white"/><text x="44" y="52" font-size="26">重庆市 · ${metrics[metric]}（${unit()}）　${y} 年</text><text x="44" y="83" font-size="16">${mode()}</text><g transform="translate(135 105) scale(1.2 1.37)">${D.map(d=>'<path d="'+d.r.map(r=>'M'+r.join('L')+'Z').join('')+'" fill="'+colour(value(d,y))+'" fill-rule="evenodd" stroke="white"/>').join('')}</g>${pal().map((x,i)=>'<rect x="'+(45+i*128)+'" y="790" width="128" height="12" fill="'+x+'"/><text x="'+(45+i*128)+'" y="825">'+(i?'≥ '+breaks()[i-1]:'＜ '+breaks()[0])+'</text>').join('')}<text x="45" y="860">DataV 近似校正界线 · 仅作区县研究 · 遥感建成类不等于法定建设用地</text></svg>`)}
 // Derived from the fixed atlas only. Never write scenario output into observations.
 let patternYear=2023, factorYear=2020, strata=4, horizon=2030, rate=1
@@ -274,13 +328,31 @@ function saveReview(){
  download('运行'+run+'_评审.json',JSON.stringify({snapshot:3,run,title:runs[run-1],review},null,2))
 }
 function toggleNote(i){notes[i].done=!notes[i].done;render()}
-function health(){return card('浏览器自检',tip('自检只验证归档图集载入的数据。下方另列本机后端返回的服务状态。')+table(['检查项','本地检查结果'],[['功能索引',new Set(sets.flat().filter(x=>x>0&&x<=33)).size+' / 33'],['区县边界',D.length+' / 38'],['归档摘要',Object.values(assets).filter(x=>/^[a-f0-9]{64}$/.test(x)).length+' / 12'],['单期观测',D.flatMap(d=>d.a).length+' / 266'],['运行记录',archive.filter(Boolean).length+' / 13'],['净变化平衡',D.flatMap(d=>d.a.slice(1)).filter(x=>Math.abs(x[2]-x[3]-x[1])<.00001).length+' / 228'],['DEM 加载',heightData?'已加载':'未就绪']])+actions(btn('重新检查','render()','refresh-cw'),jump(33)))+card('本机服务','<div id="services" role="status">正在查询服务状态…</div>')}
+function health(){
+ return card('当前服务','<div id="services" role="status">正在查询服务状态…</div>'+
+   actions(btn('重新检查','render()','refresh-cw'),jump(1,'账户与会话'),'<a class="btn" href="/admin/auth/user/" target="_blank" rel="noopener">账户管理 ↗</a>')+
+   tip('账户管理需要管理员权限。后台任务显示最近的工作进程心跳。'))+
+   card('归档图集自检',table(['检查项','本地检查结果'],[['功能索引',new Set(sets.flat().filter(x=>x>0&&x<=33)).size+' / 33'],['区县边界',D.length+' / 38'],['归档摘要',Object.values(assets).filter(x=>/^[a-f0-9]{64}$/.test(x)).length+' / 12'],['单期观测',D.flatMap(d=>d.a).length+' / 266'],['运行记录',archive.filter(Boolean).length+' / 13'],['净变化平衡',D.flatMap(d=>d.a.slice(1)).filter(x=>Math.abs(x[2]-x[3]-x[1])<.00001).length+' / 228'],['DEM 加载',heightData?'已加载':'未就绪']])+actions(jump(33)))
+}
 const edits={}
 function subnav(){
  if(!page||page===7||fn===20||fn===21)return ''
- const groups=page===2?[[11,12,13],[14,15,16,17],[18,19]]:page===3?[[8,9,10],[2,3,4,5,6,7]]:[sets[page]]
- const g=groups.findIndex(a=>a.includes(fn)),labels=page===2?['核心分析','空间专题','模拟与预警']:['资料与质量','数据入库']
- return (groups.length>1?'<div class="categories">'+groups.map((a,i)=>jump(a[0],labels[i],'',eq(i,g))).join('')+'</div>':'')+'<div class="tabs">'+groups[g].map((n,i)=>jump(n,(page===3&&g?'0'+(i+1)+'  ':'')+name(n),'',eq(n,fn))).join('')+'</div>'
+ const primary={
+   2:[11,12,17,19],
+   3:[8,9,10],
+   6:[31,29,30,33]
+ }
+ const labels={8:'归档目录',9:'数据来源',10:'质量体检',26:'结果导出',27:'归档问答'}
+ const tabs=(primary[page]||sets[page]).map(n=>
+   '<button aria-pressed="'+(n===fn)+'" class="'+eq(n,fn)+'" onclick="openF('+n+')">'+(labels[n]||name(n))+'</button>')
+ if(page===2){
+   const extra=[13,14,15,16,18]
+   tabs.push('<label class="field"><select aria-label="更多研究专题" onchange="if(this.value)openF(Number(this.value))">'+
+     '<option value="">更多研究专题</option>'+extra.map(n=>'<option value="'+n+'" '+(n===fn?'selected':'')+'>'+name(n)+'</option>').join('')+'</select>'+ic('chevron-down',15)+'</label>')
+ }
+ return '<div class="tabs" role="group" aria-label="'+titles[page]+'功能">'+tabs.join('')+'</div>'+
+   (page===3?'<div class="import-links"><strong>当前资料库</strong>'+
+     jump(2,'上传与预检','plus')+jump(6,'冲突核对')+jump(7,'快照管理')+'</div>':'')
 }
 function miniMap(){
  return '<svg class="minimap" viewBox="-12 -12 616 510" aria-label="重庆区县专题图">'+D.map(d=>'<path fill="'+colour(value(d))+'" fill-rule="evenodd" stroke="white" stroke-width="1.8" d="'+d.r.map(r=>'M'+r.join('L')+'Z').join('')+'"><title>'+d.n+' '+fmt(value(d),prec())+'</title></path>').join('')+'<path d="'+district().r.map(r=>'M'+r.join('L')+'Z').join('')+'" fill="none" stroke="#f79131" stroke-width="5"/></svg>'

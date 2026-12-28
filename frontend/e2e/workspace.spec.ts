@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url)
 const axePath = require.resolve('axe-core/axe.min.js')
 const routes = [
   ['/', '研究总览', 'overview'], ['/map', '三维空间', 'map'], ['/analysis', '分析实验室', 'analysis'],
-  ['/data', '数据中心', 'data'], ['/assistant', 'AI 研究助手', 'assistant'], ['/reports', '报告中心', 'reports'],
+  ['/data', '数据中心', 'data'], ['/assistant', '渝见 AI', 'assistant'], ['/reports', '报告中心', 'reports'],
 ] as const
 const viewports = [{ width: 1366, height: 768 }, { width: 1024, height: 768 }, { width: 390, height: 844 }]
 

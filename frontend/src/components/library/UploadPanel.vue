@@ -162,7 +162,7 @@ defineExpose({ restoreArchive })
 <template>
   <section aria-labelledby="upload-title">
     <h2 id="upload-title">归档与增量合并</h2>
-    <p class="muted">原件按内容归档；同口径同值只补来源，竞值留待核对。类型通过原件内容探测，不使用文件名作证据。</p>
+    <p class="muted">选择文件后立即上传至当前资料库并执行原件预检。核对识别结果与声明后再提交合并，同口径不同值的记录留待人工核对。</p>
     <div class="library-fields">
       <label>已核对的默认统计区划版<select v-model="defaultBoundary" :disabled="!!active || submitting">
         <option value="">上传后逐个选择</option>

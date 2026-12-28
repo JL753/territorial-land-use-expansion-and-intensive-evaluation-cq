@@ -82,6 +82,7 @@ watch([() => route.path, section, utility, archive], () => {
       </header>
       <UiDialog v-model="account" title="登录与会话">
         <p>当前账户　{{ session.username }}</p>
+        <p><a class="account-admin" href="/admin/auth/user/" target="_blank" rel="noopener">账户管理 ↗</a>　需具备 Django 用户管理权限。</p>
         <p>重庆图集使用固定快照 3。本机资料库可导入、复算、审批和发布数据。</p>
         <p>图集中的草稿、评审记录和对话仅在页面内保留，切换数据来源前请下载。</p>
         <UiButton :loading="signingOut" @click="$emit('logout')">结束当前会话</UiButton>
@@ -89,9 +90,9 @@ watch([() => route.path, section, utility, archive], () => {
       <p v-if="logoutProblem" class="workspace-logout-problem" role="alert">{{ logoutProblem }}</p>
       <main id="workspace-content" ref="main" class="workspace-content" tabindex="-1"><ToastHost /><slot /></main>
     </div>
-    <RouterLink v-if="hasAssistant && section !== '/assistant' && !utility && !(archive && section==='/map')" :to="link('/assistant')" class="workspace-ai-entry" aria-label="打开 AI 研究助手">
+    <RouterLink v-if="hasAssistant && section !== '/assistant' && !utility && !(archive && section==='/map')" :to="link('/assistant')" class="workspace-ai-entry" aria-label="打开 渝见 AI">
       <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3"/><circle cx="12" cy="12" r="4"/></svg>
-      <span>AI 研究助手</span>
+      <span>渝见 AI</span>
     </RouterLink>
     <dialog id="workspace-nav-drawer" ref="drawer" class="workspace-drawer" aria-label="研究导航" @close="drawerOpen = false" @click.self="toggleNav(false)">
       <div class="workspace-drawer-inner">

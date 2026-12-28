@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import UiDialog from '../ui/UiDialog.vue'
 import { useWorkspace } from './useWorkspace'
-import { counties, functions } from './atlasIndex'
+import { counties, featureIndex } from './atlasIndex'
 import { utilityItems, workspaceNavigation } from './navigation'
 
 const router = useRouter()
@@ -23,8 +23,8 @@ const commands = computed(() => [
   ...counties.map(([county,title])=>({
     title,path:atlasLink(20,{county}),description:'重庆图集 · '+county,keywords:county,symbol:'◎',
   })),
-  ...functions.map((label,i)=>({
-    title:'F'+String(i+1).padStart(2,'0')+' · '+label, path:atlasLink(i+1),description:'功能索引',keywords:label,symbol:'↗',
+  ...featureIndex.map(([label,description],i)=>({
+    title:'F'+String(i+1).padStart(2,'0')+' · '+label, path:atlasLink(i+1),description,keywords:'功能索引 '+label,symbol:'↗',
   })),
 ].map((item,i)=>({
   ...item,id:'workspace-command-'+i,

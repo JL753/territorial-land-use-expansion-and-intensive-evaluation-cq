@@ -1,6 +1,7 @@
 // The archived research renderer has a single lifetime. The Vue router owns its
 // navigation, and no uploaded or server-provided data goes through its HTML templates.
 export interface AtlasBridge {
+  features: readonly (readonly [string, string])[]
   sync(params: URLSearchParams): void
   navigate(path: string): void
   account(): void
@@ -54,6 +55,20 @@ async function load() {
     .atlas-host.studio .wrap{padding:0;max-width:none}
     .atlas-host.studio .tablebox,.atlas-host .wrap>*{max-width:100%}
     .atlas-host.studio .panel{border-radius:var(--radius-md)}
+    .atlas-host.studio .tabs{align-items:center;flex-wrap:wrap;overflow:visible;gap:.4rem}
+    .atlas-host.studio .tabs .field{margin-inline-start:auto;max-width:100%}
+    .atlas-host.studio .import-links{
+      display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;
+      padding:.8rem 1rem;margin-bottom:1.25rem;border-radius:var(--radius-md);
+      border:1px solid var(--edge);background:var(--paper)
+    }
+    .import-links strong{margin-right:auto;font-size:.94rem}
+    .atlas-host.studio .import-links button:first-of-type{background:var(--brand-500);color:var(--text-on-brand)}
+    @container work (max-width:580px){
+      .atlas-host.studio .tabs .field{margin-inline-start:0}
+      .import-links strong{width:100%}
+      .atlas-host.studio .import-links .btn{padding-inline:.52rem;font-size:.8rem}
+    }
     .atlas-host.studio .tabs .on{color:var(--text-on-brand);background:var(--brand-500)}
     @container work (max-width:1010px){
       .studio .workspace{grid-template-columns:minmax(0,1fr)!important;height:auto}

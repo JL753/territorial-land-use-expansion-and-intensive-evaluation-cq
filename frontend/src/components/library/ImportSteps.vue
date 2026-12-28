@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const steps = ['上传原件', '声明口径', '预览质检', '冲突核对', '发布快照']
+const steps = ['上传与预检', '声明口径', '预览质检', '冲突核对', '发布快照']
 </script>
 
 <template>
@@ -8,7 +8,7 @@ const steps = ['上传原件', '声明口径', '预览质检', '冲突核对', '
     <ol class="import-steps" aria-label="资料入库流程">
       <li v-for="(step, index) in steps" :key="step"><span aria-hidden="true">0{{ index + 1 }}</span><strong>{{ step }}</strong></li>
     </ol>
-    <p class="muted">上传后先核对内容探测和声明；完整校验由后台批次执行。无冲突的可用资料可直接发布，竞值留待人工核对。实际进度以下方批次为准。</p>
+    <p class="muted">选择原件后自动上传并预检。请先核对文件类型和声明，完整校验由后台批次执行。无冲突的可用资料可直接发布，竞值留待人工核对。实际进度以下方批次为准。</p>
   </section>
 </template>
 

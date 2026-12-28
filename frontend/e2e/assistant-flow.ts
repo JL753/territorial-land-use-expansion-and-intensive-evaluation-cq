@@ -10,7 +10,7 @@ const question = '请查询所选运行 2020 年的集约利用排名并核对�
 
 export async function assistantJourney(page: Page, files: SyntheticFixtures, runs: Research) {
   await page.goto('/assistant')
-  await expect(page.getByRole('heading', { name: 'AI 研究助手', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '渝见 AI', level: 1 })).toBeVisible()
   await expect(page.getByTestId('assistant-local-status')).toHaveAttribute('data-state', 'available')
   const head = await json<{ snapshot_id: number; revision: number }>(await page.request.get(`${API}/library/current`))
   await expect(page.getByTestId('assistant-current-version'))

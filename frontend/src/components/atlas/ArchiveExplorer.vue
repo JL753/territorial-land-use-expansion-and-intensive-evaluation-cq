@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type { components } from '../../api/schema'
 import { requestJson } from '../../api/http'
 import { loadAtlas, type AtlasBridge } from './engine'
+import { featureIndex } from '../workspace/atlasIndex'
 import { sectionOf } from '../workspace/navigation'
 import { useWorkspace } from '../workspace/useWorkspace'
 import { useThemeStore } from '../../stores/theme'
@@ -22,6 +23,7 @@ let restoring = false
 let pending = ''
 
 const bridge: AtlasBridge = {
+  features: featureIndex,
   navigate(path) { void router.push(path) },
   account() { account.value = true },
   async health() {

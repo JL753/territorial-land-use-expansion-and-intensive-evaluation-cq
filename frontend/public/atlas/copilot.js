@@ -24,6 +24,15 @@ function classifyQuestion(q){
  if(!/全市|用地|城区|区县|覆盖|大小|得分|建设|增长|变化|利用|差别|领先|对比|比较/.test(q))return ''
  return model.categorize(q)
 }
+function rankRequest(q, fallback=5){
+ const low=/倒数|后[一二三四五六七八九十两\d]|最少|最小|最低|减少最多/.test(q)
+ if(low&&/前[一二三四五六七八九十两\d]|最大|最高|最多/.test(q.replace('减少最多','')))return {error:'请确认需要排名靠前还是靠后的区县。'}
+ const m=q.match(/(?:倒数|前|后|最大|最多|最小|最少|最低|最高)(?:的)?(\d+|[一二三四五六七八九十两]+)/)
+ const count=!m?(/第一|最高|最低|最多|最少|最大|最小/.test(q)?1:fallback):
+   m[1]==='两'?2:/^\d+$/.test(m[1])?Number(m[1]):' 一二三四五六七八九十'.indexOf(m[1])
+ if(count<1||count>D.length)return {error:'请输入 1 至 38 之间的区县数，多位数请使用阿拉伯数字。'}
+ return {low,count}
+}
 function queryArchive(raw,priorQA){
  let q=raw.trim(), found=D.map(d=>({d,at:q.includes(d.c)?q.indexOf(d.c):q.indexOf(d.n==='忠县'?d.n:d.n.slice(0,2))})).filter(a=>a.at>=0).sort((a,b)=>a.at-b.at).map(a=>a.d)
  let ys=(q.match(/(?:19|20)\d{2}/g)||[]).map(Number)
@@ -57,10 +66,12 @@ function queryArchive(raw,priorQA){
  const label=city?'重庆市':subject.n
  const areas=(d,t)=>city?total(t,0):d.a[t-2017][0]
  if(kind==='score'){
-  if(/排名前|最高|得分前|最低|第一名|排第[一二三]/.test(q)&&!/相差|差距|变化|敏感/.test(q)){
-   const w=/等权/.test(q)?1:0,list=D.slice().sort((d,e)=>(/最低/.test(q)?1:-1)*(d.e[y-2020][w]-e.e[y-2020][w])).slice(0,5)
+  if(!found.length&&/排名|排行|最高|最低|倒数|第一|前[一二三四五六七八九十两\d]|后[一二三四五六七八九十两\d]/.test(q)&&!/相差|差距|变化|敏感/.test(q)){
+   const {low,count,error}=rankRequest(q)
+   if(error)return fail(error)
+   const w=/等权/.test(q)?1:0,list=D.slice().sort((d,e)=>(low?1:-1)*(d.e[y-2020][w]-e.e[y-2020][w])).slice(0,count)
    a.refs=[(y===2020?3:6)+w];a.d=list[0];a.map=[2,y,list[0].c,w]
-   a.result=y+' 年 · '+(w?'等权':'熵权')+' TOPSIS · '+(/最低/.test(q)?'得分最低':'得分最高')+'的五个区县\n'+list.map(d=>d.n+'　'+fmt(d.e[y-2020][w],4)+' 分（第 '+d.e[y-2020][2+w]+' 名）').join('\n')
+   a.result=y+' 年 · '+(w?'等权':'熵权')+' TOPSIS · '+(low?'得分最低':'得分最高')+'的 '+count+' 个区县\n'+list.map(d=>d.n+'　'+fmt(d.e[y-2020][w],4)+' 分（第 '+d.e[y-2020][2+w]+' 名）').join('\n')
    return a
   }
   let w=/等权/.test(q)&&!/熵权/.test(q)?1:0
@@ -76,18 +87,23 @@ function queryArchive(raw,priorQA){
   if(y<2018)return fail('2017 年没有前一期 IO 资料，无法计算相邻净变化。可选择 2018—2023 年。')
   let read=d=>{let v=i=>city?total(y,i):d.a[y-2017][i];return (city?'重庆市':d.n)+'　转入 '+fmt(v(2))+'、转出 '+fmt(v(3))+'、净变化 '+fmt(v(1))+' km²。'}
   let list=found.length===2?found:[subject]
-  if(!found.length&&/最多|最少|第一|最大|排名|前[五三\d]/.test(q)){city=false;list=D.slice().sort((a,b)=>(/最少|减少最多/.test(q)?1:-1)*(a.a[y-2017][1]-b.a[y-2017][1])).slice(0,3);a.map[2]=list[0].c}
-  a.result=(y-1)+'—'+y+' 年 · 两期共同有效范围'+(list.length===3?' · 按净变化列前三':'')+'\n'+list.map(read).join('\n')
+  let heading=''
+  if(!found.length&&/最多|最少|第一|最大|最小|排名|排行|倒数|前[一二三四五六七八九十两\d]|后[一二三四五六七八九十两\d]/.test(q)){
+   const {low,count,error}=rankRequest(q,3)
+   if(error)return fail(error)
+   city=false
+   list=D.slice().sort((a,b)=>(low?1:-1)*(a.a[y-2017][1]-b.a[y-2017][1])).slice(0,count)
+   a.map[2]=list[0].c;a.d=list[0]
+   heading=' · 净变化'+(low?'由小到大':'由大到小')+' '+count+' 个区县'
+  }
+  a.result=(y-1)+'—'+y+' 年 · 两期共同有效范围'+heading+'\n'+list.map(read).join('\n')
   return a
  }
  const rows=D.slice().sort((a,b)=>b.a[y-2017][0]-a.a[y-2017][0])
  if(kind==='rank'&&!found.length&&!/本区|当前/.test(q)){
-  const low=/倒数|后[一二三四五六七八九十\d]|最少|最小|最低/.test(q)
-  if(low&&/前[一二三四五六七八九十\d]|最大|最高|最多/.test(q))return fail('请确认需要面积最小还是最大的区县。')
-  const m=q.match(/(?:倒数|前|后|最大|最多|最小|最少|最低|最高)(?:的)?(\d+|[一二三四五六七八九十两]+)/)
-  const n=!m?5:m[1]==='两'?2:/^\d+$/.test(m[1])?Number(m[1]):' 一二三四五六七八九十'.indexOf(m[1])
-  if(n<1||n>rows.length)return fail('请输入 1 至 38 之间的区县数，多位数请使用阿拉伯数字。')
-  let list=(low?rows.reverse():rows).slice(0,Math.min(38,Math.max(1,n)))
+  const {low,count,error}=rankRequest(q)
+  if(error)return fail(error)
+  const list=(low?rows.reverse():rows).slice(0,count)
   a.result=y+' 年 IO 建成类面积'+(low?'由小到大':'由大到小')+'\n'+list.map((d,i)=>(i+1)+'. '+d.n+'　'+fmt(d.a[y-2017][0])+' km²').join('\n')
   a.map[2]=list[0].c;a.d=list[0];return a
  }
@@ -101,9 +117,9 @@ function queryArchive(raw,priorQA){
 function botMark(){return '<span class="nova">'+ic('sparkles',28)+'</span>'}
 function qaBox(){
  const d=district()
- let qs=[d.n+' '+year+' 年的建成类面积', '对比万州区和江津区 2023 年面积','渝北区 2020 年等权和熵权相差几名？','全市 2022 年净变化是多少？','两个产品的面积为什么不同？','能推断全市的扩张规律吗？']
- return `<section class="mind panel"><div class="mindhead"><div class="flex">${botMark()}<div><h2>渝见 · AI 研究助手</h2><small>本地意图识别与归档查询 · 未连接大语言模型</small></div></div>${historyQA.length?btn('新对话','clearQA()','plus'):''}</div>
- <div id="messages" aria-live="polite">${historyQA.length?historyQA.map((a,i)=>`<div class="promptText">${esc(a.q)}</div><article class="response"><b>${ic('sparkles',16)} 渝见</b><p>${esc(a.result)}</p><div class="tools">${a.refs.map(v=>btn('运行 #'+v,'report('+(v-1)+')','file-text','ref')).join('')}${a.map?btn('在地图打开','fromAnswer('+i+')','map','ref'):''}${a.refs.length?btn('加入草稿','toDraft('+i+')','book-open','ref'):''}${btn('复制','copyQA('+i+',this)','','ref')}</div></article>`).join(''):'<div class="introAI"><strong>从哪个区县开始？</strong><p>直接输入地名和年份，或选一个问题。</p></div>'}</div>
+ let qs=[d.n+' '+year+' 年的建成类面积', year+' 年重庆市建成类面积排名前五','对比'+d.n+'和'+(d.c==='500116'?'万州区':'江津区')+' '+year+' 年面积','2020 年重庆市熵权集约得分排名前三','两个产品的面积为什么不同？','能推断全市的扩张规律吗？']
+ return `<section class="mind panel"><div class="mindhead"><div class="flex">${botMark()}<div><h2>渝见 AI</h2><small>本地意图识别与归档查询 · 未连接大语言模型</small></div></div>${historyQA.length?btn('新对话','clearQA()','plus'):''}</div>
+ <div id="messages" aria-live="polite">${historyQA.length?historyQA.map((a,i)=>`<div class="promptText">${esc(a.q)}</div><article class="response"><b>${ic('sparkles',16)} 渝见</b><p>${esc(a.result)}</p><div class="tools">${a.refs.map(v=>btn('运行 #'+v,'report('+(v-1)+')','file-text','ref')).join('')}${a.map?btn('在地图打开','fromAnswer('+i+')','map','ref'):''}${a.refs.length?btn('加入草稿','toDraft('+i+')','book-open','ref'):''}${btn('复制','copyQA('+i+',this)','','ref')}</div></article>`).join(''):'<div class="introAI"><strong>从哪个区县开始？</strong><p>查面积、看排名或对比两个区县，回答可联动地图。</p></div>'}</div>
  <div class="suggestions">${qs.map((q,i)=>btn(q,"sendQA('"+q+"')",['map-pin','panels-top-left','chart-column','land-plot','database','network'][i],'suggest')).join('')}</div>
  <form class="compose" onsubmit="event.preventDefault();sendQA(this.elements.ask.value)"><textarea name="ask" rows="2" maxlength="300" aria-label="研究问题" placeholder="试试问「2023 年重庆建成类面积排名前五」" oninput="composeText=this.value" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();this.form.requestSubmit()}">${esc(composeText)}</textarea><div class="line"><small>${ic('database',14)} 快照 #3　·　${d.n}　·　${year} 年</small><button type="submit" aria-label="发送" class="sendQA">${ic('send-horizontal',18)} 发送</button></div></form></section>`
 }

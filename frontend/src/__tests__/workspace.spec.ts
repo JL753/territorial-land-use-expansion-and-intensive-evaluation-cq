@@ -88,7 +88,7 @@ it('keeps a single primary nav, reports entry, current location, and real snapsh
     expect(app.get('a[href="#workspace-content"]').text()).toContain('跳到正文')
     expect(app.get('main#workspace-content').text()).toContain('研究视图')
     expect(app.text()).toContain('快照 #7')
-    expect(app.get('a[aria-label="打开 AI 研究助手"]').attributes('href')).toBe('/assistant')
+    expect(app.get('a[aria-label="打开 渝见 AI"]').attributes('href')).toBe('/assistant')
     await router.push('/reports')
     expect(nav.get('a[aria-current="page"]').attributes('href')).toBe('/reports')
   } finally { close() }
@@ -197,7 +197,8 @@ it('opens the command palette, filters destinations and navigates with Enter', a
     const input = dialog.get('input[data-command-search]')
     await input.setValue('三维')
     const options = dialog.findAll('[role="option"]')
-    expect(options).toHaveLength(1)
+    expect(options).toHaveLength(2)
+    expect(options[1].text()).toContain('F20')
     expect(options[0].text()).toContain('三维空间')
     await input.trigger('keydown', { key: 'Enter' })
     await flushPromises()

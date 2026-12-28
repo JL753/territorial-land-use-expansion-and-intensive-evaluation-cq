@@ -40,7 +40,7 @@ function analysis(){
 function labYear(i){year=(lab?2020:2018)+i;render()}
 function labDownload(){let rows=[...atlasRoot.querySelectorAll('.tablebox tr')].map(tr=>[...tr.cells].map(t=>t.innerText.replaceAll(',','')));csv('区县分析'+year+'运行'+activeRun(),[['快照 3','运行 #'+activeRun(),mode(),year],...rows.slice(0,39)])}
 const sources=[['重庆市 38 区县参考边界','参考边界','DataV · 近似校正','GeoJSON'],['人口与经济统计面板','2011—2022','重庆统计年鉴 · 910 项事实','CSV'],['重庆相对地形','约 30 角秒','UC Davis · 高程','GeoTIFF'],...[2020,2021].map((y,i)=>['WorldCover '+(i?'v200':'v100'),y,'ESA · 第 50 类','GeoTIFF']),...allYears.map(y=>['IO Annual LULC v02',y,'Esri / Impact Observatory / Microsoft','GeoTIFF'])]
-function library(){return title('数据中心','快照 3 · 已归档的研究资料',jump(2,'导入资料','plus','btn solid')+btn('导出清单','csv("数据目录",[[ "文件","时期或规格","来源","格式"],...sources])','download'))+`<div class="tiles">${tile('归档原件',12,'份','两个导入批次')+tile('分类栅格',9,'期','IO 7 期 · ESA 2 期')+tile('统计面板',456,'行','人口与经济共 910 项事实')+tile('参考区县',38,'个','1 份边界 · 1 份地形')}</div><section class="panel"><div class="line tools"><h2>资料目录</h2>${seg(['全部','分类栅格','统计面板','边界与地形'],source,'srcTo')}</div>${table(['名称','时期或规格','来源与口径','文件格式'],sources.filter((s,i)=>[true,i>2,i===1,i===0||i===2][source]))}<p class="sub space">遥感建成类用于区县研究，不能作为法定建设用地认定依据。统计面板的人口覆盖 2011—2022 年，经济指标覆盖 2020—2022 年。</p></section>`}
+function library(){return title('数据中心','快照 3 · 已归档的研究资料',btn('导出清单','csv("数据目录",[[ "文件","时期或规格","来源","格式"],...sources])','download'))+`<div class="tiles">${tile('归档原件',12,'份','两个导入批次')+tile('分类栅格',9,'期','IO 7 期 · ESA 2 期')+tile('统计面板',456,'行','人口与经济共 910 项事实')+tile('参考区县',38,'个','1 份边界 · 1 份地形')}</div><section class="panel"><div class="line tools"><h2>资料目录</h2>${seg(['全部','分类栅格','统计面板','边界与地形'],source,'srcTo')}</div>${table(['名称','时期或规格','来源与口径','文件格式'],sources.filter((s,i)=>[true,i>2,i===1,i===0||i===2][source]))}<p class="sub space">遥感建成类用于区县研究，不能作为法定建设用地认定依据。统计面板的人口覆盖 2011—2022 年，经济指标覆盖 2020—2022 年。</p></section>`}
 function srcTo(i){source=i;render()}
 const runs=['IO 年度扩张变化','WorldCover 存量','WorldCover 熵权评价','WorldCover 等权评价','WorldCover 存量','WorldCover 熵权评价','WorldCover 等权评价','IO 熵权评价','IO 等权评价','IO 扩张与集约关联','IO 熵权评价','IO 等权评价','IO 扩张与集约关联'],periods=['2017—2023',2020,2020,2020,2021,2021,2021,2020,2020,'2019—2020',2022,2022,'2021—2022']
 function reports(){return title('报告中心','已发布运行 · 固定快照 3 · 重庆市参考边界 1',btn('打印','window.print()','printer'))+`<section class="panel"><div class="line tools"><h2>运行档案</h2>${seg(['全部','扩张与存量','评价','关联'],filter,'filterTo')}</div>${table(['运行','研究内容','时期','样本区县','状态','摘要'],runs.map((t,i)=>['#'+(i+1),t,periods[i],[38,38,38,38,38,38,38,7,7,3,14,14,5][i],'<span class="tag">已发布</span>',btn('查看','report('+i+')','file-text','thin ink')]).filter((r,i)=>!filter||filter===(r[1].includes('关联')?3:r[1].includes('评价')?2:1)))}</section>`}
@@ -51,11 +51,22 @@ function search(){popup('搜索区县与功能','<input class="entry" id="query"
 function fillSearch(raw){
  let t=raw.trim().slice(0,45),exact=D.filter(d=>(d.n+d.c).includes(t))
  let items=exact.length?exact:countyLookup.search(t,{limit:5}).map(x=>x.item)
- let list=t?new Fuse(B.slice(1).map((b,i)=>({i:i+1,key:id(i+1)+' '+name(i+1)})),{keys:['key'],threshold:.35,ignoreLocation:true}).search(t,{limit:6}):[]
+ let list=t?new Fuse(atlasBridge.features.map((b,i)=>({i:i+1,key:id(i+1)+' '+name(i+1)})),{keys:['key'],threshold:.35,ignoreLocation:true}).search(t,{limit:6}):[]
  $('.pick').innerHTML=list.map(({item})=>jump(item.i,name(item.i),'','shortcut')).join('')+items.map(d=>btn(short(d),"choose('"+d.c+"')",'','')).join('')||'未找到相关项'
 }
 function layers(){popup('专题图层',`<p class="sub">选择实际研究指标，地图颜色按下列区间划分。</p><div class="tools space">${metrics.map((m,i)=>btn(m,'closePop();setMetric('+i+')','',i===metric?'btn solid':'btn')).join('')}</div><div class="stack">${pal().map((c,i)=>'<div class="flex thin"><span style="background:'+c+';width:32px;height:14px;border-radius:3px"></span>'+(i?breaks()[i-1]+' ≤ 数值':'数值')+(i===6?'':' ＜ '+breaks()[i])+' '+unit()+'</div>').join('')}</div><div class="space">${btn(relief?'关闭地形晕渲':'开启地形晕渲','relief=!relief;closePop();geoView.paint()','mountain-snow')+btn(labels?'隐藏区县名':'显示区县名','labels=!labels;closePop();geoView.draw()','eye')}</div><p class="sub">区划边界取自 DataV，经近似坐标校正。高程仅表达相对起伏。拖动可平移，滚轮可缩放。</p>`)}
 function rankAll(){popup(metrics[metric]+' · '+year+' 年',table(['排名','区县',unit()],sorted().map((d,i)=>[i+1,btn(d.n,"choose('"+d.c+"')",'','ink'),fmt(value(d),prec())])))}
-function download(n,s){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+s],{type:'text/plain;charset=utf-8'}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function saveBlob(filename,blob){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(blob)
+ a.download=filename
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function download(n,s){
+ const format=n.split('.').pop().toLowerCase()
+ const type=({geojson:'application/geo+json',json:'application/json',csv:'text/csv',svg:'image/svg+xml'})[format]||'text/plain'
+ saveBlob(n,new Blob([format==='csv'?'\ufeff':'',s],{type:type+';charset=utf-8'}))
+}
 function csv(n,rows){download(n+'.csv',rows.map(r=>r.join(',')).join('\r\n'))}
 function exportMap(){csv(year+'年'+metrics[metric],[['区县码','区县','年份','来源','运行',metrics[metric]+'('+unit()+')','排名'],...sorted().map((d,i)=>[d.c,d.n,year,mode(),activeRun(),value(d),i+1])])}

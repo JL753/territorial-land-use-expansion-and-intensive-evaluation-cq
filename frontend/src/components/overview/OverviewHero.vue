@@ -41,7 +41,7 @@ function credits(){ window.landAtlas?.credits() }
       <RouterLink class="primary portal" :to="archive ? atlas(20) : published.length ? {path:'/map',query:selectionQuery(selection.state)} : atlas(20)">
         {{ archive || published.length ? '探索三维地图' : '浏览重庆三维图集' }}　↗
       </RouterLink>
-      <RouterLink :to="archive || !published.length ? atlas(27) : '/assistant'">{{ archive ? '问问渝见 AI' : published.length ? 'AI 研究助手' : '渝见 · 图集问答' }}</RouterLink>
+      <RouterLink :to="archive || !published.length ? atlas(27) : '/assistant'">{{ archive ? '问问渝见 AI' : published.length ? '渝见 AI' : '渝见 · 图集问答' }}</RouterLink>
       <RouterLink to="/data">导入资料</RouterLink>
     </div>
     </div>
