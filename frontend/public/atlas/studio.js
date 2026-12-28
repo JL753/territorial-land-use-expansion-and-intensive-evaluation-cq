@@ -330,8 +330,8 @@ function saveReview(){
 function toggleNote(i){notes[i].done=!notes[i].done;render()}
 function health(){
  return card('当前服务','<div id="services" role="status">正在查询服务状态…</div>'+
-   actions(btn('重新检查','render()','refresh-cw'),jump(1,'账户与会话'),'<a class="btn" href="/admin/auth/user/" target="_blank" rel="noopener">账户管理 ↗</a>')+
-   tip('账户管理需要管理员权限。后台任务显示最近的工作进程心跳。'))+
+   actions(btn('重新检查','render()','refresh-cw'),jump(1,'账户与会话'),'<a class="btn" href="/admin/auth/user/" target="_blank" rel="noopener">账户管理 ↗</a>','<a class="btn" href="/admin/yujian/" target="_blank" rel="noopener">渝见 AI 模型设置 ↗</a>')+
+   tip('模型设置仅限超级管理员。账户管理需要管理员权限。后台任务显示最近的工作进程心跳。'))+
    card('归档图集自检',table(['检查项','本地检查结果'],[['功能索引',new Set(sets.flat().filter(x=>x>0&&x<=33)).size+' / 33'],['区县边界',D.length+' / 38'],['归档摘要',Object.values(assets).filter(x=>/^[a-f0-9]{64}$/.test(x)).length+' / 12'],['单期观测',D.flatMap(d=>d.a).length+' / 266'],['运行记录',archive.filter(Boolean).length+' / 13'],['净变化平衡',D.flatMap(d=>d.a.slice(1)).filter(x=>Math.abs(x[2]-x[3]-x[1])<.00001).length+' / 228'],['DEM 加载',heightData?'已加载':'未就绪']])+actions(jump(33)))
 }
 const edits={}

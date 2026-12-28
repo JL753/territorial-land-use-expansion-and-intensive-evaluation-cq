@@ -67,8 +67,10 @@ def main():
     if not matches(marker, digest):
         subprocess.run([str(python), "-m", "pip", "install", "-r", str(requirements)], check=True)
         marker.write_text(digest, encoding="ascii")
-    build_frontend()
-    subprocess.run([str(python), "-X", "utf8", "run_private.py"], cwd=ROOT, check=True)
+    args = sys.argv[1:] if sys.argv[1:] == ["--create-admin"] else []
+    if not args:
+        build_frontend()
+    subprocess.run([str(python), "-X", "utf8", "run_private.py", *args], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":

@@ -3,8 +3,10 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from config import web
+from apps.agent.model_settings import configure
 
 urlpatterns = [
+    path("admin/yujian/", admin.site.admin_view(configure), name="yujian-settings"),
     path("admin/", admin.site.urls),
     path("api/v1/", include("apps.api.urls")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),

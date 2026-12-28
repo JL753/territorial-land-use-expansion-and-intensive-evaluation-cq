@@ -34,6 +34,7 @@ const { data: status, loading: checkingStatus, problem: statusProblem } = servic
       </template>
     </PageHeading>
     <div class="assistant-telemetry" aria-label="工作区与模型状态">
+      <a href="/admin/yujian/" target="_blank" rel="noopener" style="color:var(--text-brand)">管理员模型设置 ↗</a>
       <span v-if="current" class="assistant-mono" data-testid="assistant-current-version">活动快照 #{{ current.snapshot_id }} · 目录修订 {{ current.revision }}</span>
       <span v-else class="assistant-muted">当前目录未核实</span>
       <span v-if="checkingStatus" role="status">正在检查本地模型…</span>

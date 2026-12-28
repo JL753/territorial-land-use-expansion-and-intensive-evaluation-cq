@@ -33,8 +33,8 @@ def _build_opener():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
 
 
-def _endpoint() -> str:
-    base = str(getattr(settings, "LAND_LOCAL_MODEL_URL", "http://127.0.0.1:11434")).rstrip("/")
+def _endpoint(base_url=None) -> str:
+    base = str(base_url if base_url is not None else getattr(settings, "LAND_LOCAL_MODEL_URL", "http://127.0.0.1:11434")).rstrip("/")
     try:
         parsed = urlparse(base)
         host = (parsed.hostname or "").lower()
@@ -72,7 +72,7 @@ def _validate_messages(messages) -> list[dict]:
     return cleaned
 
 
-def chat_local(messages: list[dict[str, str]], *, model: str, timeout: float) -> str:
+def chat_local(messages: list[dict[str, str]], *, model: str, timeout: float, base_url: str | None = None) -> str:
     """调用配置的本机模型端点（Ollama /api/chat），返回 assistant 文本。
 
     - 端点仅允许本机回环地址，不跟随重定向；
@@ -95,7 +95,7 @@ def chat_local(messages: list[dict[str, str]], *, model: str, timeout: float) ->
     if len(payload) > MAX_REQUEST_BYTES:
         raise LocalModelError("请求体超出上限")
 
-    endpoint = _endpoint()
+    endpoint = _endpoint(base_url)
     request = urllib.request.Request(
         endpoint, data=payload, headers={"Content-Type": "application/json"}, method="POST",
     )

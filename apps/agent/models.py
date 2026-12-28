@@ -93,3 +93,26 @@ class Approval(models.Model):
     @property
     def thread_id(self):
         return self.request.thread_id
+
+
+class ModelProfile(models.Model):
+    """The single administrator override. Absence means use deployment defaults."""
+    local_url = models.CharField(max_length=240)
+    local_model = models.CharField(max_length=120)
+    cloud_enabled = models.BooleanField(default=False)
+    cloud_url = models.CharField(max_length=240, blank=True)
+    cloud_model = models.CharField(max_length=120, blank=True)
+    credential = models.TextField(blank=True, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.CharField(max_length=150)
+
+
+class ResearchNote(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    run = models.PositiveSmallIntegerField()
+    revision = models.PositiveIntegerField(default=0)
+    draft = models.TextField(blank=True)
+    comments = models.JSONField(default=list)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "run"], name="unique_archive_note")]

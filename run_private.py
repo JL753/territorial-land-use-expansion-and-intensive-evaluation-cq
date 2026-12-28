@@ -84,6 +84,11 @@ def serve(port):
 
 def main():
     os.chdir(ROOT)
+    if sys.argv[1:] == ["--create-admin"]:
+        prepare_state()
+        subprocess.run(manage("migrate", "--noinput"), check=True)
+        subprocess.run(manage("createsuperuser"), check=True)
+        return
     port = int(os.environ.get("LAND_PORT", "8000"))
     if not 1024 <= port <= 65535:
         sys.exit("LAND_PORT 应取 1024 至 65535。")

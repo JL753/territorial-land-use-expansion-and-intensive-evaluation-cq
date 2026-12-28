@@ -247,3 +247,21 @@ test('渝见 AI 按指定名次数量查分数和净变化，并联动地图',as
   await page.getByText('在地图打开').last().click()
   await expect(page).toHaveURL(url=>url.pathname==='/map'&&url.searchParams.get('metric')==='1'&&url.searchParams.get('year')==='2022')
 })
+
+test('转入、转出和指定名次各自对应正确区县与地图指标',async ({page})=>{
+  await loginAt(page,'/')
+  for (const [question,county,metric,code] of [
+    ['2023年重庆市转入面积排名前三','江津区','3','500116'],
+    ['2023年重庆市转出面积排名前三','万州区','4','500101'],
+    ['2023年重庆市建成类面积排名第二','万州区','0','500101']
+  ] as const){
+    await page.goto('/assistant?source=archive&page=27')
+    await page.getByLabel('研究问题').fill(question)
+    await page.getByRole('button',{name:'发送',exact:true}).click()
+    const response=page.locator('#messages .response p').last()
+    await expect(response).toContainText(county)
+    if(metric==='0')await expect(response).not.toContainText('江津区')
+    await page.getByText('在地图打开').last().click()
+    await expect(page).toHaveURL(url=>url.pathname==='/map'&&url.searchParams.get('metric')===metric&&url.searchParams.get('county')===code)
+  }
+})

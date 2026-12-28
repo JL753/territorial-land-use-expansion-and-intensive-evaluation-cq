@@ -4,7 +4,7 @@ import math
 import os
 import re
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -13,6 +13,7 @@ from django.views.decorators.debug import sensitive_variables
 from apps.api.local_model import LocalModelError, chat_local
 
 from .contracts import AgentProblem
+from .models import ModelProfile
 
 CLOUD_SCOPE = "approved-summary"
 LOCAL_ERROR = "本地 Ollama 不可用，请核对服务和已下载模型。未调用云端。"
@@ -25,7 +26,7 @@ _PATH = re.compile(r"(?:/[a-zA-Z0-9._-]+)*/?", re.ASCII)
 class CloudConfig:
     endpoint: str
     model: str
-    api_key: str
+    api_key: str = field(repr=False)
 
 
 def _setting(name, default=""):
@@ -56,6 +57,20 @@ def _endpoint(base, *, cloud_host=None):
 
 @sensitive_variables()
 def cloud_config():
+    profile = ModelProfile.objects.filter(pk=1).first()
+    if profile is not None:
+        if not profile.cloud_enabled:
+            return None
+        from .model_settings import configured_cloud
+        try:
+            return configured_cloud(profile)
+        except ValueError:
+            return None
+    return environment_cloud()
+
+
+@sensitive_variables()
+def environment_cloud():
     if _setting("LAND_AGENT_CLOUD_ENABLED", "0") not in (True, "1"):
         return None
     host = str(_setting("LAND_AGENT_CLOUD_ALLOWED_HOST")).lower()
@@ -72,8 +87,9 @@ def cloud_config():
     return CloudConfig(f"{base}/chat/completions", model, api_key)
 
 
-def _local_base():
-    return _endpoint(getattr(settings, "LAND_LOCAL_MODEL_URL", "http://127.0.0.1:11434"))
+def local_target():
+    row = ModelProfile.objects.filter(pk=1).values_list("local_url", "local_model").first()
+    return row or (settings.LAND_LOCAL_MODEL_URL, settings.LAND_LOCAL_MODEL)
 
 
 class _RejectRedirect(urllib.request.HTTPRedirectHandler):
@@ -93,10 +109,11 @@ def _request_json(request, *, timeout, max_bytes=128 * 1024):
 
 def local_available():
     try:
-        request = urllib.request.Request(f"{_local_base()}/api/tags")
+        base, target = local_target()
+        request = urllib.request.Request(f"{_endpoint(base)}/api/tags")
         data = _request_json(request, timeout=1)
         models = data.get("models") if isinstance(data, dict) else None
-        target = settings.LAND_LOCAL_MODEL.strip()
+        target = target.strip()
         acceptable = {target, f"{target}:latest"} if ":" not in target else {target}
         return isinstance(models, list) and any(
             isinstance(item, dict) and str(item.get("name")) in acceptable for item in models
@@ -107,7 +124,7 @@ def local_available():
 
 def provider_name(provider):
     if provider == "ollama":
-        return settings.LAND_LOCAL_MODEL
+        return local_target()[1]
     config = cloud_config()
     return config.model if config else ""
 
@@ -139,11 +156,11 @@ def chat_cloud(config, summary, *, timeout):
 @sensitive_variables()
 def complete_local(messages, *, timeout):
     try:
-        _local_base()  # Reject ambiguous URL syntax before using the shared Ollama client.
+        base, model = local_target()
         configured = settings.LAND_LOCAL_MODEL_TIMEOUT
         limit = min(configured, timeout)
         if not math.isfinite(limit) or limit <= 0:
             raise ValueError("invalid model timeout")
-        return chat_local(messages, model=settings.LAND_LOCAL_MODEL, timeout=limit)
+        return chat_local(messages, model=model, timeout=limit, base_url=_endpoint(base))
     except (LocalModelError, ValueError, OSError, TypeError, AttributeError, RecursionError):
         raise AgentProblem("local_model_unavailable", LOCAL_ERROR, status=503) from None

@@ -19,7 +19,7 @@ function classifyQuestion(q){
  if(/来源|口径|产品|区别|分类差|可靠|可信|遥感|差异原因/.test(q))return 'source'
  if(/等权|熵权|集约|权重|topsis|得分|评分|评价/i.test(q))return 'score'
  if(/转入|转出|增加|变化|净增|增长|减少|扩张|涨跌|净减/.test(q))return 'shift'
- if(/倒数|后[一二三四五六七八九十\d]|排名|排行|最大|最多|前[一二三四五六七八九十\d]|第一|最高|最少|最低|最小/.test(q))return 'rank'
+ if(/倒数|后[一二三四五六七八九十\d]|排名|排行|最大|最多|前[一二三四五六七八九十\d]|第[一二三四五六七八九十两\d]|最高|最少|最低|最小/.test(q))return 'rank'
  if(/面积|建成|多少|平方公里|规模/.test(q))return 'area'
  if(!/全市|用地|城区|区县|覆盖|大小|得分|建设|增长|变化|利用|差别|领先|对比|比较/.test(q))return ''
  return model.categorize(q)
@@ -27,18 +27,27 @@ function classifyQuestion(q){
 function rankRequest(q, fallback=5){
  const low=/倒数|后[一二三四五六七八九十两\d]|最少|最小|最低|减少最多/.test(q)
  if(low&&/前[一二三四五六七八九十两\d]|最大|最高|最多/.test(q.replace('减少最多','')))return {error:'请确认需要排名靠前还是靠后的区县。'}
- const m=q.match(/(?:倒数|前|后|最大|最多|最小|最少|最低|最高)(?:的)?(\d+|[一二三四五六七八九十两]+)/)
- const count=!m?(/第一|最高|最低|最多|最少|最大|最小/.test(q)?1:fallback):
-   m[1]==='两'?2:/^\d+$/.test(m[1])?Number(m[1]):' 一二三四五六七八九十'.indexOf(m[1])
- if(count<1||count>D.length)return {error:'请输入 1 至 38 之间的区县数，多位数请使用阿拉伯数字。'}
- return {low,count}
+ const m=q.match(/(第|倒数|前|后|最大|最多|最小|最少|最低|最高)(?:的)?(\d+|[一二三四五六七八九十两]+)/)
+ const digits='零一二三四五六七八九'
+ function number(s){
+   if(/^\d+$/.test(s))return Number(s)
+   const [t,u]=s.replace('两','二').split('十')
+   if(u===undefined)return digits.indexOf(t)
+   return (t?digits.indexOf(t):1)*10+(u?digits.indexOf(u):0)
+ }
+ const count=m?number(m[2]):/最高|最低|最多|最少|最大|最小/.test(q)?1:fallback
+ if(count<1||count>D.length)return {error:'请输入 1 至 38 之间的区县数。'}
+ return {low,count,offset:m?.[1]==='第'?count-1:0}
+}
+function rankTitle(low,count,offset){
+ return offset?(low?'倒数':'')+'第 '+count+' 名':(low?'由小到大':'由大到小')+' '+count+' 个区县'
 }
 function queryArchive(raw,priorQA){
  let q=raw.trim(), found=D.map(d=>({d,at:q.includes(d.c)?q.indexOf(d.c):q.indexOf(d.n==='忠县'?d.n:d.n.slice(0,2))})).filter(a=>a.at>=0).sort((a,b)=>a.at-b.at).map(a=>a.d)
  let ys=(q.match(/(?:19|20)\d{2}/g)||[]).map(Number)
  let city=/全市|重庆市|重庆整体|重庆全域|重庆/.test(q)&&!found.length
  let follow=!!priorQA?.kind&&(/那|呢|再|换|它|这个|同年|接着|上年|去年|次年|上一年|下一年/.test(q)||!!found.length||!!ys.length)
- if(!found.length&&!city&&follow&&!/前[五三一二十0-9]|最多|最少|哪些|哪个/.test(q)&&priorQA.pair&&['area','score','shift'].includes(priorQA.kind))found=[...priorQA.pair]
+ if(!found.length&&!city&&follow&&!/第|倒数|排名|前[五三一二十0-9]|最多|最少|哪些|哪个/.test(q)&&priorQA.pair&&['area','score','shift'].includes(priorQA.kind))found=[...priorQA.pair]
  let subject=found[0]||((follow&&priorQA?.d)||district())
  if(!found.length&&follow&&priorQA?.city)city=true
  let kind=classifyQuestion(q)||(follow?priorQA.kind:'')
@@ -66,12 +75,12 @@ function queryArchive(raw,priorQA){
  const label=city?'重庆市':subject.n
  const areas=(d,t)=>city?total(t,0):d.a[t-2017][0]
  if(kind==='score'){
-  if(!found.length&&/排名|排行|最高|最低|倒数|第一|前[一二三四五六七八九十两\d]|后[一二三四五六七八九十两\d]/.test(q)&&!/相差|差距|变化|敏感/.test(q)){
-   const {low,count,error}=rankRequest(q)
+  if(!found.length&&/排名|排行|最高|最低|倒数|第[一二三四五六七八九十两\d]|前[一二三四五六七八九十两\d]|后[一二三四五六七八九十两\d]/.test(q)&&!/相差|差距|变化|敏感/.test(q)){
+   const {low,count,offset,error}=rankRequest(q)
    if(error)return fail(error)
-   const w=/等权/.test(q)?1:0,list=D.slice().sort((d,e)=>(low?1:-1)*(d.e[y-2020][w]-e.e[y-2020][w])).slice(0,count)
+   const w=/等权/.test(q)?1:0,list=D.slice().sort((d,e)=>(low?1:-1)*(d.e[y-2020][w]-e.e[y-2020][w])).slice(offset,count)
    a.refs=[(y===2020?3:6)+w];a.d=list[0];a.map=[2,y,list[0].c,w]
-   a.result=y+' 年 · '+(w?'等权':'熵权')+' TOPSIS · '+(low?'得分最低':'得分最高')+'的 '+count+' 个区县\n'+list.map(d=>d.n+'　'+fmt(d.e[y-2020][w],4)+' 分（第 '+d.e[y-2020][2+w]+' 名）').join('\n')
+   a.result=y+' 年 · '+(w?'等权':'熵权')+' TOPSIS · '+(offset?rankTitle(low,count,offset):(low?'得分最低':'得分最高')+'的 '+count+' 个区县')+'\n'+list.map(d=>d.n+'　'+fmt(d.e[y-2020][w],4)+' 分（第 '+d.e[y-2020][2+w]+' 名）').join('\n')
    return a
   }
   let w=/等权/.test(q)&&!/熵权/.test(q)?1:0
@@ -85,26 +94,30 @@ function queryArchive(raw,priorQA){
  a.refs=[1];a.map=[kind==='shift'?1:0,y,subject.c,0]
  if(kind==='shift'){
   if(y<2018)return fail('2017 年没有前一期 IO 资料，无法计算相邻净变化。可选择 2018—2023 年。')
+  const gain=q.includes('转入'),loss=q.includes('转出')
+  if(gain&&loss&&/前|后|第|排名|最多|最少|倒数/.test(q))return fail('请分别查询转入和转出排名。')
+  const index=gain&&!loss?2:loss&&!gain?3:1
+  a.map[0]=index===1?1:index+1
   let read=d=>{let v=i=>city?total(y,i):d.a[y-2017][i];return (city?'重庆市':d.n)+'　转入 '+fmt(v(2))+'、转出 '+fmt(v(3))+'、净变化 '+fmt(v(1))+' km²。'}
   let list=found.length===2?found:[subject]
   let heading=''
-  if(!found.length&&/最多|最少|第一|最大|最小|排名|排行|倒数|前[一二三四五六七八九十两\d]|后[一二三四五六七八九十两\d]/.test(q)){
-   const {low,count,error}=rankRequest(q,3)
+  if(!found.length&&/最多|最少|第[一二三四五六七八九十两\d]|最大|最小|排名|排行|倒数|前[一二三四五六七八九十两\d]|后[一二三四五六七八九十两\d]/.test(q)){
+   const {low,count,offset,error}=rankRequest(q,3)
    if(error)return fail(error)
    city=false
-   list=D.slice().sort((a,b)=>(low?1:-1)*(a.a[y-2017][1]-b.a[y-2017][1])).slice(0,count)
+   list=D.slice().sort((a,b)=>(low?1:-1)*(a.a[y-2017][index]-b.a[y-2017][index])).slice(offset,count)
    a.map[2]=list[0].c;a.d=list[0]
-   heading=' · 净变化'+(low?'由小到大':'由大到小')+' '+count+' 个区县'
+   heading=' · '+['','净变化','转入面积','转出面积'][index]+rankTitle(low,count,offset)
   }
   a.result=(y-1)+'—'+y+' 年 · 两期共同有效范围'+heading+'\n'+list.map(read).join('\n')
   return a
  }
  const rows=D.slice().sort((a,b)=>b.a[y-2017][0]-a.a[y-2017][0])
  if(kind==='rank'&&!found.length&&!/本区|当前/.test(q)){
-  const {low,count,error}=rankRequest(q)
+  const {low,count,offset,error}=rankRequest(q)
   if(error)return fail(error)
-  const list=(low?rows.reverse():rows).slice(0,count)
-  a.result=y+' 年 IO 建成类面积'+(low?'由小到大':'由大到小')+'\n'+list.map((d,i)=>(i+1)+'. '+d.n+'　'+fmt(d.a[y-2017][0])+' km²').join('\n')
+  const list=(low?rows.reverse():rows).slice(offset,count)
+  a.result=y+' 年 IO 建成类面积'+rankTitle(low,count,offset)+'\n'+list.map((d,i)=>(offset+i+1)+'. '+d.n+'　'+fmt(d.a[y-2017][0])+' km²').join('\n')
   a.map[2]=list[0].c;a.d=list[0];return a
  }
  if(ys.length===2){
