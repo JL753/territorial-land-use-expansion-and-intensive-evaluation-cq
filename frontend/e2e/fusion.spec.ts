@@ -115,7 +115,12 @@ test('归档专题计算、参数恢复、表格与评审下载', async ({page})
   await page.goto('/?page=32&run=1')
   await page.locator('#comment').fill('复核转入面积')
   await page.getByRole('button',{name:'新增批注'}).click()
-  await page.getByRole('button',{name:'标记处理'}).click()
+  await page.getByRole('button',{name:'标记处理',exact:true}).click()
+  await page.getByRole('button',{name:'保存到我的账户'}).click()
+  await expect(page.locator('#noteMessage')).toContainText('已保存版本')
+  await page.reload()
+  await expect(page.locator('#noteMessage')).toContainText('已载入版本')
+  await expect(page.getByText('复核转入面积',{exact:true})).toBeVisible()
   expect(JSON.parse(await downloadText('下载评审记录'))).toMatchObject({
     snapshot:3,run:1,review:[{msg:'复核转入面积',done:true}],
   })

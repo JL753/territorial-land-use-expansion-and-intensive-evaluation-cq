@@ -84,7 +84,7 @@ watch([() => route.path, section, utility, archive], () => {
         <p>当前账户　{{ session.username }}</p>
         <p v-if="account"><a class="account-admin" href="/admin/auth/user/" target="_blank" rel="noopener">账户管理 ↗</a>　需具备 Django 用户管理权限。</p>
         <p>重庆图集使用固定快照 3。本机资料库可导入、复算、审批和发布数据。</p>
-        <p>图集中的草稿、评审记录和对话仅在页面内保留，切换数据来源前请下载。</p>
+        <p>图集草稿和批注可保存到当前账户。图集对话仅在本次页面内保留，切换来源前请下载。</p>
         <UiButton :loading="signingOut" @click="$emit('logout')">结束当前会话</UiButton>
       </UiDialog>
       <p v-if="logoutProblem" class="workspace-logout-problem" role="alert">{{ logoutProblem }}</p>

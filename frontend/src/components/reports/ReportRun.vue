@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResearchTools from '../atlas/ResearchTools.vue'
 import type { Run } from '../../api/analysis'
 import RunExports from '../analysis/RunExports.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -46,6 +47,7 @@ const labels = { expansion: '扩张', intensive: '集约', association: '关联'
           <span class="research-muted">已登记产物：{{ Object.keys(run.artifacts).filter(key => run.artifacts[key]).join(' / ') || '无' }}</span></div>
         <ReportFigures v-if="run.artifacts.charts" :run="run" />
         <p v-else class="research-muted">该运行没有登记图表。</p>
+        <ResearchTools :run="run" mode="report" />
         <RunExports :key="run.run_id" :run="run" />
       </template>
     </section>

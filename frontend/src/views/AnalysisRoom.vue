@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResearchTools from '../atlas/ResearchTools.vue'
 import { computed, ref, watch } from 'vue'
 import { analysisApi, type ReplacementRuns, type RunKind, type RunParameterSet, type Scheme, type StartRun } from '../api/analysis'
 import { errorMessage } from '../api/http'
@@ -115,6 +116,7 @@ async function save(name: string, parameters: RunParameterSet) {
       <WorkflowSteps :status="run.status" :active="run.stage || null" :completed="run.completed" :total="run.total" :error="run.error?.message" />
       <RerunPanel v-if="result || run.status === 'failed'" :key="run.run_id" :run="run" :active-snapshot="activeSnapshot" :busy="busy" @rerun="rerun" />
       <p v-if="submitProblem" class="research-warning" role="status">{{ submitProblem }}</p>
+      <ResearchTools v-if="result" :run="result" :key="'alerts-'+result.run_id" mode="analysis" />
       <RunResult v-if="result" :key="result.run_id" :run="result" :focus="selection.state" @pick="pick" />
       <ResultCharts v-if="result" :key="`charts-${result.run_id}`" :run="result" :focus="selection.state" @pick="pick" />
     </section>

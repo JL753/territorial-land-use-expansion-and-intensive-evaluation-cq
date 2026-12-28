@@ -1,6 +1,12 @@
 // The archived research renderer has a single lifetime. The Vue router owns its
 // navigation, and no uploaded or server-provided data goes through its HTML templates.
+export interface ArchiveNote {
+  revision:number
+  draft:string
+  comments:{role:string; msg:string; done:boolean}[]
+}
 export interface AtlasBridge {
+  note(run:number, body?:ArchiveNote):Promise<ArchiveNote>
   features: readonly (readonly [string, string])[]
   sync(params: URLSearchParams): void
   navigate(path: string): void

@@ -149,7 +149,14 @@ function sendQA(v){
 }
 function clearQA(){historyQA=[];composeText='';showQA()}
 function fromAnswer(i){let answer=historyQA[i],[m,y,c,w]=answer.map;weight=w;goMap(m,y,c,answer.pair?.find(d=>d.c!==c)?.c??null)}
-function toDraft(i){let a=historyQA[i],k=a.refs[0];run=k;openF(28);let el=$('#draft');el.value+='\n\n'+a.result+'\n依据　'+a.refs.map(n=>'运行 #'+n).join('、');edits[k]=el.value;el.scrollTop=el.scrollHeight}
+function toDraft(i){
+ const a=historyQA[i],k=a.refs[0]
+ run=k;openF(28)
+ const el=$('#draft'),item=notebooks.get(k)
+ const added='\n\n'+a.result+'\n依据　'+a.refs.map(n=>'运行 #'+n).join('、')
+ if(!item.ready){item.base=el.value;item.append=(item.append||'')+added;return}
+ el.value+=added;edits[k]=el.value;markEdited(k);el.scrollTop=el.scrollHeight
+}
 async function copyQA(i,el){
  let a=historyQA[i],text=a.result+'\n'+a.refs.map(n=>'运行 #'+n).join('、')
  try{await navigator.clipboard.writeText(text);el.textContent='已复制'}catch{popup('复制回答','<textarea class="entry" rows="7" readonly>'+esc(text)+'</textarea>');$('#modal textarea').select()}

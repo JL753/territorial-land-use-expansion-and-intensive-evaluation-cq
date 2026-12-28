@@ -65,11 +65,12 @@ function render(){
  remember();geoView?.dispose();geoView=null;$('.atlas-host').className='atlas-host '+'studio '+['jade','night','print'][theme]+(expanded?' focus':'')+(fn===20||fn===21?' spatial':'')
  $('#root').innerHTML=`<div class="wrap">${subnav()}${content()}</div>`
  if(fn===31)void checkServices()
+ if(fn===28||fn===32)void loadNote(run)
  if(!fn)startOverviewChart()
  if(fn===27){let el=$('#messages');if(el)el.scrollTop=el.scrollHeight}
  if(fn===20||fn===21){mountMap();$('.atlas').insertAdjacentHTML('beforeend',btn('渝见 AI','quickAsk()','sparkles','orb'))}
  
- if($('#draft')){let q=$('#draft'),k=run;if(edits[k]!=null)q.value=edits[k];q.oninput=()=>edits[k]=q.value}
+ if($('#draft')){let q=$('#draft'),k=run;if(edits[k]!=null)q.value=edits[k];q.oninput=()=>{edits[k]=q.value;markEdited(k)}}
  
 }
 function content(){
@@ -317,17 +318,71 @@ function setRate(i){rate=i/2-3;render()}
 function exportScenario(){
  csv('情景假设_'+horizon,[['区县码','区县','2023分类_km2',...[rate-1,rate,rate+1].map(r=>horizon+'年_年变化率'+r+'%_km2')],...scenarioRows()])
 }
-function draft(){let n=run,r=archive[n],draftText=runs[n-1]+'（'+periods[n-1]+'）\n\n基于重庆市资料快照 3、运行 #'+n+'，研究样本涉及 '+Object.keys(r.rows).length+' 个区县。'+(n===1?'2021—2022 年 IO 建成分类净增 3548.99 km²，下一年净减 672.25 km²。应回查影像和分类变化。':n===10||n===13?'共同有效范围完整的样本较少，相关系数为 '+(n===10?'0.50':'−0.20')+'，不能向全市外推。':n===2||n===5?'仅用于本年度存量描述，不跨算法版本推断变化。':'本组采用'+(r.params.weight_mode==='entropy'?'熵权':'等权')+' TOPSIS。承载强度和产出表现限于同组比较。')+'\n\n遥感建成类不能替代法定调查地类。';return card('选择运行并审校',actions(runSelect(run,'runPick'),tag('本地模板 · 无外部模型'))+tip('在当前页面按运行暂存修改。离开图集或刷新前请下载需要保留的草稿。')+'<textarea id="draft" rows="10" class="entry">'+draftText+'</textarea>'+actions(btn('下载当前草稿',"download('报告草稿.txt',$('#draft').value)",'download'),jump(32,'进入评审')))}
-function comments(){return card('本地评审记录',actions(runSelect(run,'runPick'),drop(['研究者','指导教师','复核者'],role,'roleTo'))+tip('批注只保留在本页。请在离开图集前下载评审记录。')+'<textarea id="comment" class="entry" rows="3" placeholder="记录该运行需要复核的指标或来源"></textarea>'+actions(btn('新增批注','postComment()','plus','btn solid'),btn('下载评审记录','saveReview()','download'))+notes.filter(x=>x.n===run).map(x=>'<div class="box space">'+info(x.role,x.done?'已处理':'待复核')+tip(esc(x.msg))+btn(x.done?'重新打开':'标记处理','toggleNote('+notes.indexOf(x)+')')+'</div>').join(''))}
+function draft(){let n=run,r=archive[n],draftText=runs[n-1]+'（'+periods[n-1]+'）\n\n基于重庆市资料快照 3、运行 #'+n+'，研究样本涉及 '+Object.keys(r.rows).length+' 个区县。'+(n===1?'2021—2022 年 IO 建成分类净增 3548.99 km²，下一年净减 672.25 km²。应回查影像和分类变化。':n===10||n===13?'共同有效范围完整的样本较少，相关系数为 '+(n===10?'0.50':'−0.20')+'，不能向全市外推。':n===2||n===5?'仅用于本年度存量描述，不跨算法版本推断变化。':'本组采用'+(r.params.weight_mode==='entropy'?'熵权':'等权')+' TOPSIS。承载强度和产出表现限于同组比较。')+'\n\n遥感建成类不能替代法定调查地类。';return card('选择运行并审校',actions(runSelect(run,'runPick'),tag('本地模板 · 无外部模型'))+noteActions(run)+'<textarea id="draft" maxlength="40000" rows="10" class="entry">'+draftText+'</textarea>'+actions(btn('下载当前草稿',"download('报告草稿.txt',$('#draft').value)",'download'),jump(32,'进入评审')))}
+function comments(){return card('本地评审记录',actions(runSelect(run,'runPick'),drop(['研究者','指导教师','复核者'],role,'roleTo'))+noteActions(run)+'<textarea id="comment" maxlength="2000" class="entry" rows="3" placeholder="记录该运行需要复核的指标或来源"></textarea>'+actions(btn('新增批注','postComment()','plus','btn solid'),btn('下载评审记录','saveReview()','download'))+notes.filter(x=>x.n===run).map(x=>'<div class="box space">'+info(x.role,x.done?'已处理':'待复核')+tip(esc(x.msg))+btn(x.done?'重新打开':'标记处理','toggleNote('+notes.indexOf(x)+')')+'</div>').join(''))}
 let role=0,notes=[]
+const notebooks=new Map()
+function noteActions(n){
+ const item=notebooks.get(n)
+ if(!item?.ready)return '<p role="status" id="noteMessage">'+(item?.error?'读取失败，请重试。'+btn('重试读取','loadNote(run)'):'正在读取个人记录…')+'</p>'
+ return actions(btn('保存到我的账户','persistNote(run)','','btn solid'),
+   '<span role="status" id="noteMessage">'+esc(item.message)+'</span>')+
+   tip('按当前账户与归档运行保存草稿和批注。角色只用于标注，请在离开前保存。')
+}
+function markEdited(n){
+ const item=notebooks.get(n)
+ if(!item)return
+ item.changed++
+ item.message='有未保存修改'
+ if(run===n&&$('#noteMessage'))$('#noteMessage').textContent=item.message
+}
+async function loadNote(n){
+ if(notebooks.has(n)&&!notebooks.get(n).error)return
+ const item={changed:0,ready:false,message:'尚未保存'}
+ notebooks.set(n,item)
+ const visible=()=>notebooks.get(n)===item&&atlasRoot&&run===n&&[28,32].includes(fn)
+ if(visible())$('#root').querySelectorAll('#draft,#comment,button[onclick="postComment()"]').forEach(el=>el.disabled=true)
+ try{
+   const data=await atlasBridge.note(n)
+   if(notebooks.get(n)!==item)return
+   item.ready=true
+   item.revision=data.revision
+   item.message=data.revision?'已载入版本 '+data.revision:'尚未保存'
+   if(data.draft)edits[n]=data.draft
+   if(item.append){edits[n]=(edits[n]??item.base)+item.append;markEdited(n)}
+   notes.push(...data.comments.map(c=>({...c,n})))
+   if(visible())render()
+ }catch{
+   item.error=true
+   if(visible())$('#noteMessage').outerHTML=noteActions(n)
+ }
+}
+async function persistNote(n){
+ const item=notebooks.get(n)
+ if(!item?.ready||item.busy)return
+ const changed=item.changed
+ item.busy=true
+ const show=msg=>{
+   item.message=msg
+   if(notebooks.get(n)===item&&run===n&&$('#noteMessage'))$('#noteMessage').textContent=msg
+ }
+ show('正在保存…')
+ try{
+   const data=await atlasBridge.note(n,{revision:item.revision,draft:edits[n]??(fn===28?$('#draft').value:''),
+     comments:notes.filter(c=>c.n===n).map(({role,msg,done})=>({role,msg,done}))})
+   item.revision=data.revision
+   show(changed===item.changed?'已保存版本 '+data.revision:'有未保存修改')
+ }catch(e){show(e.status===409?'版本冲突，请下载本页内容并刷新核对。':'保存失败，请检查登录和内容长度后重试。')}
+ finally{item.busy=false}
+}
 function roleTo(i){role=i;render()}
-function postComment(){let msg=$('#comment').value.trim();if(msg){notes.push({n:run,msg,role:['研究者','指导教师','复核者'][role],done:false});render()}}
+function postComment(){let msg=$('#comment').value.trim();if(msg){notes.push({n:run,msg,role:['研究者','指导教师','复核者'][role],done:false});markEdited(run);render()}}
 function saveReview(){
  const review=notes.filter(x=>x.n===run).map(({role,msg,done})=>({role,msg,done}))
  if(!review.length){popup('暂无评审记录',tip('请先为该运行新增批注。'));return}
  download('运行'+run+'_评审.json',JSON.stringify({snapshot:3,run,title:runs[run-1],review},null,2))
 }
-function toggleNote(i){notes[i].done=!notes[i].done;render()}
+function toggleNote(i){notes[i].done=!notes[i].done;markEdited(run);render()}
 function health(){
  return card('当前服务','<div id="services" role="status">正在查询服务状态…</div>'+
    actions(btn('重新检查','render()','refresh-cw'),jump(1,'账户与会话'),'<a class="btn" href="/admin/auth/user/" target="_blank" rel="noopener">账户管理 ↗</a>','<a class="btn" href="/admin/yujian/" target="_blank" rel="noopener">渝见 AI 模型设置 ↗</a>')+
@@ -448,6 +503,7 @@ window.landAtlas = {
    historyQA=[]
    composeText=''
    notes=[]
+   notebooks.clear()
    zoom=1
    dx=dy=angle=0
    searchTerm=''

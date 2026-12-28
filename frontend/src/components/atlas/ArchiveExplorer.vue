@@ -2,8 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { components } from '../../api/schema'
-import { requestJson } from '../../api/http'
-import { loadAtlas, type AtlasBridge } from './engine'
+import { jsonPost, requestJson } from '../../api/http'
+import { loadAtlas, type AtlasBridge, type ArchiveNote } from './engine'
 import { featureIndex } from '../workspace/atlasIndex'
 import { sectionOf } from '../workspace/navigation'
 import { useWorkspace } from '../workspace/useWorkspace'
@@ -24,6 +24,10 @@ let pending = ''
 
 const bridge: AtlasBridge = {
   features: featureIndex,
+  note(run,body) {
+    return requestJson<ArchiveNote>(`/agent/archive-notes/${run}`,
+      body ? jsonPost(body) : {signal:requests.signal})
+  },
   navigate(path) { void router.push(path) },
   account() { account.value = true },
   async health() {

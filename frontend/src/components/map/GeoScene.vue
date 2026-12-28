@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResearchTools from '../atlas/ResearchTools.vue'
 import { computed, ref, watch } from 'vue'
 import { analysisApi, type ResultRow } from '../../api/analysis'
 import { catalogPage, libraryApi, type TerrainGrid } from '../../api/library'
@@ -110,6 +111,7 @@ function rendererFailed() {
       <h2>{{ overview ? '最近空间成果' : '专题地图' }}</h2>
       <p v-if="result" class="research-ident">运行 #{{ result.run_id }} · 快照 #{{ result.snapshot_id }} · 边界 #{{ result.boundary_edition_id }} · {{ result.method_version }}</p>
     </header>
+    <ResearchTools v-if="result && !overview" :run="result" :key="result.run_id" mode="map" :metric="selection.metric" :year="selection.year" />
     <div class="scene-grid">
       <aside class="research-panel scene-side">
         <details open>
