@@ -125,7 +125,7 @@ def private_responses(get_response):
 
 # Frozen research atlas, separate from the public service worker cache.
 _ATLAS_FILES = frozenset("""
-    index.html app.js atlas.js atlas.css catalog.js copilot.js data.js icons.js
+    index.html app.js atlas.js atlas.css catalog.js copilot.js data.js districts.js icons.js
     nova.css nova.js studio.css studio.js style.css terrain.js three.js zip.js
     chongqing.png contours.svg elevation.png peninsula.jpg skyline.png
     icons-license.txt three-license.txt zip-license.txt

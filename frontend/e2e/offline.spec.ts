@@ -152,3 +152,16 @@ test('after real logout the offline shell restores neither authentication nor pr
   await expect(page).toHaveURL(/\/login\?next=/)
   expect((await page.request.get(downloadPath)).status()).toBe(401)
 })
+
+test('生产服务仅向登录用户提供区县对比脚本并加载图表', async ({page,request})=>{
+  expect((await request.get('/atlas/districts.js')).status()).toBe(404)
+  const script=page.waitForResponse(r=>new URL(r.url()).pathname==='/atlas/districts.js')
+  await loginAt(page,'/')
+  const response=await script
+  expect(response.status()).toBe(200)
+  expect(response.headers()['cache-control']).toContain('no-store')
+  await expect(page.locator('#yearChart svg')).toBeVisible()
+  await page.getByRole('link',{name:'区县对比',exact:true}).click()
+  await expect(page.locator('#districtChart svg')).toBeVisible()
+  await expect(page.locator('.districtCard').nth(1)).toContainText('225.21')
+})
