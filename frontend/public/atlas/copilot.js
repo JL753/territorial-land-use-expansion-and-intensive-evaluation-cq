@@ -131,8 +131,8 @@ function botMark(){return '<span class="nova">'+ic('sparkles',28)+'</span>'}
 function qaBox(){
  const d=district()
  let qs=[d.n+' '+year+' 年的建成类面积', year+' 年重庆市建成类面积排名前五','对比'+d.n+'和'+(d.c==='500116'?'万州区':'江津区')+' '+year+' 年面积','2020 年重庆市熵权集约得分排名前三','两个产品的面积为什么不同？','能推断全市的扩张规律吗？']
- return `<section class="mind panel"><div class="mindhead"><div class="flex">${botMark()}<div><h2>渝见 AI</h2><small>本地意图识别与归档查询 · 未连接大语言模型</small></div></div>${historyQA.length?btn('新对话','clearQA()','plus'):''}</div>
- <div id="messages" aria-live="polite">${historyQA.length?historyQA.map((a,i)=>`<div class="promptText">${esc(a.q)}</div><article class="response"><b>${ic('sparkles',16)} 渝见</b><p>${esc(a.result)}</p><div class="tools">${a.refs.map(v=>btn('运行 #'+v,'report('+(v-1)+')','file-text','ref')).join('')}${a.map?btn('在地图打开','fromAnswer('+i+')','map','ref'):''}${a.refs.length?btn('加入草稿','toDraft('+i+')','book-open','ref'):''}${btn('复制','copyQA('+i+',this)','','ref')}</div></article>`).join(''):'<div class="introAI"><strong>从哪个区县开始？</strong><p>查面积、看排名或对比两个区县，回答可联动地图。</p></div>'}</div>
+ return `<section class="mind panel"><div class="mindhead"><div class="flex">${botMark()}<div><h2>渝见 AI</h2><small>归档查数 · 可选本地或云端解读</small></div></div>${historyQA.length?btn('新对话','clearQA()','plus'):''}</div>
+ <div id="messages" aria-live="polite">${historyQA.length?historyQA.map((a,i)=>`<div class="promptText">${esc(a.q)}</div><article class="response"><b>${ic('sparkles',16)} 渝见</b><p>${esc(a.result)}</p>${a.explanation?'<div class="box">'+esc(a.explanation)+'</div>':''}<div class="tools">${a.map?btn('本地解读','explainResult('+i+',false)','','ref')+btn('云端解读','explainResult('+i+',true)','','ref'):''}${a.refs.map(v=>btn('运行 #'+v,'report('+(v-1)+')','file-text','ref')).join('')}${a.map?btn('在地图打开','fromAnswer('+i+')','map','ref'):''}${a.refs.length?btn('加入草稿','toDraft('+i+')','book-open','ref'):''}${btn('复制','copyQA('+i+',this)','','ref')}</div></article>`).join(''):'<div class="introAI"><strong>从哪个区县开始？</strong><p>查面积、看排名或对比两个区县，回答可联动地图。</p></div>'}</div>
  <div class="suggestions">${qs.map((q,i)=>btn(q,"sendQA('"+q+"')",['map-pin','panels-top-left','chart-column','land-plot','database','network'][i],'suggest')).join('')}</div>
  <form class="compose" onsubmit="event.preventDefault();sendQA(this.elements.ask.value)"><textarea name="ask" rows="2" maxlength="300" aria-label="研究问题" placeholder="试试问「2023 年重庆建成类面积排名前五」" oninput="composeText=this.value" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();this.form.requestSubmit()}">${esc(composeText)}</textarea><div class="line"><small>${ic('database',14)} 快照 #3　·　${d.n}　·　${year} 年</small><button type="submit" aria-label="发送" class="sendQA">${ic('send-horizontal',18)} 发送</button></div></form></section>`
 }
@@ -148,6 +148,24 @@ function sendQA(v){
  composeText='';showQA()
 }
 function clearQA(){historyQA=[];composeText='';showQA()}
+async function explainResult(i,cloud){
+ const a=historyQA[i],bridge=atlasBridge
+ if(!a?.map||a.loading)return
+ const [m,y,,w]=a.map
+ const scope=y+' 年 · '+metrics[m]+' · 全市汇总'
+ if(cloud&&!window.confirm('仅本次向管理员配置的云端发送 '+scope+'（来源、区县数、最小值、最大值、平均值）。不发送问题、区县明细或历史对话。确认发送？'))return
+ a.loading=true
+ a.explanation='正在解读 '+scope+'…'
+ showQA()
+ try{
+   const result=await bridge.explain(m,y,w,cloud)
+   a.explanation=(cloud?'云端':'本地')+'模型说明 · '+scope+' · 仅供参考\n'+result.text
+ }catch(error){a.explanation='解读未完成。'+(error.message||'请检查模型设置。')}
+ finally{
+   a.loading=false
+   if(bridge===atlasBridge&&historyQA.includes(a)&&$('#messages'))showQA()
+ }
+}
 function fromAnswer(i){let answer=historyQA[i],[m,y,c,w]=answer.map;weight=w;goMap(m,y,c,answer.pair?.find(d=>d.c!==c)?.c??null)}
 function toDraft(i){
  const a=historyQA[i],k=a.refs[0]

@@ -69,3 +69,21 @@ class ModelSettingsTests(TestCase):
         url = f"/admin/jobs/job/{task.pk}/change/"
         self.assertNotContains(self.client.get(url), "hidden-contents")
         self.assertEqual(self.client.post(url, {"status": "succeeded"}).status_code, 403)
+
+    def test_atlas_inference_uses_summary_only_and_requires_cloud_consent(self):
+        self.client.post(self.path, self.data)
+        url = "/api/v1/agent/archive-explain"
+        data = {"metric": 3, "year": 2023, "provider": "cloud", "weight": 0, "share_scope": ""}
+        reply = '{"type":"answer","text":"注意分类口径。"}'
+        with patch("apps.agent.gateway.chat_cloud", return_value=reply) as cloud:
+            self.assertEqual(self.client.post(url, data, content_type="application/json").status_code, 400)
+            cloud.assert_not_called()
+            ok = self.client.post(url, dict(data, share_scope="approved-summary"), content_type="application/json")
+            self.assertEqual(ok.json(), {"text": "注意分类口径。"})
+            summary = cloud.call_args.args[1]
+            self.assertEqual(summary["count"], 38)
+            self.assertAlmostEqual(summary["maximum"], 196.4619)
+            self.assertNotIn("江津区", str(summary))
+        with patch("apps.agent.gateway.complete_local", return_value=reply) as local:
+            self.assertEqual(self.client.post(url, dict(data, provider="ollama"), content_type="application/json").status_code, 200)
+            local.assert_called_once()

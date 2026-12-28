@@ -2,8 +2,10 @@ from django.urls import path
 
 from . import views
 from .notes import note
+from .archive_explain import explain
 
 urlpatterns = [
+    path("archive-explain", explain, name="archive-explain"),
     path("archive-notes/<int:run>", note, name="archive-note"),
     path("status", views.status, name="agent-status"),
     path("threads", views.threads, name="agent-threads"),

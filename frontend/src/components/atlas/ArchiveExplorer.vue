@@ -24,6 +24,11 @@ let pending = ''
 
 const bridge: AtlasBridge = {
   features: featureIndex,
+  explain(metric,year,weight,cloud) {
+    return requestJson<{text:string}>('/agent/archive-explain',jsonPost({
+      metric,year,weight,provider:cloud?'cloud':'ollama',share_scope:cloud?'approved-summary':'',
+    },requests.signal))
+  },
   note(run,body) {
     return requestJson<ArchiveNote>(`/agent/archive-notes/${run}`,
       body ? jsonPost(body) : {signal:requests.signal})

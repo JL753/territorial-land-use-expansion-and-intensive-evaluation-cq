@@ -41,7 +41,7 @@ function credits(){
 }
 function chatRoom(){
  return `<section class="qaGrid">${qaBox()}<div class="qaContext"><section class="contextCard panel"><div class="cityMini"><button class="byline" onclick="credits()">${ic('info',14)} 图片来源</button></div><div class="contextBody"><h3>${ic('map-pin',17)} 当前研究范围</h3>${dSel()}${info('年份',year)}${info(metrics[metric],fmt(value(district()),prec())+' '+unit())}${info('数据版本','快照 3 · #'+activeRun())}${actions(btn('证据追溯','trace()','network'),jump(20,'地图','map'))}</div></section>
- <div class="panel"><h3>对话工具</h3>${jump(29,'大模型对话 · 当前资料库','sparkles')}<a class="btn" href="/admin/yujian/" target="_blank" rel="noopener">管理员模型设置 ↗</a>${jump(28,'查看报告草稿','file-text')}${btn('导出对话','exportQA()','download')}${btn('影像与组件','credits()','book-open')}${tip('对话只在本次页面内保留。不会上传问题或修改研究资料。')}</div></div></section>`
+ <div class="panel"><h3>对话工具</h3>${jump(29,'大模型对话 · 当前资料库','sparkles')}<a class="btn" href="/admin/yujian/" target="_blank" rel="noopener">管理员模型设置 ↗</a>${jump(28,'查看报告草稿','file-text')}${btn('导出对话','exportQA()','download')}${btn('影像与组件','credits()','book-open')}${tip('查数在浏览器完成。模型解读仅接收全市指标摘要。完整对话请进入当前资料库。')}</div></div></section>`
 }
 function exportQA(){
  if(!historyQA.length){popup('暂无对话',tip('先发送问题，再导出回答和运行编号。'));return}

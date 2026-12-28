@@ -6,6 +6,7 @@ export interface ArchiveNote {
   comments:{role:string; msg:string; done:boolean}[]
 }
 export interface AtlasBridge {
+  explain(metric:number, year:number, weight:number, cloud:boolean):Promise<{text:string}>
   note(run:number, body?:ArchiveNote):Promise<ArchiveNote>
   features: readonly (readonly [string, string])[]
   sync(params: URLSearchParams): void
