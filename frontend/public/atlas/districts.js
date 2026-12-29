@@ -8,8 +8,8 @@ function validPeers(codes){
 function selectedDistricts(){
  return [code,...peerCodes].map(c=>D.find(d=>d.c===c))
 }
-function districtColor(i){
- return (theme===1?['#67f3d9','#98baff','#ffbc83','#e8a6ff']:['#00766b','#355bc4','#b74d10','#9334a2'])[i]
+function districtColor(i,dark=theme===1){
+ return (dark?['#67f3d9','#98baff','#ffbc83','#e8a6ff']:['#00766b','#355bc4','#b74d10','#9334a2'])[i]
 }
 function districtPeriod(y){
  return metric===0||metric===2 ? y+' 年' : (y-1)+'—'+y
@@ -33,6 +33,13 @@ function districtChange(i,c){
  code=items[0]
  peerCodes=items.slice(1)
  districtRefresh('#district-'+i)
+}
+function districtBaseline(i){
+ if(!peerCodes[i])return
+ const previous=code
+ code=peerCodes[i]
+ peerCodes[i]=previous
+ districtRefresh('#district-0')
 }
 function districtRemove(i){
  if(peerCodes.length<2||i<1||i>peerCodes.length)return
@@ -59,7 +66,7 @@ function districtCard(d,i,selected){
  <div class="line"><i aria-hidden="true"></i>${districtPicker(i,selected)}${remove}</div>
  <div class="districtValue">${fmt(value(d),prec())} <small>${unit()}</small></div>
  <div class="line"><span>全市第 ${districtRank(d,year)} 名</span>${compare}</div>
- <small>${i?'较基准 '+(delta>0?'+':'')+fmt(delta,prec())+' '+unit():districtPeriod(year)+' · '+metrics[metric]}</small></div>`
+ <div class="line districtDiff"><small>${i?'较基准 '+(delta>0?'+':'')+fmt(delta,prec())+' '+unit():districtPeriod(year)+' · '+metrics[metric]}</small>${i?btn('设为基准','districtBaseline('+(i-1)+')','','thin ink'):''}</div></div>`
 }
 function districtComparison(){
  const selected=selectedDistricts()
@@ -74,7 +81,7 @@ function districtComparison(){
  <label class="field"><select id="districtYear" aria-label="对比时段" onchange="year=Number(this.value);districtRefresh('#districtYear')">${periods}</select>${ic('chevron-down',15)}</label>
  ${metric===2?seg(['熵权','等权'],weight,'setWeight'):''}
  ${selected.length<4?districtPicker(selected.length,selected):''}
- ${btn('导出对比 CSV','exportDistricts()','download')}</div></div>
+ ${btn('导出对比 CSV','exportDistricts()','download')}${btn('导出图表 SVG','exportDistrictChart()','download')}</div></div>
  <div class="districtGrid" aria-live="polite">${selected.map((d,i)=>districtCard(d,i,selected)).join('')}</div>
  <div id="districtChart" role="img" aria-label="${metrics[metric]}区县对比，单位${unit()}，数据见下表"></div>
  <small>${mode()} · ${unit()}　${note}差值为各区县减去基准区县。</small>
@@ -89,27 +96,64 @@ function exportDistricts(){
  }
  csv('重庆区县对比-'+metrics[metric]+'-'+year,rows)
 }
-function startDistrictChart(){
- const el=$('#districtChart')
- if(!el||!window.echarts)return
+function districtChartOptions(dark){
  const dates=districtDates(),selected=selectedDistricts(),scores=metric===2
- const label=theme===1?'#c3d2f0':'#475971'
- const ec=overviewChart=echarts.init(el,null,{renderer:'svg'})
+ const label=dark?'#c3d2f0':'#475971'
  const series=selected.map((d,i)=>({
    name:d.n,type:scores?'bar':'line',barMaxWidth:64,
    symbol:['circle','diamond','rect','triangle'][i],
    symbolSize:(_,p)=>dates[p.dataIndex]===year?12:7,
-   itemStyle:{color:districtColor(i)},lineStyle:{width:2.5},
+   itemStyle:{color:districtColor(i,dark)},lineStyle:{width:2.5},
    data:dates.map(y=>value(d,y))
  }))
- ec.setOption({
+ return {
   animation:false,grid:{left:6,right:20,top:20,bottom:6,containLabel:true},
   tooltip:{trigger:'axis',confine:true,renderMode:'richText',valueFormatter:v=>fmt(v,prec())+' '+unit()},
-  xAxis:{type:'category',data:dates.map(y=>({value:String(y),textStyle:{color:y===year?districtColor(0):label,fontWeight:y===year?700:400}})),
+  xAxis:{type:'category',data:dates.map(y=>({value:String(y),textStyle:{color:y===year?districtColor(0,dark):label,fontWeight:y===year?700:400}})),
     axisLabel:{hideOverlap:true,margin:12},boundaryGap:scores,axisTick:{show:false},axisLine:{onZero:false}},
-  yAxis:{type:'value',scale:metric===0,splitNumber:4,axisLabel:{color:label},splitLine:{lineStyle:{color:theme===1?'#a5bfff30':'#23465a24',type:'dashed'}}},
+  yAxis:{type:'value',scale:metric===0,splitNumber:4,axisLabel:{color:label},splitLine:{lineStyle:{color:dark?'#a5bfff30':'#23465a24',type:'dashed'}}},
   series
- })
+ }
+}
+function startDistrictChart(){
+ const el=$('#districtChart')
+ if(!el||!window.echarts)return
+ const ec=overviewChart=echarts.init(el,null,{renderer:'svg'})
+ ec.setOption(districtChartOptions(theme===1))
  chartObserver=new ResizeObserver(()=>{if(overviewChart===ec)ec.resize()})
  chartObserver.observe(el)
+}
+
+// Render at a fixed size so mobile and dark-theme exports also fit a 16:9 slide.
+function exportDistrictChart(){
+ const host=document.createElement('div')
+ const chart=echarts.init(host,null,{renderer:'svg',width:1160,height:400})
+ try{
+  const options=districtChartOptions(false)
+  options.xAxis.axisLabel.fontSize=17
+  options.yAxis.axisLabel.fontSize=17
+  chart.setOption(options)
+  const graph=host.querySelector('svg')
+  graph.setAttribute('x','60')
+  graph.setAttribute('y','216')
+  const series=selectedDistricts().map((d,i)=>{
+   const color=districtColor(i,false)
+   return `<g transform="translate(${64+i*294},136)">
+    <rect width="5" height="59" rx="2" fill="${color}"/>
+    <text x="18" y="17" font-size="19">${d.n}${i?'':' · 基准'}</text>
+    <text x="18" y="53" font-size="27" font-weight="bold" fill="${color}">${fmt(value(d),prec())} ${unit()}</text>
+   </g>`
+  }).join('')
+  const scope=metric===2?'同年同权重对比':metric===0?'单期有效像元':'两期共同有效范围，横轴为期末年份'
+  const title='重庆市 · '+metrics[metric]+'区县对比'
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Microsoft YaHei, PingFang SC, sans-serif" fill="#14273e">
+   <title>${title}</title><rect width="1280" height="720" fill="white"/>
+   <text x="64" y="64" font-size="34" font-weight="bold">${title}</text>
+   <text x="64" y="103" font-size="20" fill="#475971">${districtPeriod(year)}　·　${scope}</text>
+   ${series}${new XMLSerializer().serializeToString(graph)}
+   <path d="M64 646H1216" stroke="#c9d5df"/>
+   <text x="64" y="686" font-size="18" fill="#475971">山城地研　/　重庆图集　·　快照 #3　·　运行 #${activeRun()}　·　${mode()}</text>
+  </svg>`
+  download('重庆区县对比-'+metrics[metric]+'-'+year+'.svg',svg)
+ } finally { chart.dispose() }
 }

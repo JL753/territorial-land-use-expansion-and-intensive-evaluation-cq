@@ -81,7 +81,7 @@ function render(){
 }
 function content(){
  if(fn===1)return ''
- if(!fn)return overview()+card('复核与演示',actions(jump(10),jump(14),jump(19),jump(31)))
+ if(!fn)return overview()+card('复核与演示',actions(jump(25,runs.length+' 次归档分析','files'),jump(10),jump(14),jump(19),jump(31)))
  if(fn===34)return directory()
  if(fn===20||fn===21)return studioMap()
  if(fn===22)return dossier()
@@ -501,7 +501,7 @@ function coverage(){
  return card('资料覆盖与分析入口',tip('点年份查看该期地图、集约评价或统计口径。横线表示没有相应资料或评价结果。')+'<div class="cov">'+rows+'</div>'+actions(jump(10,'质量体检','circle-check'),jump(9,'外部来源')))
 }
 function facts(y){popup(y+' 年 · 统计口径',info('常住人口','已归档')+info('产业指标',y<2020?'该年缺失':'已归档')+tip('人口覆盖 2011—2022 年，经济指标覆盖 2020—2022 年。归档年份不代表全部区县入评。')+jump(10,'检查样本覆盖'))}
-function quickFile(){let d=district();popup(d.n+' · 区县档案',info('区划代码',code)+info(metrics[metric]+' · '+year,fmt(value(d),prec())+' '+unit())+chart(years().map(y=>value(d,y)),years(),330,140)+actions(btn('查证据','trace()','network'),jump(22,'双区县对照'),jump(metric===2?12:11,'研究分析')));$('#modal').classList.add('drawer')}
+function quickFile(){let d=district();popup(d.n+' · 区县档案',info('区划代码',code)+info(metrics[metric]+' · '+year,fmt(value(d),prec())+' '+unit())+chart(years().map(y=>value(d,y)),years(),330,140)+actions(btn('查证据','trace()','network'),jump(22,'多区县对比'),jump(metric===2?12:11,'研究分析')));$('#modal').classList.add('drawer')}
 
 // One renderer per browser session. Its host, navigation and lifecycle belong to Vue.
 window.landAtlas = {
