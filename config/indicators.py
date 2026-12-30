@@ -14,11 +14,13 @@ def indicator_catalog(root):
     names = {}
     fields = {}
 
-    def record(key, label, unit, value, *, section=False):
+    def record(key, label, unit, value, *, section=False, interval=False):
         field = fields.setdefault(key, {
             "key": key, "group": group, "label": label, "unit": unit,
             "source": source, "note": note, "section": section, "values": {},
         })
+        if interval:
+            field.setdefault("starts", {})[year] = year - 1
         values = field["values"].setdefault(year, {})
         if code in values or (value is not None and not math.isfinite(float(value))):
             raise ValueError("Invalid archive entry")
@@ -71,8 +73,8 @@ def indicator_catalog(root):
             ("adjacent_pixels", "邻接新增像元", "个"), ("non_adjacent_pixels", "非邻接新增像元", "个"),
             ("unknown_adjacency_pixels", "邻接不明像元", "个"),
         ):
-            record(key, label, unit, row[key] or None)
-        record("common_coverage", "两期共同覆盖率", "%", float(row["common_coverage"]) * 100)
+            record(key, label, unit, row[key] or None, interval=True)
+        record("common_coverage", "两期共同覆盖率", "%", float(row["common_coverage"]) * 100, interval=True)
 
     for row in _rows(root / "results/evaluation.csv"):
         code, year = row["region_code"], int(row["year"])

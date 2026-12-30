@@ -8,7 +8,7 @@ const colors=['#008579','#4965d1','#bf590e','#92359e']
 const format=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:4})
 const single=computed(()=>props.years.length===1)
 const series=computed(()=>props.codes.map((code,index)=>({
-  name:props.names[code]||code,color:colors[index],
+  name:props.names[code]||code,color:colors[index],current:props.field.values[props.year]?.[code],
   points:props.years.map((y,i)=>({year:y,index:i,value:props.field.values[y]?.[code]??null})),
 })))
 const limits=computed(()=>{
@@ -67,7 +67,7 @@ defineExpose({exportSvg})
       <g v-for="(line,i) in series" :key="codes[i]" data-stroke :class="'series-'+i" :color="line.color">
         <circle :cx="33+i*230" cy="73" r="6" fill="currentColor"/>
         <text :x="48+i*230" y="79" font-size="16" font-weight="600" fill="currentColor">{{line.name}}{{i===0?' · 基准':''}}</text>
-        <text :x="48+i*230" y="104" font-size="17" fill="currentColor">{{field.values[year]?.[codes[i]!] == null?'缺失':format.format(field.values[year]![codes[i]!]!)}}</text>
+        <text :x="48+i*230" y="104" font-size="17" fill="currentColor">{{line.current==null?'缺失':format.format(line.current)}}</text>
         <path v-if="!single" :d="linePath(line.points)" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/>
         <g v-for="p in line.points" :key="p.year">
           <template v-if="p.value!==null">

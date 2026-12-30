@@ -155,6 +155,7 @@ test('after real logout the offline shell restores neither authentication nor pr
 
 test('生产服务仅向登录用户提供区县对比脚本并加载图表', async ({page,request})=>{
   expect((await request.get('/atlas/districts.js')).status()).toBe(404)
+  expect((await request.get('/atlas/indicators.json')).status()).toBe(404)
   const script=page.waitForResponse(r=>new URL(r.url()).pathname==='/atlas/districts.js')
   await loginAt(page,'/')
   const response=await script
@@ -164,4 +165,10 @@ test('生产服务仅向登录用户提供区县对比脚本并加载图表', as
   await page.getByRole('link',{name:'区县对比',exact:true}).click()
   await expect(page.locator('#districtChart svg')).toBeVisible()
   await expect(page.locator('.districtCard').nth(1)).toContainText('225.21')
+  await page.keyboard.press('Control+k')
+  await page.locator('[data-command-search]').fill('GDP')
+  const indicators=page.waitForResponse(r=>new URL(r.url()).pathname==='/atlas/indicators.json')
+  await page.getByRole('option',{name:/区县指标库/}).click()
+  expect((await indicators).headers()['cache-control']).toContain('no-store')
+  await expect(page.getByLabel('研究指标',{exact:true}).locator('option')).toHaveCount(38)
 })

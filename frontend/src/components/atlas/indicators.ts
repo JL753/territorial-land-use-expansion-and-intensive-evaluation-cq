@@ -29,7 +29,6 @@ export async function liveIndicators(run:Run, metric:Metric, names:Record<string
   const values:Indicator['values']={}
   const starts:Record<number,number>={}
   const allowed=new Set(run.region_codes)
-  const check=new Set<number>()
   let expected:number|undefined
   let seen=0
   for(let page=1; ;page++){
@@ -44,14 +43,13 @@ export async function liveIndicators(run:Run, metric:Metric, names:Record<string
       const bucket=values[row.year]??={}
       if(Object.hasOwn(bucket,row.region_code))throw new Error('区县数据重复')
       const start=row.start_year??row.year
-      if(check.has(row.year)&&starts[row.year]!==start)throw new Error('存在不同起始年份的区间')
+      if(Object.hasOwn(starts,row.year)&&starts[row.year]!==start)throw new Error('存在不同起始年份的区间')
       starts[row.year]=start
-      check.add(row.year)
       bucket[row.region_code]=row.value
       seen++
     }
     if(result.next===null)break
-    if(!result.results.length||seen>=expected)throw new Error('分页信息异常')
+    if(result.next!==page+1||!result.results.length||seen>=expected)throw new Error('分页信息异常')
   }
   if(seen!==expected||!seen)throw new Error('未取得完整的指标结果')
   const section=run.kind!=='expansion'
@@ -77,7 +75,7 @@ export function observationsAt(field:Indicator,year:number,names:Dataset['names'
 }
 
 export function period(field:Indicator,y:number){
-  const start=field.starts?.[y]??(field.group==='用地与扩张' && !(2017 in field.values)?y-1:y)
+  const start=field.starts?.[y]??y
   return start===y?String(y):start+'–'+y
 }
 

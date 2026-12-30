@@ -18,6 +18,7 @@ const { link, atlasLink } = useWorkspace()
 const commands = computed(() => [
   ...workspaceNavigation.map(item=>({...item,path:link(item.path)})),
   ...utilityItems.map(item=>({...item,path:atlasLink(item.page)})),
+  { title:'区县指标库', path:atlasLink(0,{panel:'indicators'}), description:'重庆图集 · 统计年鉴、用地与扩张、集约评价',keywords:'GDP 人口 一产 二产 三产 经济 地均 产业 CSV 对比 遥感',symbol:'▥' },
   { title:'本地地理数据', path:'/data?section=local', description:'独立核验 · 栅格覆盖与源文件盘点',keywords:'核验 本地',symbol:'◎' },
   { title:'导入与任务', path:'/data', description:'当前资料库 · 上传和预检',keywords:'导入 上传',symbol:'↑' },
   ...counties.map(([county,title])=>({
