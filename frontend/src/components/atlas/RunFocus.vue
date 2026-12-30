@@ -5,6 +5,8 @@ import type { Run } from '../../api/analysis'
 import { metricYears, selectionQuery, useSelectionStore } from '../../stores/selection'
 import { useAnalysisQuery } from '../analysis/useAnalysisQuery'
 import LiveMap from './LiveMap.vue'
+import IndicatorBoard from './IndicatorBoard.vue'
+import { liveIndicators } from './indicators'
 import { changeFence, defaultMetric, observations, orderRows, project, rankingIntent, rankingMetric } from './projection'
 
 const props = defineProps<{run: Run; assistant?: boolean}>()
@@ -33,6 +35,13 @@ const {data:pages,loading,problem,reload} = useAnalysisQuery(signal =>
   props.run.status === 'succeeded' && field.value && year.value && years.value.includes(year.value)
     ? project(props.run, metric.value, year.value, signal) : null)
 const data = computed(() => pages.value ? observations(pages.value) : [])
+const comparing=ref(false)
+const comparison=useAnalysisQuery(signal=>{
+  if(!comparing.value||props.assistant||!field.value||!pages.value||!data.value.length)return null
+  const names:Record<string,string>={}
+  for(const page of pages.value)for(const {properties:r} of page.features)names[r.region_code]=r.name
+  return liveIndicators(props.run,field.value,names,signal)
+})
 const direction = computed(() => request.value ? rankingIntent(request.value)
   : {ascending:metric.value.endsWith('_rank'),limit:5})
 async function rank(){
@@ -112,6 +121,14 @@ function visit(path:string, regionCode = selected.value ?? null) {
         <option :value="undefined">全部有效区县</option>
         <option v-for="d in data" :key="d.region_code" :value="d.region_code">{{ d.name }} · {{ format.format(d.value) }}</option>
       </select>
+      <button v-if="!assistant && data.length" :aria-expanded="comparing" @click="comparing=!comparing">
+        {{comparing?'收起区县对比':'多区县对比与下载'}}
+      </button>
+    </div>
+    <div v-if="comparing && !assistant">
+      <IndicatorBoard v-if="comparison.data.value" :key="run.run_id+'-'+metric+'-'+year" :data="comparison.data.value" :initial-code="selected" :initial-year="year" />
+      <p v-else-if="comparison.problem.value" role="alert">对比数据未完整读取。<button @click="comparison.reload">重新读取</button></p>
+      <p v-else-if="comparison.loading.value" role="status">读取本次运行的可比时段…</p>
     </div>
     <p v-if="screen.problem.value" role="status">自动筛查暂时不可用。<button @click="screen.reload">重试筛查</button></p>
     <details v-if="screening" class="finding" :open="screening.flagged.length>0">

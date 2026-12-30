@@ -51,6 +51,7 @@ function credits(){ window.landAtlas?.credits() }
       <RouterLink class="primary portal" :to="archive ? atlas(20) : published.length ? {path:'/map',query:selectionQuery(selection.state)} : atlas(20)">
         {{ archive || published.length ? '探索三维地图' : '浏览重庆三维图集' }}　↗
       </RouterLink>
+      <RouterLink v-if="archive" class="series-link" :to="{path:'/',query:{...route.query,source:'archive',page:'0',panel:'indicators'}}">区县指标库</RouterLink>
       <RouterLink v-if="archive" :to="atlas(22)">区县对比</RouterLink>
       <RouterLink :to="archive || !published.length ? atlas(27) : '/assistant'">{{ archive ? '问问渝见 AI' : published.length ? '渝见 AI' : '渝见 · 图集问答' }}</RouterLink>
       <RouterLink to="/data">导入资料</RouterLink>
@@ -107,5 +108,6 @@ h2{margin:.32rem 0;font-size:clamp(2.35rem,3.6vw,3.65rem);line-height:1.14;lette
   .focus-year select{font-size:1rem}
   .portals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;text-align:center}
   .portals a{padding:.65rem .15rem}
+  .portals:has(.series-link) .primary{grid-column:1 / -1}
 }
 </style>

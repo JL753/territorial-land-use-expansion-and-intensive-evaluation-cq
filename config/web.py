@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.utils.cache import patch_cache_control
 from django.views.decorators.http import require_safe
 
@@ -134,6 +134,22 @@ _ATLAS_FILES = frozenset("""
     vendor/fuse.min.js vendor/fuse-LICENSE.txt
 """.split())
 _ATLAS_TYPES = {**_MIME_TYPES, ".html": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8"}
+
+
+@require_safe
+def atlas_indicators(request):
+    """Only the fixed research tables are eligible. Never read user upload paths."""
+    from .indicators import indicator_catalog
+
+    if not request.user.is_authenticated:
+        raise Http404
+    try:
+        data = indicator_catalog(settings.BASE_DIR / "research")
+        response = JsonResponse(data, json_dumps_params={"allow_nan": False, "ensure_ascii": False})
+    except (OSError, ValueError, KeyError, ArithmeticError, TypeError, IndexError):
+        response = JsonResponse({"error": "archive_unavailable"}, status=503)
+    patch_cache_control(response, private=True, no_store=True)
+    return response
 
 
 @require_safe

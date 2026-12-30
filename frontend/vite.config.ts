@@ -20,6 +20,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      '/atlas/indicators.json': { target: process.env.LAND_DEV_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: false },
       '/admin': { target: process.env.LAND_DEV_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: false },
       '/static/admin': { target: process.env.LAND_DEV_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: false },
       '/api': { target: process.env.LAND_DEV_API_TARGET || 'http://127.0.0.1:8000', changeOrigin: false },
